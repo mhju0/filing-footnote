@@ -81,6 +81,9 @@ read as advice.
 
 - Summaries run on Groq's free tier (D68), and the macOS CI job runs only on manual
   dispatch (`.github/workflows/ci.yml`).
+  Correction, 2026-11-29: since #82 (`ede94e6`, D116) the Mac app job lives in
+  `.github/workflows/ios.yml` and runs on pull requests that change `ios/` or `contracts/`,
+  as well as on manual dispatch.
 - Offline app. The app reads a bundled, read-only SQLite file. There is no server, no
   account and no text generation on the device; only "open the original" needs a network.
 - The owner approves every summary. Nothing the model or a template writes ships until
