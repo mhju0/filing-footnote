@@ -71,7 +71,7 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Samsung Electronics"].waitForExistence(timeout: 5))
     }
 
-    /// UX-03: a search that finds a term but no company shows the term, not the "no matching
+    /// D124: a search that finds a term but no company shows the term, not the "no matching
     /// companies" empty state above it.
     @MainActor func testSearchWithoutCompanyMatchesShowsNoEmptyState() throws {
         let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self))

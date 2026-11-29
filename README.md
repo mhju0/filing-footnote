@@ -8,11 +8,11 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 - No figure passes through a model. Figures come from the regulator's structured data (SEC XBRL, DART's financial statements and the filing's own tables) and are stored as exact decimals. Footnote keeps this split from Filing Agent, whose 2026-09-07 benchmark had two local models give −14.38% and −14.45% for Samsung Electronics' FY2023 revenue change of −14.33% ([case study](docs/CASE_STUDY.md#what-footnote-dropped-from-the-earlier-projects)).
 - Each summary line opens to the sentence in the filing it was written from ([D101]).
-- Nothing ships until the owner approves it, filing by filing, in both languages. Each approval is bound to a hash of the filing text, the prompt version, the model and the word-list version, so a change to any of them voids the approval and a release refuses the summary.
+- Nothing ships until the owner approves it, filing by filing, in both languages. Each approval is bound to a hash of the exact approved lines and of the filing text, the prompt version, the model and the word-list version, so a change to any of them voids the approval and a release refuses the summary.
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** v0.5.2 is the version number the backend and app still carry from the predecessor project; it changes with Footnote's first release. The release data bundle is not built yet, because some filings still lack an owner-approved summary (see [Current numbers](#current-numbers)).
+**Status:** the release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
 
 ## Screenshots
 
