@@ -25,7 +25,8 @@ struct CompaniesView: View {
                 .accessibilityIdentifier("app-intro")
             CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true) { company in
                 NavigationLink(value: Route.company(company.id)) {
-                    CompanyRow(company: company, latest: store.latestFiling(companyID: company.id))
+                    CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
+                               revenue: RowRevenueChange(store: store, companyID: company.id))
                 }
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("company-\(company.id)")
@@ -498,22 +499,33 @@ struct DataFooter: View {
 /// (issue 4).
 struct CompanyRow: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let company: Company
     let latest: LatestFiling?
+    var revenue: RowRevenueChange?
     var isSelected = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            UnbrokenWords(text: Titles.name(of: company, language: language))
-                .font(.body)
-                .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
-            if let latest {
-                Text(words: Copy.latestFiling(latest, language))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .secondaryCaption()
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 2) {
+                UnbrokenWords(text: Titles.name(of: company, language: language))
+                    .font(.body)
+                    .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                if let latest {
+                    Text(words: Copy.latestFiling(latest, language))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .secondaryCaption()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let revenue {
+                RevenueChange(change: revenue, onFill: onFill)
             }
         }
         .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
@@ -532,10 +544,62 @@ struct CompanyRow: View {
         #endif
     }
 
+    private var secondary: AnyShapeStyle {
+        onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted)
+    }
+
     private var spoken: String {
         var parts = [Titles.name(of: company, language: language)]
+        if let revenue {
+            parts += [revenue.metric.name(language), PageCopy.fiscalYear(revenue.fiscalYear, language),
+                      Formatting.percentChangeSpoken(revenue.percent, language: language)]
+        }
         if let latest { parts.append(Copy.latestFilingSpoken(latest, language)) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// The newest annual revenue change a company row shows (UX-02): the same row the summary
+/// card's year figure reads (`CompanyAnswerer.summary`), so the two never disagree. Nil when
+/// the card shows no change: no annual report, or a change the app refuses to compute.
+struct RowRevenueChange: Hashable {
+    let metric: ReportedMetric
+    let fiscalYear: Int
+    let percent: Decimal
+
+    init?(store: BundleStore, companyID: String) {
+        guard let figures = CompanyAnswerer.summary(store: store, companyID: companyID)?.yearFigures,
+              case .year(let fiscalYear) = figures.span,
+              let row = figures.rows.first, row.current != nil,
+              case .result(let percent)? = row.change else { return nil }
+        metric = row.metric
+        self.fiscalYear = fiscalYear
+        self.percent = percent
+    }
+}
+
+/// The trailing figure on a company row: the change with its glyph in the text colour,
+/// over the metric's name (D106: glyph plus word, never colour alone; VoiceOver reads the
+/// row's label, which says the direction in words).
+private struct RevenueChange: View {
+    @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let change: RowRevenueChange
+    let onFill: Bool
+
+    var body: some View {
+        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+            Text(verbatim: Formatting.percentWithGlyph(change.percent))
+                .font(.body.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                .lineLimit(1)
+            Text(words: change.metric.name(language))
+                .font(.footnote)
+                .foregroundStyle(onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted))
+                .secondaryCaption()
+        }
+        .fixedSize()
     }
 }
 
@@ -579,6 +643,7 @@ struct SidebarView: View {
             }
             CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, open: open) { company in
                 CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
+                           revenue: RowRevenueChange(store: store, companyID: company.id),
                            isSelected: selection == .company(company.id))
                     .accessibilityIdentifier("company-\(company.id)")
                     .tag(Item.company(company.id))
