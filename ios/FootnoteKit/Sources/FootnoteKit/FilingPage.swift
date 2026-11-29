@@ -2,7 +2,7 @@ import Foundation
 
 /// What an event filing's page shows, derived from a bundle (DESIGN.md, Screens; board 12A).
 /// The order is sentences, then numbers, then the original; results, dividend and buyback
-/// filings put their numbers first (D121). Every list is already capped and ordered, so the
+/// filings put their numbers first (D126). Every list is already capped and ordered, so the
 /// view only lays it out.
 public struct FilingPage: Sendable {
     /// DESIGN.md: up to six numbers per filing page.
@@ -48,7 +48,7 @@ public struct FilingPage: Sendable {
 
     public var isOutlook: Bool { filing.category == .outlook }
 
-    /// The categories whose filing is mostly its figures (D121, UX-06): the summary lines
+    /// The categories whose filing is mostly its figures (D126, UX-06): the summary lines
     /// hold no digits, so these pages show the numbers above the sentences.
     public static let numbersFirstCategories: Set<FilingCategory> = [.earnings, .dividend, .buyback]
 

@@ -86,7 +86,7 @@ struct FilingPageTests {
         #expect(revenue.base == Support.decimal("46721448"))
     }
 
-    /// D121 (UX-06): results, dividend and buyback pages lead with their numbers; other
+    /// D126 (UX-06): results, dividend and buyback pages lead with their numbers; other
     /// types, and a page with no numbers, keep the sentences first.
     @Test func numbersComeFirstForResultsDividendsAndBuybacks() throws {
         let store = try Support.editedFixture(Self.resultsSQL)
