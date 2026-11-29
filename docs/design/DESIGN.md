@@ -80,7 +80,7 @@ data is removed, never shown empty. Picks are from the design canvas: G1 boards 
 | Glossary | Term search and letter or initial jump; definitions expand on iPhone | Definition on iPad and Mac | |
 | Company page | The summary card first (D106): the newest annual revenue rounded, the exact amount below, its change against the year before and its source; then the newest quarter's revenue, operating income and net income against the same quarter a year earlier, with one fixed sentence and its source. Six questions to ask (D99) directly under it as wrapping rounded-rectangle buttons, Pine on Surface with a Line border; on iPad and Mac where the on-device model runs, a question field above them (Surface, Line border, Pine while focused) with a Pine ask button, a line when no question fits, and a muted note (D108); up to 2 periodic reports with one figure each; up to 10 filings grouped by month (tag, date, title, and the approved summary's first line only where two titles repeat); notices row; insider row; data date | Annual figure, quarter report, notices sheet, insider screen, all filings on DART, an answer | Price, news, analyst views, scores, a summary line on a title that does not repeat |
 | Answer | Company and question; fixed sentences in a card; the company's business lines; the latest quarter's and year's figures against a year earlier, each block with its source filing; related questions after a deflection; how answers are made | Source filing, outlook filing, exact amounts on tap | Advice, estimates, judgement words, a figure for a future period |
-| Filing page | Tag and status, title, date; outlook banner (outlook only); up to 3 sentences, each with a closed "출처 문장 / Source sentence" disclosure (D101); how they were written; up to 6 numbers; up to 2 related filings; original | Glossary, other versions, each sentence's verbatim source | Model confidence, judgement words, a gap against a forecast, support scores or verdict words |
+| Filing page | Tag and status, title, date; outlook banner (outlook only); up to 3 sentences, each opening its source sentence on tap (D101, D129); how they were written; up to 6 numbers; up to 2 related filings; original | Glossary, other versions, each sentence's verbatim source | Model confidence, judgement words, a gap against a forecast, support scores or verdict words |
 | Quarter report | One fixed sentence on revenue (the answers' own), then 3 figures, each against the same quarter last year; related preliminary filing; IR materials link | Quarter figure detail leads with its rounded amount, the exact amount below and the comparison period; its fiscal label names the calendar months ("Q3 FY2026 · Mar 29–Jun 27"); exact amounts, dates and calculation are expandable | Quarter-on-quarter change, charts |
 | Annual at a glance | One line, then 무슨 사업, 무엇이 바뀌었나, 회사가 꼽은 위험, 핵심 숫자 | Figure, compare | |
 | Notices sheet | Medium-detent sheet: date, title, related filing, original link | | Summaries |
@@ -98,8 +98,11 @@ Details:
 - Notices row: "안내 공시 N건 / N notices", counting notices filed in the same span as
   the listed filings; hidden when there are none.
 - Filing page order: sentences, then numbers, then the original. Results, dividend and buyback filings put the numbers first, above the sentences (D126). The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
-- Source sentence (D101): under each summary line, an Ink "출처 문장 / Source sentence"
-  disclosure, closed by default. Open, it shows the language and the filing's name
+- Source sentence (D101, D129): the summary line itself opens its source sentence; a small
+  Muted "출처 / Source" mark and a `chevron.down` that turns over sit at its trailing edge,
+  closed by default. With two or more sourced lines, the section header has one Pine
+  "출처 모두 보기 / Show all sources" control ("출처 모두 접기 / Hide all sources" once all
+  are open). Open, a line shows the language and the filing's name
   ("한국어 원문 · 자기주식 취득 결정"), then the excerpt verbatim in the filing's
   language beside a thin Muted rule. A partly supported line looks the same. A template
   line says it was written from a fixed sentence with the filing's table values. A line

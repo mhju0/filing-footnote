@@ -1,19 +1,82 @@
 import FootnoteKit
 import SwiftUI
 
-/// The summary lines, each with its source sentence behind a disclosure (D101). Closed by
-/// default. A line without a source row shows only the line, and lines without any source
-/// look as `SentenceRows` does.
+/// The summary lines, each with its source sentence behind a disclosure (D101), closed by
+/// default. The sentence itself opens it, with a small "출처 / Source" mark and a chevron at
+/// its trailing edge (D129, UX-11). A line without a source row shows only the line, and
+/// lines without any source look as `SentenceRows` does. `expanded` holds the open lines'
+/// indices, so the section header's "show all" control can open every one.
 struct SourcedSentenceRows: View {
     let lines: [SummaryLine]
     let filing: Filing
+    @Binding var expanded: Set<Int>
 
     var body: some View {
         if lines.allSatisfy({ $0.source == nil }) {
             SentenceRows(lines: lines.map(\.text))
         } else {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                SourcedSentenceRow(line: line, filing: filing)
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                SourcedSentenceRow(line: line, filing: filing, isExpanded: binding(index))
+            }
+        }
+    }
+
+    private func binding(_ index: Int) -> Binding<Bool> {
+        Binding(
+            get: { expanded.contains(index) },
+            set: { if $0 { expanded.insert(index) } else { expanded.remove(index) } })
+    }
+
+    /// The lines open at launch. Debug builds only: `-FootnoteSources open` starts every
+    /// disclosure open, so the screenshot script can capture the excerpts.
+    nonisolated static func initiallyExpanded(_ sources: [LineSource?]) -> Set<Int> {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-FootnoteSources"), index + 1 < arguments.count,
+              arguments[index + 1] == "open"
+        else { return [] }
+        return sourcedIndices(sources)
+        #else
+        return []
+        #endif
+    }
+
+    /// The indices of the lines that have a source, given each line's source.
+    nonisolated static func sourcedIndices(_ sources: [LineSource?]) -> Set<Int> {
+        Set(sources.indices.filter { sources[$0] != nil })
+    }
+}
+
+/// The sentences section's header: its title, and, when two or more lines have a source,
+/// one control that opens or closes them all (D129).
+struct SourcedSentencesHeader: View {
+    @Environment(\.language) private var language
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let title: String
+    let lines: [SummaryLine]
+    @Binding var expanded: Set<Int>
+
+    private var sourced: Set<Int> { SourcedSentenceRows.sourcedIndices(lines.map(\.source)) }
+    private var allOpen: Bool { !sourced.isEmpty && sourced.isSubset(of: expanded) }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            SectionTitle(title)
+            if sourced.count > 1 {
+                Spacer(minLength: 8)
+                Button {
+                    Motion.perform(reduceMotion: reduceMotion) { expanded = allOpen ? [] : sourced }
+                } label: {
+                    Text(words: SourceCopy.toggleAll(open: allOpen, language))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.pine)
+                        .textCase(nil)
+                        .multilineTextAlignment(.trailing)
+                        .frame(minHeight: Theme.minTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sources-toggle")
             }
         }
     }
@@ -21,49 +84,63 @@ struct SourcedSentenceRows: View {
 
 private struct SourcedSentenceRow: View {
     @Environment(\.language) private var language
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let line: SummaryLine
     let filing: Filing
-    @State private var isExpanded = Self.startsOpen
-
-    /// Debug builds only: `-FootnoteSources open` starts every disclosure open, so the
-    /// screenshot script can capture the excerpts.
-    private static let startsOpen: Bool = {
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-FootnoteSources"), index + 1 < arguments.count
-        else { return false }
-        return arguments[index + 1] == "open"
-        #else
-        return false
-        #endif
-    }()
+    @Binding var isExpanded: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(words: line.text)
-                .font(.body)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 8) {
             if let source = line.source {
-                DisclosureGroup(isExpanded: $isExpanded) {
+                Button {
+                    Motion.perform(reduceMotion: reduceMotion) { isExpanded.toggle() }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        sentence
+                        Spacer(minLength: 4)
+                        mark
+                    }
+                    .frame(minHeight: Theme.minTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(line.text))
+                .accessibilityValue(SourceCopy.disclosure(count: source.count, language) + ", "
+                    + (isExpanded ? language("펼침", "Expanded") : language("접힘", "Collapsed")))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("source-sentence")
+                if isExpanded {
                     SourceExcerpt(source: source, filing: filing)
                         .padding(.bottom, 6)
-                } label: {
-                    // Ink, not Pine: the audit reported Pine here as "Contrast nearly passed" in
-                    // dark mode (7.71:1 measured on the screenshot); Ink gives it 14.1:1 (D107).
-                    Text(words: SourceCopy.disclosure(count: source.count, language))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: Theme.minTarget, alignment: .leading)
                 }
-                .inlineDisclosure()
-                .tint(Theme.pine)
-                .accessibilityIdentifier("source-sentence")
+            } else {
+                sentence.padding(.vertical, 6)
             }
         }
-        .padding(.top, 6)
         .listRowBackground(Theme.surface)
+    }
+
+    private var sentence: some View {
+        Text(words: line.text)
+            .font(.body)
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// "출처 / Source" and a chevron that turns over as the excerpt opens.
+    private var mark: some View {
+        HStack(spacing: 3) {
+            Text(SourceCopy.mark(language))
+                .font(.footnote)
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.semibold))
+                .rotationEffect(.degrees(isExpanded ? 180 : 0))
+        }
+        .foregroundStyle(Theme.muted)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 

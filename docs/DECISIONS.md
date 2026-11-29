@@ -2752,3 +2752,23 @@ pages; owner pick d8 C (intro pages on first launch, dismissible tips) stands.
   art is left out: it is drawn at a fixed size and hidden from VoiceOver, and kept, it
   left the body about one line.
 - Proposed as D120 in PR #92; numbered D128 at merge, after D127.
+
+## D129 · Lighter source rows: the sentence opens its source · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-11). The owner approved it, with its new strings, on
+2026-11-30 (item 54: "Ship the design PRs as recommended"). Changes how D101's source
+sentence is opened; what it shows when open is the same. Proposed as D122 in PR #94;
+numbered D129 at merge, after D128.
+
+- Each summary line with a source is one button: the sentence, then a small Muted "출처 /
+  Source" mark and a `chevron.down` at its trailing edge that turns over when open. The
+  separate full-width "출처 문장 / Source sentence" row under every line is gone, so a
+  three-line card is about a third shorter. VoiceOver reads the sentence, then "출처 문장,
+  접힘 / Source sentence, Collapsed".
+- With two or more sourced lines, the "공시 내용 / What the filing says" header has one Pine
+  control, "출처 모두 보기 / Show all sources", which reads "출처 모두 접기 / Hide all
+  sources" once every source is open.
+- Audit check: the old chevron already rotated (right to down), the native iOS list
+  disclosure, so UX-11's "pushes a screen" reading is only half right. The weight problem
+  was real; `chevron.down` is used because the row now looks like text, not a navigation
+  row.
