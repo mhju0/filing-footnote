@@ -167,7 +167,7 @@ def test_approving_again_replaces_the_approved_row(tmp_path) -> None:
 
 
 def test_nothing_approves_without_the_owner(tmp_path, capsys) -> None:
-    # ENG-03: --all-reviewed approved every clean, reviewed pair with no owner mark; it is gone.
+    # D118: --all-reviewed approved every clean, reviewed pair with no owner mark; it is gone.
     assert not hasattr(approve, "approve_all_reviewed")
     staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
     before = staged.read_bytes()
