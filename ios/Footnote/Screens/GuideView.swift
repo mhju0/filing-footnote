@@ -110,17 +110,21 @@ struct GuideView: View {
 
 /// One page: the art pinned at the top, then the title and the body (D120). At large text
 /// sizes the text scrolls under the art, its scroll bar shown and flashed when the page
-/// appears, and Next stays pinned below it.
+/// appears, and Next stays pinned below it. At accessibility text sizes the art, drawn at a
+/// fixed size and hidden from VoiceOver, gives its room to the text.
 private struct GuidePage: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let page: GuideCopy.Page
 
     var body: some View {
         VStack(spacing: 16) {
-            switch page.art {
-            case .companyPage: CompanyPreview(store: store)
-            case .figureSource: FigureSourcePreview(store: store)
+            if !typeSize.isAccessibilitySize {
+                switch page.art {
+                case .companyPage: CompanyPreview(store: store)
+                case .figureSource: FigureSourcePreview(store: store)
+                }
             }
             ScrollView {
                 VStack(spacing: 10) {
@@ -192,7 +196,9 @@ private struct FigureSourcePreview: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "doc.text")
                         .foregroundStyle(Theme.pine)
-                    Text(words: PageCopy.source(figure.source, language))
+                    // Two halves (`출처: 2025년 사업보고서 ·` / `2026년 3월 12일 공시`), so `공시`
+                    // never sits alone on the second line.
+                    BalancedText(text: PageCopy.source(figure.source, language))
                         .foregroundStyle(Theme.ink)
                 }
                 .font(.footnote)

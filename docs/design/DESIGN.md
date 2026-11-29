@@ -172,7 +172,7 @@ tips E, timing B). The copy is the owner's and is not reworded.
   "페이지 1/2"), and a full-width Pine button: 다음 / Next, then 시작하기 / Get started.
   iPhone and iPad swipe between pages; ← and → work with a keyboard. Pages slide; with
   Reduce Motion, Next, the dots and the arrow keys change pages without animation. At
-  accessibility sizes the text scrolls under the art with its scroll bar shown and
+  accessibility sizes the art is left out, the text scrolls with its scroll bar shown and
   flashed when the page appears, and the button stays pinned.
 - Skip, Get started and closing the sheet mark the guide seen; quitting the app mid-guide
   does not. It reopens from "Footnote 안내 다시 보기 / Show the Footnote guide again", the

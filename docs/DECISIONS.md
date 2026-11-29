@@ -2643,6 +2643,8 @@ four pages; owner pick d8 C (intro pages on first launch, dismissible tips) stan
   offline." N is the bundle's company count.
 - **Layout.** The art is pinned at the top instead of centred with the text. The title and
   body scroll under it; at accessibility sizes the scroll bar is shown and flashes when a
-  page appears, so the cut-off text reads as more to scroll.
+  page appears, so the cut-off text reads as more to scroll. At accessibility sizes the
+  art is left out: it is drawn at a fixed size and hidden from VoiceOver, and kept, it
+  left the body about one line.
 - The D-number is provisional: other open pull requests may take it first.
 
