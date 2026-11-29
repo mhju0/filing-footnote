@@ -187,8 +187,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         for language in ["ko", "en"] {
             verifyGrowth(longerCopy, language: language, minimumGrowth: 1.4)
         }
-        verifyGrowth([(guideLast, { textStartingWith("Figures come", in: $0) })],
-                     language: "en", minimumGrowth: 1.4)
+        verifyGrowth([
+            (guideFirst, { textStartingWith("Company filings in", in: $0) }),
+            (guideFirst, { textStartingWith("Pick a company", in: $0) }),
+            (guideLast, { textStartingWith("Every number", in: $0) }),
+            (guideLast, { textStartingWith("Figures come", in: $0) }),
+            (about, { $0.staticTexts["Footnote"] }),
+            (about, { textStartingWith("Company filings from", in: $0) }),
+        ], language: "en", minimumGrowth: 1.4)
+        verifyGrowth(controlProbes, language: "en", minimumGrowth: 1)
     }
 
     @MainActor private func auditAll(language: String, size: String? = nil, dark: Bool = false) throws {
@@ -221,14 +228,17 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTFail("\(config): expected screen content did not appear")
             return
         }
-        let checksRefusals = screen.name == "about"
-        let refusals = checksRefusals ? try AuditFixture.approvedRefusals() : [:]
-        var unseenRefusals = Set(refusals.keys)
+        let isAboutTop = screen.name == "about"
+        let isAboutBottom = screen.name == "about-bottom"
+        let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
+        let lastRefusal = "refusal_incompatible_comparison"
+        var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
         let usesLegacyFilters = screen.readyButton == nil
         let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
-        let guideTail = language == "en" && size != nil
-            ? screen.guidePage.map { $0 == 1 ? "offline" : "advice" }
-            : nil
+        let guideTail = screen.guidePage.map { page in
+            if language == "ko" { return page == 1 ? "읽을 수 있어요" : "조언을 하지 않아요" }
+            return page == 1 ? "readable offline" : "investment advice"
+        }
         var foundGuideTail = false
 
         func auditPass(_ pass: Int) throws {
@@ -243,20 +253,20 @@ final class AccessibilityAuditUITests: XCTestCase {
                 return false
             }
             if let guideScroll, let guideTail {
-                foundGuideTail = try guideTailIsVisible(guideTail, in: app, scroll: guideScroll)
+                foundGuideTail = try guideTailIsVisible(guideTail, language: language, in: app, scroll: guideScroll)
             }
             try audit(app, config, pass: pass, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
         }
         sleep(1)
         try auditPass(0)
-        let swipes = guideTail != nil ? 5 : (guideScroll != nil && size != nil ? 2 : screen.swipes)
+        let swipes = guideScroll == nil ? screen.swipes : 5
         for pass in 1..<(swipes + 1) {
-            if checksRefusals && unseenRefusals.isEmpty { break }
+            if isAboutTop && unseenRefusals.isEmpty { break }
             if let guideScroll {
                 if foundGuideTail { break }
                 dragUp(in: guideScroll)
-            } else if checksRefusals {
+            } else if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
             } else {
                 app.swipeUp()
@@ -267,7 +277,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
         if let guideTail {
-            XCTAssertTrue(foundGuideTail, "\(config): missing the last word of the guide copy: \(guideTail)")
+            XCTAssertTrue(foundGuideTail, "\(config): missing the end of the guide copy: \(guideTail)")
         }
     }
 
@@ -289,22 +299,23 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     /// The accessibility frames stay at their initial positions as the guide scrolls.
-    @MainActor private func guideTailIsVisible(_ word: String, in app: XCUIApplication,
+    @MainActor private func guideTailIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                               scroll: XCUIElement) throws -> Bool {
         let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
         let window = app.frame
         let region = scroll.frame.intersection(window)
         let request = VNRecognizeTextRequest()
-        request.recognitionLanguages = ["en-US"]
+        request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
         request.regionOfInterest = CGRect(
             x: (region.minX - window.minX) / window.width,
             y: (window.maxY - region.maxY) / window.height,
             width: region.width / window.width,
             height: region.height / window.height)
         try VNImageRequestHandler(cgImage: pixels).perform([request])
-        return (request.results ?? []).contains { observation in
-            observation.topCandidates(1).contains { $0.string.localizedCaseInsensitiveContains(word) }
-        }
+        let lines = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+        let text = lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        func letters(_ text: String) -> String { String(text.lowercased().filter(\.isLetter)) }
+        return letters(text).contains(letters(tail))
     }
 
     /// Waits, up to ten seconds, until two screenshots half a second apart match. Under load
@@ -368,10 +379,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         let element = issue.element
         let where_ = "\(config) #\(pass): \(issue.auditType.name) · \(issue.compactDescription) · "
             + "id=\(element?.identifier ?? "-") label=\(element?.label ?? "-") type=\(element?.elementType.rawValue ?? 0)"
-        // The company preview is cropped to its frame at standard text sizes. Keep the
-        // screenshot for manual review when XCTest cannot identify the clipped element.
+        // The company preview is cropped at standard text sizes. About's scroll edge
+        // draws text under the sheet bar. Keep the viewport for unlocated clipping reports.
         let showsCompanyPreview = config.hasPrefix("guide-page-1 ") && !config.hasSuffix(" AX")
-        if element == nil, issue.auditType == .textClipped, showsCompanyPreview {
+        let aboutScrollEdge = config.hasPrefix("about ") && pass > 0
+        if element == nil, issue.auditType == .textClipped, showsCompanyPreview || aboutScrollEdge {
             let viewport = "\(config) #\(pass)"
             if attachedClippingViewports.insert(viewport).inserted {
                 let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -379,7 +391,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            print("AUDIT-MANUAL|guide-viewport-clipping|" + where_)
+            print("AUDIT-MANUAL|viewport-clipping|" + where_)
             return true
         }
         if let reason = Self.falsePositive(issue, bars: bars, sidebar: sidebar, window: window,
