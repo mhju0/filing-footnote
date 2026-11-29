@@ -15,6 +15,9 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor func testCoreFlowEnglish() throws { try coreFlow(.en) }
 
     @MainActor func testCompanyMarketAndSortControls() throws {
+        // Landscape on iPad, like every other test here: the search field's dismiss button
+        // differs in the portrait overlay, and the orientation was whatever the test before left.
+        AuditFixture.prepareDevice(for: self)
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
         let app = AuditFixture.launch(nil, language: "en", bundle: fixture)
         let samsung = identified("company-\(Self.samsung)", in: app)
@@ -48,10 +51,13 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(identified("company-search-empty", in: app).waitForExistence(timeout: 5))
         clear.tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5))
-        // While the field has focus the system hides the bar's toolbar items. Its dismiss button
-        // (Cancel before iOS 26, Close after, in the device language) ends the search and
-        // brings the sort menu back with its choice kept.
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소", "Close", "닫기"])).firstMatch.tap()
+        // On iPhone, while the field has focus the system hides the bar's toolbar items. Its
+        // dismiss button (Cancel before iOS 26, Close after, in the device language) ends the
+        // search and brings the sort menu back with its choice kept. The iPad sidebar's field
+        // has no dismiss button and keeps the menu in its bar once the query is empty.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소", "Close", "닫기"])).firstMatch.tap()
+        }
         XCTAssertTrue(sort.waitForExistence(timeout: 5))
         XCTAssertEqual(sort.value as? String, "Company name")
 
@@ -78,6 +84,28 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(element("Across both markets", in: app).exists)
     }
 
+
+
+    /// iPad portrait opens with the company list and the company page over the newest filing,
+    /// not with the list hidden behind its button; choosing a filing closes them over it.
+    @MainActor func testPortraitOpensWithCompanyList() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("The split view is iPad only.") }
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
+        let samsung = identified("company-\(Self.samsung)", in: app)
+        XCTAssertTrue(samsung.waitForExistence(timeout: 10))
+        XCTAssertTrue(samsung.isHittable)
+        let page = identified("company-page", in: app)
+        XCTAssertTrue(page.exists)
+
+        let annualRow = identified(Self.annual, in: app)
+        reveal(annualRow, in: app, column: page)
+        annualRow.tap()
+        XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(samsung.waitForNonExistence(timeout: 5))
+    }
+
     enum Lang { case ko, en }
 
     @MainActor private func coreFlow(_ lang: Lang) throws {
@@ -95,7 +123,7 @@ final class CoreFlowUITests: XCTestCase {
 
         // An event filing, its sentences and its original.
         let filingRow = identified(Self.dividend, in: app)
-        reveal(filingRow, in: app)
+        reveal(filingRow, in: app, column: identified("company-page", in: app))
         filingRow.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
         let original = app.buttons["open-original"]
@@ -107,7 +135,7 @@ final class CoreFlowUITests: XCTestCase {
 
         // The annual report, then a figure and its earlier years.
         let annualRow = identified(Self.annual, in: app)
-        revealUpward(annualRow, in: app)
+        revealUpward(annualRow, in: app, column: identified("company-page", in: app))
         annualRow.tap()
         XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 5))
         let revenue = app.buttons["figure-revenue"]
@@ -185,32 +213,37 @@ final class CoreFlowUITests: XCTestCase {
         app.descendants(matching: .any)[id].firstMatch
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
         var tries = 0
         while !(element.exists && element.isHittable) && tries < 8 {
-            swipe(up: true, toward: element, in: app)
+            swipe(up: true, toward: element, in: app, column: column)
             tries += 1
         }
     }
 
-    @MainActor private func revealUpward(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func revealUpward(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
         var tries = 0
         while !(element.exists && element.isHittable) && tries < 8 {
-            swipe(up: false, toward: element, in: app)
+            swipe(up: false, toward: element, in: app, column: column)
             tries += 1
         }
     }
 
     /// On iPhone a swipe anywhere scrolls the one screen. On the iPad's split view the
     /// window's centre lies in the content column, so the swipe goes to the column the
-    /// element is in: the content column for a filing row, the detail column otherwise.
-    @MainActor private func swipe(up: Bool, toward element: XCUIElement, in app: XCUIApplication) {
+    /// element is in: the content column for a filing row, the detail column otherwise. A
+    /// row the list has not loaded yet has no frame, so the swipe goes to `column`, the
+    /// screen that holds it, or else to the detail column.
+    @MainActor private func swipe(
+        up: Bool, toward element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil
+    ) {
         guard UIDevice.current.userInterfaceIdiom == .pad else {
             if up { app.swipeUp() } else { app.swipeDown() }
             return
         }
         let window = app.windows.firstMatch.frame
-        let x = element.exists ? element.frame.midX / window.width : 0.8
+        let target = element.exists ? element : column
+        let x = target.map { $0.exists ? $0.frame.midX / window.width : 0.8 } ?? 0.8
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.7 : 0.3))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.3 : 0.7))
         from.press(forDuration: 0.05, thenDragTo: to)

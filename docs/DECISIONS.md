@@ -2693,3 +2693,33 @@ consultant review. No new wording: every label shown already existed in the app.
   accessibility audit measures each word on its own. D87's rule that a number never breaks
   inside its digits is unchanged.
 - **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
+
+## D125 · Follow-ups to D124: amounts that never break, the company list in iPad portrait, pushed detail screens · 2026-11-29 (`PROPOSED`)
+
+No new wording: every label shown already existed in the app.
+
+- **Headline figures in Korean (D87).** The headline figure on the company summary card,
+  the quarter report, the figure page and the year compare (`BigValue`) joined its words
+  with word joiners. An amount wider than the whole line still broke inside itself: at the
+  largest accessibility text size (AX5) on the iPhone 13 mini, `186조 2,545억원` broke as
+  `2,545억` / `원`. It now lays out like the exact amounts (`UnbrokenNumbers`): each amount
+  stays on one line and shrinks to fit when it is wider than the line, and a line breaks
+  only between amounts.
+  English is unchanged. `BigValueTests` measures both cases.
+- **iPad portrait (follow-up to D124's UX-04).** Three columns do not fit side by side in
+  portrait. Once D124 opened the detail column on a filing, the system kept only the
+  detail, and neither the launch nor the sidebar button brought the company list back. In
+  portrait the split view now uses the prominent-detail style (HIG): at launch the company
+  list and the company page lie over the newest filing, and picking a filing or a term
+  closes them over it. A launch route that opens a filing or a term starts with the detail
+  alone. Rotating to portrait shows the detail alone, and rotating to landscape shows all
+  three columns. Landscape and the Mac keep the default style with all three columns.
+- **Screens pushed in the iPad detail column.** A screen pushed in the detail column did
+  not get the stack's navigation action, so 지난해와 비교 / Compare with last year on a
+  pushed figure did nothing on iPad. The pushed screen now gets the same action.
+- **UI tests.** On iPad, the core-flow test swipes the column that holds the row it looks
+  for, not the detail column. The market and sort test sets landscape like the other tests,
+  and on iPad it checks that the sort menu stays with its choice instead of tapping a
+  dismiss button the sidebar search does not have. `testPortraitOpensWithCompanyList`
+  covers the portrait launch.
+- **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
