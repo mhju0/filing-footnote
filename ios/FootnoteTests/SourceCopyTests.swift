@@ -19,7 +19,7 @@ struct SourceCopyTests {
         }
     }
 
-    /// D122: the trailing mark on a sourced line and the header's one control for all lines.
+    /// D129: the trailing mark on a sourced line and the header's one control for all lines.
     @Test func lighterSourceRows() {
         #expect(SourceCopy.mark(.ko) == "출처")
         #expect(SourceCopy.mark(.en) == "Source")

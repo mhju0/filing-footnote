@@ -9,7 +9,7 @@ struct FilingPageView: View {
     let store: BundleStore
     let page: FilingPage
     let labels: FactLabels
-    /// The summary lines whose source sentence is open (D122).
+    /// The summary lines whose source sentence is open (D129).
     @State private var openSources: Set<Int>
 
     init(store: BundleStore, page: FilingPage, labels: FactLabels) {

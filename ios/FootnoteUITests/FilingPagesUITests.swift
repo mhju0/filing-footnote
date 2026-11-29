@@ -95,7 +95,7 @@ final class FilingPagesUITests: XCTestCase {
         XCTAssertTrue(excerpt.waitForExistence(timeout: 5))
         XCTAssertTrue(element("한국어 원문", in: app).exists)
         XCTAssertFalse(element("취득 목적 : 임직원 주식보상", in: app).exists)
-        // D122: the sentence is the target, and one header control opens or closes them all.
+        // D129: the sentence is the target, and one header control opens or closes them all.
         XCTAssertEqual(toggles.element(boundBy: 0).label, "회사는 이 공시를 제출했다고 밝혔어요")
         let all = app.buttons["sources-toggle"]
         XCTAssertTrue(all.exists)

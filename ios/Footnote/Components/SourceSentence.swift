@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The summary lines, each with its source sentence behind a disclosure (D101), closed by
 /// default. The sentence itself opens it, with a small "출처 / Source" mark and a chevron at
-/// its trailing edge (D122, UX-11). A line without a source row shows only the line, and
+/// its trailing edge (D129, UX-11). A line without a source row shows only the line, and
 /// lines without any source look as `SentenceRows` does. `expanded` holds the open lines'
 /// indices, so the section header's "show all" control can open every one.
 struct SourcedSentenceRows: View {
@@ -48,7 +48,7 @@ struct SourcedSentenceRows: View {
 }
 
 /// The sentences section's header: its title, and, when two or more lines have a source,
-/// one control that opens or closes them all (D122).
+/// one control that opens or closes them all (D129).
 struct SourcedSentencesHeader: View {
     @Environment(\.language) private var language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

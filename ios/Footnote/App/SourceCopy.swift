@@ -7,10 +7,10 @@ enum SourceCopy {
         language("출처 문장", count > 1 ? "Source sentences" : "Source sentence")
     }
 
-    /// The small mark at the trailing edge of a sourced line (D122).
+    /// The small mark at the trailing edge of a sourced line (D129).
     static func mark(_ language: Language) -> String { language("출처", "Source") }
 
-    /// The sentences header's control that opens or closes every source sentence (D122).
+    /// The sentences header's control that opens or closes every source sentence (D129).
     static func toggleAll(open: Bool, _ language: Language) -> String {
         open ? language("출처 모두 접기", "Hide all sources") : language("출처 모두 보기", "Show all sources")
     }
