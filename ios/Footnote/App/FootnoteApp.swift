@@ -7,6 +7,7 @@ struct FootnoteApp: App {
     @State private var guide: GuideModel
 
     init() {
+        LanguageSeed.seed(.standard, preferred: Locale.preferredLanguages)
         let guide = GuideModel()
         _guide = State(initialValue: guide)
         FootnoteTips.configure(.current, guideShowing: guide.isPresented)
@@ -20,6 +21,23 @@ struct FootnoteApp: App {
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)
         #endif
+    }
+}
+
+/// The app's language on the very first launch (UX-01): Korean on a device whose first
+/// preferred language is Korean, English on any other. Once `language` holds a value (the
+/// globe button saved one, or a `-language` launch argument sets it), the device language is
+/// never read again.
+enum LanguageSeed {
+    static let key = "language"
+
+    static func seed(_ defaults: UserDefaults, preferred: [String]) {
+        guard defaults.object(forKey: key) == nil else { return }
+        defaults.set(language(preferred: preferred).rawValue, forKey: key)
+    }
+
+    static func language(preferred: [String]) -> Language {
+        preferred.first.map { $0.lowercased().hasPrefix("ko") } == true ? .ko : .en
     }
 }
 

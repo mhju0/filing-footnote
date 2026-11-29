@@ -145,6 +145,7 @@ struct CompanyPageView: View {
             .monospacedDigit()
             .foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
+            .secondaryCaption()
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
         #endif

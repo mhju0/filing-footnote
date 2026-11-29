@@ -22,8 +22,9 @@ final class WalkthroughUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
-        // Without this argument the first-run guide opens first (D104).
-        app.launchArguments = ["-FootnoteSkipGuideAndTips"]
+        // Without this argument the first-run guide opens first (D104). A fresh install takes
+        // the device's language (UX-01), so the launch names Korean as the device's first.
+        app.launchArguments = ["-FootnoteSkipGuideAndTips", "-AppleLanguages", "(ko-KR)"]
         app.launch()
         hold(3)
 
