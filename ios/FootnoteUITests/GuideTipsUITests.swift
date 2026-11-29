@@ -43,14 +43,18 @@ final class GuideTipsUITests: XCTestCase {
         // The next launch does not show it again.
         app.terminate()
         app = launch(["-language", "ko", "-FootnoteOpen", "glossary", "-FootnoteScroll", "bottom"], bundle: bundle)
-        let row = app.buttons["guide-reopen"]
+        let row = app.buttons["about-open"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertFalse(identified("guide", in: app).exists)
 
-        // The glossary's last row reopens it; Next walks the pages, Skip stays on each one,
-        // and the last page ends with 시작하기.
+        // The glossary's last row opens 앱 정보, whose last row reopens it (D130); Next walks
+        // the pages, Skip stays on each one, and the last page ends with 시작하기.
         if !row.isHittable { app.swipeUp() }
         row.tap()
+        let reopen = app.buttons["guide-reopen"]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !reopen.isHittable { app.swipeUp() }
+        reopen.tap()
         XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 5))
         app.buttons["guide-next"].tap()
         XCTAssertTrue(app.buttons["guide-skip"].exists)

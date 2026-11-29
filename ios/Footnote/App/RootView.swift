@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     let library: Library
     let guide: GuideModel
+    let about: AboutModel
     @AppStorage("language") private var stored = Language.ko.rawValue
 
     private var language: Language { Language(rawValue: stored) ?? .ko }
@@ -13,7 +14,7 @@ struct RootView: View {
             switch library {
             case .ready(let store, let labels):
                 AppShell(store: store, labels: labels)
-                    .environment(guide)
+                    .modifier(AboutPresentation(about: about, guide: guide, store: store))
                     .modifier(GuidePresentation(guide: guide, store: store))
             case .failed(let error):
                 BundleErrorView(error: error)

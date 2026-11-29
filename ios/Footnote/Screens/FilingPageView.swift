@@ -107,7 +107,7 @@ struct FilingPageView: View {
         } header: {
             SourcedSentencesHeader(title: PageCopy.sentences(language), lines: sourced, expanded: $openSources)
         } footer: {
-            if !lines.isEmpty { SectionNote(text: PageCopy.howWritten(language)) }
+            if !lines.isEmpty { HowWrittenNote() }
         }
     }
 }

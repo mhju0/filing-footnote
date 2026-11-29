@@ -73,7 +73,7 @@ struct AnnualReportView: View {
                 Section {
                     TintNote(text: oneLine.joined(separator: " "), emphasized: true)
                 } footer: {
-                    SectionNote(text: PageCopy.howWritten(language))
+                    HowWrittenNote()
                 }
             }
             ForEach(AnnualPage.sections, id: \.self) { section in

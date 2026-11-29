@@ -155,7 +155,7 @@ struct GlossaryView: View {
     @Environment(\.language) private var language
     @Environment(\.glossarySelection) private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(GuideModel.self) private var guide: GuideModel?
+    @Environment(AboutModel.self) private var about: AboutModel?
     @State private var query = ""
     @State private var expanded: Set<String>
     let store: BundleStore
@@ -230,11 +230,12 @@ struct GlossaryView: View {
                     section
                     #endif
                 }
-                // Owner pick q1 reopen A: the guide reopens from the end of the glossary.
-                if let guide, !isSearching {
+                // The About screen opens from the end of the glossary, where the guide row was
+                // (owner pick q1 reopen A); the guide row is on that screen now (D130).
+                if let about, !isSearching {
                     Section {
-                        LinkRow(title: GuideCopy.reopenRow(language)) { guide.reopen() }
-                            .accessibilityIdentifier("guide-reopen")
+                        LinkRow(title: AboutCopy.openRow(language)) { about.open() }
+                            .accessibilityIdentifier("about-open")
                             .id(PageScroll.end)
                     }
                 }
@@ -279,12 +280,11 @@ struct GlossaryView: View {
         switch group.kind {
         case .keyTerms: language("자주 보는 용어", "Key terms")
         case .initial(let initial): initial
-        case .refusals: language("비교할 수 없을 때", "When a comparison can’t be made")
         }
     }
 
-    /// The native index shows initials only; the key terms sit at the top and the refusal
-    /// reasons at the end, both reachable from the jump menu.
+    /// The native index shows initials only; the key terms sit at the top, reachable from
+    /// the jump menu.
     private func indexLabel(of group: GlossarySection) -> String? {
         if case .initial(let initial) = group.kind { return initial }
         return nil

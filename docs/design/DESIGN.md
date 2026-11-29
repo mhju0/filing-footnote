@@ -77,7 +77,8 @@ data is removed, never shown empty. Picks are from the design canvas: G1 boards 
 | Screen | Shows | One tap away | Never shown |
 |---|---|---|---|
 | Companies list | One line on what the app does, with the data date; the system search field (company or ticker, both markets; below the companies, up to 5 recent filings whose type or title matches and up to 5 glossary terms, D106); Korea / US browsing; sort as a toolbar menu, the symbol alone beside the language button on iPhone under a large title and with the current order on the Mac (D124); company name, then its newest filing date and type (D98) | News | Newest event filings by date, with a filing-type filter; under a title, the first line of its approved summary when there is one (D106) | Filing page | Market commentary |
-| Glossary | Term search and letter or initial jump; definitions expand on iPhone | Definition on iPad and Mac | |
+| Glossary | Term search and letter or initial jump; definitions expand on iPhone; 앱 정보 / About as the last row (D130) | Definition on iPad and Mac | |
+| About (D130) | A sheet: the app name and what it covers; how a summary is made in four steps (model draft, rule checks, source match, owner approval) and that figures come from the regulators' data; the data date and sources, the build (release, preview or development) and the version; no advice and offline except the original; the reasons a comparison is refused; show the guide again | | Model names, prompt versions, scores |
 | Company page | The summary card first (D106): the newest annual revenue rounded, the exact amount below, its change against the year before and its source; then the newest quarter's revenue, operating income and net income against the same quarter a year earlier, with one fixed sentence and its source. Six questions to ask (D99) directly under it as wrapping rounded-rectangle buttons, Pine on Surface with a Line border; on iPad and Mac where the on-device model runs, a question field above them (Surface, Line border, Pine while focused) with a Pine ask button, a line when no question fits, and a muted note (D108); up to 2 periodic reports with one figure each; up to 10 filings grouped by month (tag, date, title, and the approved summary's first line only where two titles repeat); notices row; insider row; data date | Annual figure, quarter report, notices sheet, insider screen, all filings on DART, an answer | Price, news, analyst views, scores, a summary line on a title that does not repeat |
 | Answer | Company and question; fixed sentences in a card; the company's business lines; the latest quarter's and year's figures against a year earlier, each block with its source filing; related questions after a deflection; how answers are made | Source filing, outlook filing, exact amounts on tap | Advice, estimates, judgement words, a figure for a future period |
 | Filing page | Tag and status, title, date; outlook banner (outlook only); up to 3 sentences, each opening its source sentence on tap (D101, D129); how they were written; up to 6 numbers; up to 2 related filings; original | Glossary, other versions, each sentence's verbatim source | Model confidence, judgement words, a gap against a forecast, support scores or verdict words |
@@ -125,8 +126,8 @@ Details:
   There is no loading or offline state because the app reads a bundled file.
 - 2026-11-26 UX review and design picks (D98):
   - Glossary order: 자주 보는 용어 / Key terms (revenue, operating income, net income, EPS,
-    operating margin) first, then the dictionary by initial, then the reasons a comparison
-    is refused under their own heading. A jump menu of at least 44 pt is in the toolbar on
+    operating margin) first, then the dictionary by initial. (D130 moved the reasons a
+    comparison is refused to 앱 정보 / About.) A jump menu of at least 44 pt is in the toolbar on
     every platform; current iOS also keeps the native index.
   - Figure screen: the headline is rounded as on the company page ("333조 6,059억원");
     the exact amount sits on a smaller line below ("정확한 금액 333조 6,059억 3,800만원" /
@@ -184,7 +185,8 @@ tips E, timing B). The copy is the owner's and is not reworded.
   flashed when the page appears, and the button stays pinned.
 - Skip, Get started and closing the sheet mark the guide seen; quitting the app mid-guide
   does not. It reopens from "Footnote 안내 다시 보기 / Show the Footnote guide again", the
-  last row of 용어 / Glossary, and from Help ▸ Footnote 안내 / Footnote Guide.
+  last row of 앱 정보 / About (D130; before, the last row of 용어 / Glossary), and from
+  Help ▸ Footnote 안내 / Footnote Guide.
 - Tips: TipKit popovers on the one control they explain, never a centred pop-up or a
   sheet. An inline TipView is for a tip about a whole screen; none of the kept tips is one.
   At most one new tip a day; none while the guide is up; ✕ or using the feature ends a tip

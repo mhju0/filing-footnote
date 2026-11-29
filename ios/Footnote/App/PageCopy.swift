@@ -36,12 +36,13 @@ enum PageCopy {
         language("작년 숫자가 0 이하라 증가율을 계산하지 않아요", "Last year was zero or below, so there is no growth rate")
     }
 
-    /// D88: how the sentences were written. The bundle does not say whether a sentence came
-    /// from a template or a model, so the note covers both.
+    /// D88, D130: how the sentences were written, naming the checks of the About screen. The
+    /// bundle does not say whether a sentence came from a template or a model, so the note
+    /// covers both.
     static func howWritten(_ language: Language) -> String {
         language(
-            "공시를 바탕으로 쓰고, 게시 전에 확인한 문장이에요.",
-            "Written from the filing and checked before publishing.")
+            "공시를 바탕으로 쓰고, 규칙과 원문으로 확인한 뒤 운영자가 승인한 문장이에요.",
+            "Written from the filing, checked against rules and the source, then approved by the owner.")
     }
 
     /// Lead decision (D83): pages show money amounts in the company page's compact form, and

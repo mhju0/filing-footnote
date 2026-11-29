@@ -8,8 +8,8 @@ import SwiftUI
 /// `figure`, `picker` (the figure with the company picker open), `yearcompare`
 /// and `yearcalc` take `<company id>|<metric>|<fiscal year>`; `compare` and `companycalc`
 /// take `<company id>|<peer id>|<metric>|<measure or none>|<fiscal year>`; `ask` takes
-/// `<company id>|<question intent>` and opens its answer (D99). Release builds ignore the
-/// argument.
+/// `<company id>|<question intent>` and opens its answer (D99); `about` opens the About
+/// screen over the glossary (D130). Release builds ignore the argument.
 struct LaunchRoute: Sendable {
     enum Kind: String, Sendable {
         case company, notices, filing, news, glossary
@@ -17,6 +17,7 @@ struct LaunchRoute: Sendable {
         case quarterfigure
         case figure, picker, yearcompare, yearcalc, compare, companycalc
         case ask
+        case about
     }
 
     let kind: Kind
@@ -52,7 +53,7 @@ struct LaunchRoute: Sendable {
             return pieces.count == 3 ? (pieces[0], pieces[1]) : (nil, nil)
         case .company, .notices: return (id, nil)
         case .news: return (nil, id)
-        case .glossary: return (nil, nil)
+        case .glossary, .about: return (nil, nil)
         case .figure, .picker, .yearcompare, .yearcalc, .compare, .companycalc, .ask:
             return (id.split(separator: "|").first.map(String.init), nil)
         }
@@ -128,7 +129,7 @@ struct LaunchRoute: Sendable {
     var tab: PhoneTabs.TabID {
         switch kind {
         case .news: .news
-        case .glossary: .glossary
+        case .glossary, .about: .glossary
         default: .companies
         }
     }
@@ -149,7 +150,7 @@ struct LaunchRoute: Sendable {
     var sidebarItem: SidebarView.Item? {
         switch kind {
         case .news: .news
-        case .glossary: .glossary
+        case .glossary, .about: .glossary
         default: parts.company.map { .company($0) }
         }
     }
