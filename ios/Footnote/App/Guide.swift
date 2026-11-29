@@ -34,7 +34,7 @@ import SwiftUI
 /// - `-FootnoteResetTips`: clears TipKit's datastore before it is configured.
 /// - `-FootnoteShowAllTips`: shows every tip whatever its rules (still not while the guide
 ///   is up).
-/// - `-FootnoteGuidePage <n>`: opens the guide on page n (1 to 4), for screenshots.
+/// - `-FootnoteGuidePage <n>`: opens the guide on page n (1 or 2), for screenshots.
 struct GuideLaunch: Sendable {
     var skipsGuideAndTips = false
     var resetsGuide = false
@@ -58,14 +58,23 @@ struct GuideLaunch: Sendable {
         arguments: ProcessInfo.processInfo.arguments, isDebugBuild: Library.isDebugBuild)
 }
 
-/// The guide's owner-approved copy (2026-11-26, `onboarding-tips` decisions, pages p1 to p4).
-/// The first line of each page is its title, the rest its body. Not reworded.
+/// The guide's copy. The first line of each page is its title, the rest its body. D128 cut
+/// the four owner-approved pages (2026-11-26, `onboarding-tips` decisions, p1 to p4) to two
+/// without rewording them: page one is p1's title over p3's body, page two is p2. The
+/// scope line under page one is new and awaits the owner.
 enum GuideCopy {
     struct Page: Sendable, Equatable {
+        /// What a page shows above its text, drawn by the app's own views from the bundle.
+        enum Art: Sendable, Equatable {
+            /// The company page, scaled down.
+            case companyPage
+            /// A figure with the filing it came from.
+            case figureSource
+        }
+
         let ko: String
         let en: String
-        /// The page's SF Symbol; nil for page 3, which shows the company page itself.
-        let symbol: String?
+        let art: Art
 
         func title(_ language: Language) -> String { lines(language).title }
         func body(_ language: Language) -> String { lines(language).body }
@@ -79,22 +88,22 @@ enum GuideCopy {
 
     static let pages: [Page] = [
         Page(
-            ko: "공시를 쉬운 말로\n한국과 미국의 잘 알려진 기업이 낸 공식 공시를 쉬운 말로 정리해요. 사업보고서부터 배당, 자사주 같은 회사의 결정까지 담았어요.",
-            en: "Company filings in plain words\nFootnote summarises what well-known Korean and US companies officially filed, from annual reports to decisions such as dividends and buybacks.",
-            symbol: "doc.text.magnifyingglass"),
+            ko: "공시를 쉬운 말로\n기업을 고르면 맨 위에 최근 실적이 보여요. 그 아래 질문을 누르면 공시에 나온 답을, 더 아래에서는 최근 공시를 볼 수 있어요.",
+            en: "Company filings in plain words\nPick a company to see its latest results at the top. Below them, tap a question to see what the filings say, then browse recent filings.",
+            art: .companyPage),
         Page(
             ko: "숫자는 공시에서 그대로\n모든 숫자는 DART와 SEC에 낸 공시에서 가져와요. 숫자를 누르면 어느 공시에서 왔는지 볼 수 있어요. Footnote는 투자 조언을 하지 않아요.",
             en: "Every number comes from a filing\nFigures come from filings made to DART and the SEC. Tap a number to see which filing it came from. Footnote gives no investment advice.",
-            symbol: "checkmark.seal"),
-        Page(
-            ko: "기업 한 곳 읽기\n기업을 고르면 맨 위에 최근 실적이 보여요. 그 아래 질문을 누르면 공시에 나온 답을, 더 아래에서는 최근 공시를 볼 수 있어요.",
-            en: "Reading a company\nPick a company to see its latest results at the top. Below them, tap a question to see what the filings say, then browse recent filings.",
-            symbol: nil),
-        Page(
-            ko: "소식과 용어\n소식에서는 모든 기업의 새 공시를 날짜순으로 볼 수 있어요. 낯선 말은 용어에서 쉬운 말로 풀어 드려요.",
-            en: "News and Glossary\nNews lists every company's newest filings by date. Glossary explains unfamiliar terms in plain words.",
-            symbol: "newspaper"),
+            art: .figureSource),
     ]
+
+    /// Under page one's body (D128): what the app covers. The count comes from the
+    /// bundle.
+    static func scope(companies: Int, _ language: Language) -> String {
+        language(
+            "한국과 미국 기업 \(companies)곳의 공시를 인터넷 없이 읽을 수 있어요.",
+            "Filings from \(companies) companies in Korea and the US, readable offline.")
+    }
 
     /// Word pairs that read as one phrase, so a line never splits them (`쉬운` / `말로`,
     /// `투자` / `조언을`).

@@ -2730,3 +2730,25 @@ stay the same. Proposed as D123 in PR #95; numbered D127 at merge, after D126.
   The tip "질문을 눌러 보세요 / Tap a question" now sits on the first question, fundamentals.
 - `contracts/company-questions.json` and the labels of `contracts/typed-questions.json` follow
   the new order; the router's `Choice` enum and its instructions do not depend on it.
+
+## D128 · A two-page first-run guide · 2026-11-29 (`ACCEPTED`)
+
+Design direction from the 2026-11-29 UX review (UX-09). The owner approved it, with its new
+line, on 2026-11-30 (item 54: "Ship the design PRs as recommended"). It changes D104's four
+pages; owner pick d8 C (intro pages on first launch, dismissible tips) stands.
+
+- **Two pages.** Page one shows the live company page, scaled down; page two shows one
+  figure as the figure screen states it, with the filing it came from ("출처: … · … 공시").
+  Both are drawn by the app's own views from the bundle. The news and glossary page goes:
+  those tabs are on screen, and the news tip covers the filter.
+- **Copy.** No approved sentence is reworded: page one is p1's title "공시를 쉬운 말로 /
+  Company filings in plain words" over p3's body, page two is p2 as approved. p1's body and
+  p4 are dropped. One new line under page one's body, approved: "한국과 미국 기업 N곳의 공시를
+  인터넷 없이 읽을 수 있어요. / Filings from N companies in Korea and the US, readable
+  offline." N is the bundle's company count.
+- **Layout.** The art is pinned at the top instead of centred with the text. The title and
+  body scroll under it; at accessibility sizes the scroll bar is shown and flashes when a
+  page appears, so the cut-off text reads as more to scroll. At accessibility sizes the
+  art is left out: it is drawn at a fixed size and hidden from VoiceOver, and kept, it
+  left the body about one line.
+- Proposed as D120 in PR #92; numbered D128 at merge, after D127.
