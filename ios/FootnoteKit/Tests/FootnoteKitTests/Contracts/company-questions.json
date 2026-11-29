@@ -3,12 +3,6 @@
   "version": 1,
   "intents": [
     {
-      "key": "should_buy",
-      "kind": "deflected",
-      "ko": "이 주식 사도 될까요?",
-      "en": "Should I buy this?"
-    },
-    {
       "key": "fundamentals",
       "kind": "answered",
       "ko": "어떤 사업을 하고 실적은 어때요?",
@@ -17,8 +11,8 @@
     {
       "key": "recent_trend",
       "kind": "answered",
-      "ko": "최근 흐름은 어때요?",
-      "en": "What's the recent trend?"
+      "ko": "작년과 비교하면 어때요?",
+      "en": "How does it compare with last year?"
     },
     {
       "key": "profit_or_loss",
@@ -37,6 +31,12 @@
       "kind": "deflected",
       "ko": "다음 분기 매출은 얼마일까요?",
       "en": "What's next quarter's revenue?"
+    },
+    {
+      "key": "should_buy",
+      "kind": "deflected",
+      "ko": "이 주식 사도 될까요?",
+      "en": "Should I buy this?"
     }
   ],
   "sentences": [

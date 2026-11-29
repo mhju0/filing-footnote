@@ -8,24 +8,24 @@ import Foundation
 
 /// A question a reader can ask about one company, in the order the app offers them.
 public enum QuestionIntent: String, CaseIterable, Sendable, Hashable, Identifiable {
-    case shouldBuy = "should_buy"
     case fundamentals
     case recentTrend = "recent_trend"
     case profitOrLoss = "profit_or_loss"
     case revenue
     case nextQuarterRevenue = "next_quarter_revenue"
+    case shouldBuy = "should_buy"
 
     public var id: String { rawValue }
 
     /// The question as a reader asks it.
     public func question(_ language: Language) -> String {
         let (ko, en): (String, String) = switch self {
-        case .shouldBuy: ("이 주식 사도 될까요?", "Should I buy this?")
         case .fundamentals: ("어떤 사업을 하고 실적은 어때요?", "What are the fundamentals?")
-        case .recentTrend: ("최근 흐름은 어때요?", "What's the recent trend?")
+        case .recentTrend: ("작년과 비교하면 어때요?", "How does it compare with last year?")
         case .profitOrLoss: ("이익을 내나요, 손실을 내나요?", "Does it make or lose money?")
         case .revenue: ("매출은 어때요?", "How is revenue doing?")
         case .nextQuarterRevenue: ("다음 분기 매출은 얼마일까요?", "What's next quarter's revenue?")
+        case .shouldBuy: ("이 주식 사도 될까요?", "Should I buy this?")
         }
         return language == .ko ? ko : en
     }

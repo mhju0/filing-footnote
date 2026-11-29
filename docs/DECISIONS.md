@@ -2626,3 +2626,22 @@ version or approved line changes, and no input key changes.
   filing block or pose as summary lines. The reviewer's system prompt does not change. Only
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
+
+## D123 · Ask about this company: the trend question renamed, the buy question last · 2026-11-29 (`PROPOSED`)
+
+From the 2026-11-29 UX audit (UX-13, UX-17), awaiting the owner's approval. Changes D99's
+question order and one question's wording; the answers, the answer sentences, the keys and
+the typed-question router's prompt stay the same. The D-number is provisional and may be
+renumbered at merge.
+
+- "최근 흐름은 어때요? / What's the recent trend?" becomes "작년과 비교하면 어때요? / How does
+  it compare with last year?". The answer opens with "각 기간을 작년 같은 기간과 비교했어요. 더
+  긴 기간의 흐름은 다루지 않아요.", so the old question promised a trend its first sentence
+  disclaims. The key stays `recent_trend`, so launch routes, tests and the router keep
+  working.
+- The order becomes: fundamentals, compare with last year, profit or loss, revenue, next
+  quarter's revenue, should I buy. "어떤 사업을 하고 실적은 어때요?" leads, and the advice
+  question is last, so the most prominent prompt on a no-advice app is not a buy question.
+  The tip "질문을 눌러 보세요 / Tap a question" now sits on the first question, fundamentals.
+- `contracts/company-questions.json` and the labels of `contracts/typed-questions.json` follow
+  the new order; the router's `Choice` enum and its instructions do not depend on it.
