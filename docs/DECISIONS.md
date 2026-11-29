@@ -2650,13 +2650,15 @@ consultant review. No new wording: every label shown already existed in the app.
   and 용어. The sort menu moves to the trailing edge beside the language button and shows its
   symbol alone; the menu marks the current order and VoiceOver reads it as the value. The
   Mac and the iPad sidebar keep the order's name beside the symbol. This narrows the
-  "toolbar menu showing the current order" line of the 2026-11-26 review.
+  "toolbar menu showing the current order" line of the 2026-11-26 review. At accessibility
+  text sizes the title is a plain inline title, because the large title is clipped there.
 - **Captions at accessibility sizes (UX-08).** Secondary captions stop growing at the first
   accessibility size: the Companies intro line, a company row's second line, the data
   footer, the company page's subtitle, the summary card's context, exact-amount, quarter and
   source lines. Titles, headline figures and change lines keep growing.
 - **Exact-amount spacing (UX-18).** The pieces of an exact amount ("186조 2,544억 7,200만원")
   are now joined by the font's own word space instead of a fixed layout gap, so the gaps
-  match a word space on every platform. D87's rule that a number never breaks inside its
-  digits is unchanged.
+  match a word space on every platform. The space is laid out but not drawn, so the
+  accessibility audit measures each word on its own. D87's rule that a number never breaks
+  inside its digits is unchanged.
 - **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
