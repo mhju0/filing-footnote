@@ -16,11 +16,14 @@ final class AccessibilityLabelsUITests: XCTestCase {
     @MainActor private func checkControls(language: String) throws {
         continueAfterFailure = true
         AuditFixture.prepareDevice(for: self)
-        let bundle = try AuditFixture.glossaryBundle(for: self)
-        let only = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_ONLY"].map { $0.split(separator: ",").map(String.init) }
-        for screen in AccessibilityAuditUITests.screens where only?.contains(screen.name) ?? true {
-            let app = AuditFixture.launch(screen.route, language: language, bundle: bundle)
-            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), screen.name)
+        let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
+        for screen in AccessibilityAuditUITests.selectedScreens() {
+            let app = screen.launch(language: language, bundle: bundle)
+            defer { app.terminate() }
+            guard screen.waitUntilReady(in: app) else {
+                XCTFail("\(screen.name) \(language): expected screen content did not appear")
+                continue
+            }
             sleep(1)
             for pass in 0...screen.swipes {
                 if pass > 0 {
@@ -28,8 +31,8 @@ final class AccessibilityLabelsUITests: XCTestCase {
                     sleep(2)
                 }
                 checkVisible(app, "\(screen.name) \(language) #\(pass)")
+                if screen.name == "about" && app.buttons["guide-reopen"].isHittable { break }
             }
-            app.terminate()
         }
     }
 

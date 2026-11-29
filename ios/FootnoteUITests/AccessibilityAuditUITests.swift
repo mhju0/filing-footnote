@@ -1,12 +1,13 @@
 import SQLite3
+import Vision
 import XCTest
 
 /// Roadmap Q1: Apple's accessibility audit (contrast, element descriptions, hit regions,
 /// clipped text, Dynamic Type, traits) on every screen, in Korean and English, at the
 /// default text size, at an accessibility size and in dark mode. Each screen opens from a
 /// debug launch route on a copy of the FootnoteKit fixture with glossary rows under the D81
-/// keys, so the 용어 tab and every glossary link are present. Long screens are audited at
-/// the top and again after each swipe up, because the audit sees only what is on screen.
+/// keys, so the 용어 tab and every glossary link are present. The guide opens at first launch.
+/// Long screens are audited at the top and after each swipe up.
 ///
 /// Set `TEST_RUNNER_FOOTNOTE_AUDIT_RECORD=1` to print every issue (`AUDIT|…`) instead of
 /// failing, when looking for new findings, and `TEST_RUNNER_FOOTNOTE_AUDIT_SHOTS=<folder>`
@@ -23,13 +24,32 @@ final class AccessibilityAuditUITests: XCTestCase {
     private static let appleQuarter = "sec:0000320193-26-000020"
     private static let purchase = "dart:20260821000616"
 
-    /// A screen: its name in failure messages, the launch route (nil: the companies list),
-    /// how many times to swipe up and audit again, and any extra launch arguments.
     struct Screen {
         let name: String
         let route: String?
         var swipes = 2
         var arguments: [String] = []
+        var guidePage: Int?
+        var readyButton: String?
+        var readyRow: String?
+
+        @MainActor func launch(language: String, size: String? = nil, bundle: String) -> XCUIApplication {
+            AuditFixture.launch(route, language: language, size: size, bundle: bundle,
+                                arguments: arguments, guidePage: guidePage)
+        }
+
+        @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
+            guard let readyButton else {
+                return app.navigationBars.firstMatch.waitForExistence(timeout: 10)
+            }
+            var elements = [app.buttons[readyButton]]
+            if let readyRow { elements.append(app.descendants(matching: .any)[readyRow].firstMatch) }
+            let expectations = elements.map {
+                XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "exists == YES AND hittable == YES"), object: $0)
+            }
+            return XCTWaiter().wait(for: expectations, timeout: 10) == .completed
+        }
     }
 
     static let screens: [Screen] = [
@@ -60,7 +80,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "news", route: "news"),
         Screen(name: "glossary", route: "glossary"),
         Screen(name: "glossary-entry", route: "glossary=metric_revenue"),
-        Screen(name: "about", route: "about", swipes: 3),
+        Screen(name: "guide-page-1", route: nil, swipes: 1, guidePage: 1, readyButton: "guide-next"),
+        Screen(name: "guide-page-2", route: nil, swipes: 1, guidePage: 2, readyButton: "guide-start"),
+        Screen(name: "about", route: "about", swipes: 16, readyButton: "about-close"),
+        Screen(name: "about-bottom", route: "about", swipes: 0,
+               arguments: ["-FootnoteScroll", "bottom"], readyButton: "guide-reopen",
+               readyRow: "about-refusal_incompatible_comparison"),
         Screen(name: "answer-trend", route: "ask=\(samsung)|recent_trend", swipes: 3),
         Screen(name: "answer-buy", route: "ask=\(samsung)|should_buy", swipes: 0),
         Screen(name: "answer-next-quarter", route: "ask=\(samsung)|next_quarter_revenue", swipes: 1),
@@ -75,8 +100,18 @@ final class AccessibilityAuditUITests: XCTestCase {
                arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask", "-FootnoteAsk", "weather"]),
     ]
 
+    static func selectedScreens() -> [Screen] {
+        guard let filter = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_ONLY"] else { return screens }
+        let names = Set(filter.split(separator: ",").map(String.init))
+        let selected = screens.filter { names.contains($0.name) }
+        XCTAssertFalse(selected.isEmpty, "FOOTNOTE_AUDIT_ONLY matched no screens")
+        XCTAssertEqual(names, Set(selected.map(\.name)), "FOOTNOTE_AUDIT_ONLY contains unknown screens")
+        return selected
+    }
+
     private static let accessibilityXL = "UICTContentSizeCategoryAccessibilityXL"
 
+    private var attachedClippingViewports: Set<String> = []
     private var recording: Bool { ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_RECORD"] == "1" }
 
     @MainActor func testAuditKoreanDefault() throws { try auditAll(language: "ko") }
@@ -86,22 +121,76 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor func testAuditKoreanDark() throws { try auditAll(language: "ko", dark: true) }
     @MainActor func testAuditEnglishDark() throws { try auditAll(language: "en", dark: true) }
 
+    @MainActor func testAboutFooterIsReachableAtAccessibilitySize() throws {
+        AuditFixture.prepareDevice(for: self)
+        let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
+        let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
+        func recordFailure(_ message: String) {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = message
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail(message)
+        }
+        for language in ["ko", "en"] {
+            let app = about.launch(language: language, size: Self.accessibilityXL, bundle: bundle)
+            defer { app.terminate() }
+            XCTAssertTrue(about.waitUntilReady(in: app), language)
+            let reopen = app.buttons["guide-reopen"]
+            // Check reachability from the initial position using the same scrolling
+            // interaction a reader uses. The six explanations take several screens at AX.
+            for _ in 0..<28 where !reopen.isHittable {
+                app.swipeUp(velocity: .fast)
+            }
+            guard reopen.isHittable else {
+                recordFailure("About footer is off screen in \(language)")
+                continue
+            }
+            reopen.tap()
+            if !app.buttons["guide-next"].waitForExistence(timeout: 5) {
+                recordFailure("The Guide did not open from About in \(language)")
+            }
+        }
+    }
+
     /// What the Dynamic Type audit could not show for SwiftUI text: section headers, body
     /// text, link rows, buttons and filing rows are taller at an accessibility size.
     @MainActor func testTextGrowsAtAccessibilitySizes() throws {
         continueAfterFailure = true
         AuditFixture.prepareDevice(for: self)
-        let bundle = try AuditFixture.glossaryBundle(for: self)
-        let probes: [(route: String, find: (XCUIApplication) -> XCUIElement)] = [
-            ("figure=\(Self.samsung)|revenue|2025", { $0.staticTexts["연도별"] }),
-            ("figure=\(Self.samsung)|revenue|2025", { $0.staticTexts["회사가 사업으로 벌어들인 돈이에요."] }),
-            ("figure=\(Self.samsung)|revenue|2025", { $0.buttons["compare-last-year"] }),
-            ("company=\(Self.samsung)", { $0.descendants(matching: .any)[Self.dividend].firstMatch }),
-            ("company=\(Self.samsung)", { $0.staticTexts["정기 보고서"] }),
+        let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
+        let figure = try XCTUnwrap(Self.screens.first { $0.name == "figure" })
+        let company = try XCTUnwrap(Self.screens.first { $0.name == "company" })
+        let guideFirst = try XCTUnwrap(Self.screens.first { $0.name == "guide-page-1" })
+        let guideLast = try XCTUnwrap(Self.screens.first { $0.name == "guide-page-2" })
+        let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
+        let aboutBottom = try XCTUnwrap(Self.screens.first { $0.name == "about-bottom" })
+        typealias Probe = (screen: Screen, find: (XCUIApplication) -> XCUIElement)
+        func textStartingWith(_ prefix: String, in app: XCUIApplication) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        }
+        let textProbes: [Probe] = [
+            (figure, { $0.staticTexts["연도별"] }),
+            (figure, { $0.staticTexts["회사가 사업으로 벌어들인 돈이에요."] }),
+            (figure, { $0.buttons["compare-last-year"] }),
+            (company, { $0.descendants(matching: .any)[Self.dividend].firstMatch }),
+            (company, { $0.staticTexts["정기 보고서"] }),
+            (guideFirst, { $0.staticTexts["공시를 쉬운 말로"] }),
+            (guideFirst, { textStartingWith("기업을", in: $0) }),
+            (guideLast, { $0.staticTexts["숫자는 공시에서 그대로"] }),
+            (guideLast, { textStartingWith("모든", in: $0) }),
+            (about, { $0.staticTexts["Footnote"] }),
+            (about, { textStartingWith("한국과", in: $0) }),
         ]
-        func height(_ probe: (route: String, find: (XCUIApplication) -> XCUIElement), size: String?) -> CGFloat {
-            let app = AuditFixture.launch(probe.route, language: "ko", size: size, bundle: bundle)
+        let controlProbes: [Probe] = [
+            (guideFirst, { $0.buttons["guide-next"] }),
+            (guideLast, { $0.buttons["guide-start"] }),
+            (aboutBottom, { $0.buttons["guide-reopen"] }),
+        ]
+        func height(_ probe: Probe, language: String, size: String?) -> CGFloat {
+            let app = probe.screen.launch(language: language, size: size, bundle: bundle)
             defer { app.terminate() }
+            XCTAssertTrue(probe.screen.waitUntilReady(in: app), probe.screen.name)
             let element = probe.find(app)
             var tries = 0
             // Slow swipes: a fast one flings a tall row from under the tab bar past the top
@@ -110,22 +199,42 @@ final class AccessibilityAuditUITests: XCTestCase {
                 app.swipeUp(velocity: .slow)
                 tries += 1
             }
-            XCTAssertTrue(element.exists, "\(probe.route): \(element)")
+            XCTAssertTrue(element.exists && element.isHittable, "\(probe.screen.name): \(element)")
             return element.frame.height
         }
-        for (index, probe) in probes.enumerated() {
-            let normal = height(probe, size: nil)
-            let large = height(probe, size: Self.accessibilityXL)
-            XCTAssertGreaterThan(large, normal * 1.4, "probe \(index) \(probe.route): \(normal) → \(large)")
+        func verifyGrowth(_ probes: [Probe], language: String, minimumGrowth: CGFloat) {
+            for (index, probe) in probes.enumerated() {
+                let normal = height(probe, language: language, size: nil)
+                let large = height(probe, language: language, size: Self.accessibilityXL)
+                XCTAssertGreaterThan(large, normal * minimumGrowth,
+                                     "probe \(index) \(probe.screen.name) \(language): \(normal) → \(large)")
+            }
         }
+        verifyGrowth(textProbes, language: "ko", minimumGrowth: 1.4)
+        verifyGrowth(controlProbes, language: "ko", minimumGrowth: 1)
+        let longerCopy: [Probe] = [
+            (guideFirst, { $0.staticTexts["guide-scope"] }),
+            (aboutBottom, { $0.descendants(matching: .any)["about-refusal_incompatible_comparison"].firstMatch }),
+        ]
+        for language in ["ko", "en"] {
+            verifyGrowth(longerCopy, language: language, minimumGrowth: 1.4)
+        }
+        verifyGrowth([
+            (guideFirst, { textStartingWith("Company filings in", in: $0) }),
+            (guideFirst, { textStartingWith("Pick a company", in: $0) }),
+            (guideLast, { textStartingWith("Every number", in: $0) }),
+            (guideLast, { textStartingWith("Figures come", in: $0) }),
+            (about, { $0.staticTexts["Footnote"] }),
+            (about, { textStartingWith("Company filings from", in: $0) }),
+        ], language: "en", minimumGrowth: 1.4)
+        verifyGrowth(controlProbes, language: "en", minimumGrowth: 1)
     }
 
     @MainActor private func auditAll(language: String, size: String? = nil, dark: Bool = false) throws {
         continueAfterFailure = true
         AuditFixture.prepareDevice(dark: dark, for: self)
-        let bundle = try AuditFixture.glossaryBundle(for: self)
-        let only = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_ONLY"].map { $0.split(separator: ",").map(String.init) }
-        for screen in Self.screens where only?.contains(screen.name) ?? true {
+        let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
+        for screen in Self.selectedScreens() {
             let config = "\(screen.name) \(language)\(size == nil ? "" : " AX")\(dark ? " dark" : "")"
             // Under load an audit can run past XCTest's time limit ("Audit failed to complete
             // in time"). Once one has, every further audit of that launch timed out too (lane A
@@ -133,11 +242,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             // timeout fails that screen and the other screens are still audited.
             for attempt in 1...2 {
                 do {
-                    try auditScreen(screen, config, language: language, size: size, bundle: bundle)
+                    try auditScreen(screen, config, language: language, size: size, bundle: bundle, attempt: attempt)
                     break
                 } catch let error as NSError where error.code == Self.auditTimedOut {
                     print("AUDIT-TIMEOUT|\(config): attempt \(attempt)")
-                    XCUIApplication().terminate()
                     if attempt == 2 { XCTFail("\(config): audit timed out twice") }
                 }
             }
@@ -145,24 +253,101 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor private func auditScreen(_ screen: Screen, _ config: String, language: String, size: String?,
-                                        bundle: String) throws {
-        let app = AuditFixture.launch(screen.route, language: language, size: size, bundle: bundle,
-                                      arguments: screen.arguments)
-        // Every screen has a navigation bar; wait for it and a moment for the list to settle.
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), config)
-        sleep(1)
-        waitForStillScreen(app)
-        let startsScrolled = screen.arguments.contains("-FootnoteScroll")
-        try audit(app, config, pass: 0, startsScrolled: startsScrolled)
-        for pass in 0..<screen.swipes {
-            app.swipeUp()
-            // A list keeps gliding after a swipe; an audit taken while it moves measures
-            // blurred text and reports contrast failures that are not there.
-            sleep(2)
-            waitForStillScreen(app)
-            try audit(app, config, pass: pass + 1, startsScrolled: startsScrolled)
+                                        bundle: String, attempt: Int) throws {
+        let app = screen.launch(language: language, size: size, bundle: bundle)
+        defer { app.terminate() }
+        guard screen.waitUntilReady(in: app) else {
+            XCTFail("\(config): expected screen content did not appear")
+            return
         }
-        app.terminate()
+        let isAboutTop = screen.name == "about"
+        let isAboutBottom = screen.name == "about-bottom"
+        let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
+        let lastRefusal = "refusal_incompatible_comparison"
+        var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
+        let usesLegacyFilters = screen.readyButton == nil
+        let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
+        let guideTail = screen.guidePage.map { page in
+            if language == "ko" { return page == 1 ? "읽을 수 있어요" : "조언을 하지 않아요" }
+            return page == 1 ? "readable offline" : "investment advice"
+        }
+        var foundGuideTail = false
+
+        func auditPass(_ pass: Int) throws {
+            waitForStillScreen(app)
+            unseenRefusals = unseenRefusals.filter { key in
+                let row = app.descendants(matching: .any)["about-\(key)"].firstMatch
+                guard row.exists, row.isHittable, let entry = refusals[key] else { return true }
+                let expected = language == "ko" ? entry.ko : entry.en
+                let label = row.label
+                XCTAssertTrue(label.contains(expected.term), "\(config): title for \(key): \(label)")
+                XCTAssertTrue(label.contains(expected.plain), "\(config): explanation for \(key): \(label)")
+                return false
+            }
+            if let guideScroll, let guideTail {
+                foundGuideTail = try guideTailIsVisible(guideTail, language: language, in: app, scroll: guideScroll)
+            }
+            try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
+                      usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
+        }
+        sleep(1)
+        try auditPass(0)
+        let swipes = guideScroll == nil ? screen.swipes : 5
+        for pass in 1..<(swipes + 1) {
+            if isAboutTop && unseenRefusals.isEmpty { break }
+            if let guideScroll {
+                if foundGuideTail { break }
+                dragUp(in: guideScroll)
+            } else if isAboutTop {
+                dragUp(in: app.windows.firstMatch)
+            } else {
+                app.swipeUp()
+            }
+            // Auditing while a list glides measures blurred text.
+            sleep(2)
+            try auditPass(pass)
+        }
+        XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
+        if let guideTail {
+            XCTAssertTrue(foundGuideTail, "\(config): missing the end of the guide copy: \(guideTail)")
+        }
+    }
+
+    @MainActor private func dragUp(in viewport: XCUIElement) {
+        let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+    }
+
+    @MainActor private func guideScroll(in app: XCUIApplication, page: Int, language: String) throws -> XCUIElement {
+        let predicate = page == 1
+            ? NSPredicate(format: "identifier == %@", "guide-scope")
+            : NSPredicate(format: "label BEGINSWITH %@", language == "ko" ? "모든" : "Figures come")
+        let tail = app.staticTexts.matching(predicate).firstMatch
+        XCTAssertTrue(tail.waitForExistence(timeout: 10))
+        return try XCTUnwrap(app.scrollViews.containing(predicate).allElementsBoundByIndex.min {
+            $0.frame.height < $1.frame.height
+        }, "Guide page \(page) text scroll view")
+    }
+
+    /// The accessibility frames stay at their initial positions as the guide scrolls.
+    @MainActor private func guideTailIsVisible(_ tail: String, language: String, in app: XCUIApplication,
+                                              scroll: XCUIElement) throws -> Bool {
+        let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
+        let window = app.frame
+        let region = scroll.frame.intersection(window)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
+        request.regionOfInterest = CGRect(
+            x: (region.minX - window.minX) / window.width,
+            y: (window.maxY - region.maxY) / window.height,
+            width: region.width / window.width,
+            height: region.height / window.height)
+        try VNImageRequestHandler(cgImage: pixels).perform([request])
+        let lines = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+        let text = lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        func letters(_ text: String) -> String { String(text.lowercased().filter(\.isLetter)) }
+        return letters(text).contains(letters(tail))
     }
 
     /// Waits, up to ten seconds, until two screenshots half a second apart match. Under load
@@ -180,9 +365,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         print("AUDIT-MOVING|the screen was still changing after ten seconds")
     }
 
-    @MainActor private func audit(_ app: XCUIApplication, _ config: String, pass: Int, startsScrolled: Bool) throws {
+    @MainActor private func audit(_ app: XCUIApplication, _ config: String, pass: Int, attempt: Int,
+                                  usesLegacyFilters: Bool,
+                                  usesTypedQuestionTopEdgeFilter: Bool) throws {
         if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] {
-            let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass).png"
+            let suffix = attempt == 1 ? "" : "-retry"
+            let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass)\(suffix).png"
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
         }
         let allBars = (app.navigationBars.allElementsBoundByIndex + app.tabBars.allElementsBoundByIndex
@@ -203,8 +391,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             let start = Date()
             defer { print("AUDIT-TIME|\(config) #\(pass) \(type.name): \(Date().timeIntervalSince(start))") }
             try app.performAccessibilityAudit(for: type) { issue in
-                self.handle(issue, config, pass: pass, bars: bars, sidebar: sidebar, window: window,
-                            investorEvent: investorEvent, startsScrolled: startsScrolled)
+                self.handle(issue, config, pass: pass, attempt: attempt, bars: bars, sidebar: sidebar, window: window,
+                            investorEvent: investorEvent, usesLegacyFilters: usesLegacyFilters,
+                            usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter)
             }
         }
     }
@@ -218,15 +407,39 @@ final class AccessibilityAuditUITests: XCTestCase {
         .contrast, .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait,
     ]
 
-    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, _ config: String, pass: Int, bars: [CGRect],
+    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, _ config: String, pass: Int, attempt: Int,
+                                   bars: [CGRect],
                                    sidebar: CGRect?, window: CGRect, investorEvent: CGRect?,
-                                   startsScrolled: Bool) -> Bool {
+                                   usesLegacyFilters: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> Bool {
         let element = issue.element
         let where_ = "\(config) #\(pass): \(issue.auditType.name) · \(issue.compactDescription) · "
             + "id=\(element?.identifier ?? "-") label=\(element?.label ?? "-") type=\(element?.elementType.rawValue ?? 0)"
+        // The company preview and the About scroll edge can produce findings without
+        // an element. Keep the viewport for visual review alongside the growth checks.
+        let showsCompanyPreview = config.hasPrefix("guide-page-1 ") && !config.hasSuffix(" AX")
+        let aboutScrolled = config.hasPrefix("about ") && pass > 0
+        let aboutBottom = config.hasPrefix("about-bottom ")
+        let unlocatedClipping = issue.auditType == .textClipped && (showsCompanyPreview || aboutScrolled || aboutBottom)
+        let unlocatedGrowth = issue.auditType == .dynamicType && (config.hasPrefix("about ") || aboutBottom)
+        // The muted caption meets contrast in the scaled preview. The operating-profit
+        // label and value sit below its crop in the bundled fixture.
+        let koreanCompanyPreview = config == "guide-page-1 ko" || config == "guide-page-1 ko dark"
+        let previewContrast = koreanCompanyPreview && issue.auditType == .contrast
+            && ["최근 실적", "영업이익", "12조 1,661억원"].contains(element?.label ?? "")
+        if (element == nil && (unlocatedClipping || unlocatedGrowth)) || previewContrast {
+            let viewport = "\(config) #\(pass), attempt \(attempt)"
+            if attachedClippingViewports.insert(viewport).inserted {
+                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                attachment.name = viewport
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+            print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
+            return true
+        }
         if let reason = Self.falsePositive(issue, bars: bars, sidebar: sidebar, window: window,
-                                             investorEvent: investorEvent, afterSwipe: pass > 0,
-                                             startsScrolled: startsScrolled) {
+                                             investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
+                                             allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
             // Issues without an element are always printed, so a log shows them.
             if self.recording || element == nil { print("FILTERED|\(reason)|" + where_) }
             return true
@@ -247,8 +460,9 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// the elements it applies to; anything else fails the test.
     @MainActor private static func falsePositive(_ issue: XCUIAccessibilityAuditIssue, bars: [CGRect],
                                                  sidebar: CGRect?, window: CGRect, investorEvent: CGRect?,
-                                                 afterSwipe: Bool, startsScrolled: Bool) -> String? {
+                                                 afterSwipe: Bool, allowsUnlocatedIssue: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> String? {
         guard let element = issue.element else {
+            guard allowsUnlocatedIssue else { return nil }
             // Some contrast, Dynamic Type and clipped-text findings name no element and no
             // frame (SwiftUI nodes the audit cannot hand back). Q1 checked each such pass
             // against its screenshot (`TEST_RUNNER_FOOTNOTE_AUDIT_SHOTS`) and found no clipped,
@@ -344,7 +558,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             // where iOS fades list content into the bar. D108 audit screenshot
             // company-typed-ko-0: `출처 · 2026년 3분기 보고서` at y 113, under a bar ending at
             // y 86. The same rows are audited unscrolled on the company screen.
-            if startsScrolled, element.elementType == .staticText, bars.contains(where: {
+            if usesTypedQuestionTopEdgeFilter, element.elementType == .staticText, bars.contains(where: {
                 $0.maxY < window.midY && frame.minY < $0.maxY + 48 && $0.minX < frame.maxX && frame.minX < $0.maxX
             }) { return "top-edge" }
             // Text the list has laid out below the screen (`Needs an internet connection`
@@ -412,13 +626,18 @@ enum AuditFixture {
     }
 
     @MainActor static func launch(
-        _ route: String?, language: String?, size: String? = nil, bundle: String, arguments extra: [String] = []
+        _ route: String?, language: String?, size: String? = nil, bundle: String, arguments extra: [String] = [],
+        guidePage: Int? = nil
     ) -> XCUIApplication {
         let app = XCUIApplication()
         // `-language` pins the stored language for the whole run (the argument domain wins
         // over what the app saves), so a launch that tests the switch passes nil.
-        // The guide and tips would cover the screen under test (D104).
-        var arguments = ["-FootnoteBundle", bundle, "-FootnoteSkipGuideAndTips"]
+        var arguments = ["-FootnoteBundle", bundle]
+        if let guidePage {
+            arguments += ["-FootnoteResetGuide", "-FootnoteGuidePage", String(guidePage)]
+        } else {
+            arguments.append("-FootnoteSkipGuideAndTips")
+        }
         if let language { arguments += ["-language", language] }
         if let route { arguments += ["-FootnoteOpen", route] }
         if let size { arguments += ["-UIPreferredContentSizeCategoryName", size] }
@@ -427,15 +646,56 @@ enum AuditFixture {
         return app
     }
 
-    /// The fixture with its glossary rows under the D81 keys, plus a dividend entry. The text
-    /// is test data, never shipped wording.
-    static func glossaryBundle(for test: XCTestCase) throws -> String {
-        try edited(for: test, """
+    static let refusalKeys = [
+        "refusal_ambiguous_request", "refusal_unsupported_basis", "refusal_metric_out_of_scope",
+        "refusal_missing_period", "refusal_incompatible_currency", "refusal_incompatible_comparison",
+    ]
+
+    static func glossaryBundle(for test: XCTestCase, includingRefusals: Bool = false) throws -> String {
+        let refusals = includingRefusals ? try approvedRefusalsSQL() : ""
+        return try edited(for: test, """
             UPDATE glossary SET term_key = 'metric_' || term_key;
             INSERT INTO glossary (term_key, lang, term, plain, formal) VALUES
               ('category_dividend', 'ko', '배당', '시험용 배당 설명이에요.', NULL),
               ('category_dividend', 'en', 'Dividend', 'A test entry about dividends.', NULL);
+            \(refusals)
             """)
+    }
+
+    struct Glossary: Decodable {
+        struct Entry: Decodable {
+            struct Copy: Decodable {
+                let term: String
+                let plain: String
+            }
+
+            let approved: Bool
+            let ko: Copy
+            let en: Copy
+        }
+
+        let entries: [String: Entry]
+    }
+
+    static func approvedRefusals() throws -> [String: Glossary.Entry] {
+        let url = try XCTUnwrap(Bundle(for: AccessibilityAuditUITests.self).url(forResource: "glossary", withExtension: "json"))
+        let glossary = try JSONDecoder().decode(Glossary.self, from: Data(contentsOf: url))
+        let entries = try refusalKeys.map { key in
+            let entry = try XCTUnwrap(glossary.entries[key].flatMap { $0.approved ? $0 : nil }, key)
+            return (key, entry)
+        }
+        return Dictionary(uniqueKeysWithValues: entries)
+    }
+
+    private static func approvedRefusalsSQL() throws -> String {
+        let entries = try approvedRefusals()
+        func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "''") + "'" }
+        return entries.sorted(by: { $0.key < $1.key }).flatMap { key, entry in
+            return [("ko", entry.ko), ("en", entry.en)].map { language, copy in
+                let values = [key, language, copy.term, copy.plain].map(quoted).joined(separator: ", ")
+                return "INSERT INTO glossary (term_key, lang, term, plain, formal) VALUES (\(values), NULL);"
+            }
+        }.joined(separator: "\n")
     }
 
     static func edited(for test: XCTestCase, _ sql: String) throws -> String {

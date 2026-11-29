@@ -21,6 +21,7 @@
 		38E071F6C439E5A6631C71EF /* CompanyPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1451043C5F97E78360D49B1A /* CompanyPageView.swift */; };
 		3CAE8578125C40E2C1AFA9D7 /* QuestionRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A9DB5C2996A48A846BAEF8 /* QuestionRouting.swift */; };
 		3D7EA25B16692FC5FEB2C879 /* FootnoteTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D375BDAFC24FD5105D20DD /* FootnoteTips.swift */; };
+		3E0CB63B40DAA0CFA67DA0AF /* glossary.json in Resources */ = {isa = PBXBuildFile; fileRef = DD6276A0350C80D1FB466847 /* glossary.json */; };
 		4339ECFF51BB0DB4A7AFDC51 /* Guide.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92F4344C24DFDD42E276627 /* Guide.swift */; };
 		4B77967D09469D06F009CC4D /* AskCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA295088DFF0A242E4844C3 /* AskCopy.swift */; };
 		4C548BDC3D7CECFF30C6C5E4 /* PageParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2549958E4E5B5E376705BC /* PageParts.swift */; };
@@ -133,6 +134,7 @@
 		DC07D6DBFF8C7816D195A2B1 /* SourceCopyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceCopyTests.swift; sourceTree = "<group>"; };
 		DC289A12582A8B34DF6AD1CD /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DD018E5AFB38AC963AC69264 /* QuarterReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuarterReportView.swift; sourceTree = "<group>"; };
+		DD6276A0350C80D1FB466847 /* glossary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = glossary.json; path = ../contracts/glossary.json; sourceTree = "<group>"; };
 		F2BE5D1D3401BA171B90ECB1 /* AccessibilityLabelsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityLabelsUITests.swift; sourceTree = "<group>"; };
 		F3BC53A364995EEBA70750C3 /* CompanyCompare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyCompare.swift; sourceTree = "<group>"; };
 		F3EEEDE3C8248C6812127F6B /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
@@ -324,6 +326,7 @@
 			isa = PBXGroup;
 			children = (
 				FE38B31209FBFAD5D8F880A1 /* filing-facts.json */,
+				DD6276A0350C80D1FB466847 /* glossary.json */,
 			);
 			name = Contracts;
 			sourceTree = "<group>";
@@ -442,6 +445,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F3C16DAFFB27788E9901ABC8 /* footnote.sqlite in Resources */,
+				3E0CB63B40DAA0CFA67DA0AF /* glossary.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
