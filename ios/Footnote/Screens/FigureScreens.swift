@@ -563,21 +563,29 @@ struct ScreenHeader: View {
     }
 }
 
-/// A value at the size of board 5A's figure (34 pt bold). Korean wraps between words; an
-/// English value is one run of digits, so it shrinks to fit instead.
+/// A value at the size of board 5A's figure (34 pt bold). Korean wraps between its words,
+/// and an amount wider than the whole line (`2,545억원` at the accessibility sizes on the
+/// iPhone mini) shrinks to fit rather than breaking before its unit (D87). An English value
+/// is one run of digits, so it shrinks to fit on one line.
 struct BigValue: View {
     @Environment(\.language) private var language
     let text: String
 
     var body: some View {
-        Text(words: text)
-            .font(.largeTitle.bold())
-            .monospacedDigit()
-            .foregroundStyle(Theme.ink)
-            .lineLimit(language == .en ? 1 : nil)
-            .minimumScaleFactor(language == .en ? 0.5 : 1)
-            .fixedSize(horizontal: false, vertical: true)
-            .numberTransition(text)
+        Group {
+            if language == .en {
+                Text(words: text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            } else {
+                UnbrokenNumbers(text: text)
+            }
+        }
+        .font(.largeTitle.bold())
+        .monospacedDigit()
+        .foregroundStyle(Theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .numberTransition(text)
     }
 }
 
