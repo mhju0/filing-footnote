@@ -3,6 +3,9 @@ import SwiftUI
 
 struct CompaniesView: View {
     @Environment(\.language) private var language
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
     @State private var market: Regulator = .dart
     @State private var sort: CompanySort = .latest
     @State private var query = LaunchRoute.searchQuery ?? ""
@@ -33,8 +36,10 @@ struct CompaniesView: View {
         .navigationTitle(language("기업", "Companies"))
         #if os(iOS)
         // A large title, as on 소식 and 용어; the sort is an icon menu at the trailing edge,
-        // beside the language button, so the title keeps the bar to itself (UX-07).
-        .toolbarTitleDisplayMode(.inlineLarge)
+        // beside the language button, so the title keeps the bar to itself (UX-07). At
+        // accessibility sizes a large title beside the two buttons is clipped on a narrow
+        // phone, so the bar's own inline title takes its place.
+        .toolbarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .inlineLarge)
         // The inline large title leaves the list's top margin for a title it no longer
         // draws there; the intro line sits under the search field as before.
         .contentMargins(.top, 0, for: .scrollContent)
