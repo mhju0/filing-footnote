@@ -1,7 +1,7 @@
 import FootnoteKit
 import SwiftUI
 
-/// The first-run guide (owner picks q1 A and D; two pages since D120): the real company page
+/// The first-run guide (owner picks q1 A and D; two pages since D128): the real company page
 /// scaled down, then a figure with its source, each over its title and body. Skip on every
 /// page, page dots, Next, and 시작하기 / Get started on the last page. A full-screen cover on
 /// iPhone, a fixed-size sheet on iPad and Mac (`GuidePresentation`).
@@ -112,7 +112,7 @@ struct GuideView: View {
     }
 }
 
-/// One page: the art pinned at the top, then the title and the body (D120). At large text
+/// One page: the art pinned at the top, then the title and the body (D128). At large text
 /// sizes the text scrolls under the art, its scroll bar shown and flashed when the page
 /// appears, and Next stays pinned below it. At accessibility text sizes the art, drawn at a
 /// fixed size and hidden from VoiceOver, gives its room to the text.

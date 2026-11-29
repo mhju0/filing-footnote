@@ -104,7 +104,7 @@ struct GuideTests {
         #expect(FootnoteTips.guideDone == true)
     }
 
-    /// Two pages (D120), each a title and a body in both languages, reusing the approved
+    /// Two pages (D128), each a title and a body in both languages, reusing the approved
     /// copy: page one is p1's title over p3's body, page two is p2.
     @Test func guideCopy() {
         let pages = GuideCopy.pages

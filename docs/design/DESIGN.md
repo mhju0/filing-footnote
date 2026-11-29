@@ -165,7 +165,7 @@ Details:
 Owner picks of 2026-11-26 (first-run guide and tips study: q1 A, style D, reopen A,
 tips E, timing B). The copy is the owner's and is not reworded.
 
-- Guide: two pages since D120 (four before), shown once on the very first launch, over
+- Guide: two pages since D128 (four before), shown once on the very first launch, over
   기업 / Companies. A full-screen cover on iPhone, a form sheet on iPad, a 520 × 620 sheet
   on Mac. Page one shows the real company page and page two a figure with the filing it
   came from, both drawn by the app's own views at a fixed text size from the bundle, so

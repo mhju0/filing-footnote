@@ -58,7 +58,7 @@ struct GuideLaunch: Sendable {
         arguments: ProcessInfo.processInfo.arguments, isDebugBuild: Library.isDebugBuild)
 }
 
-/// The guide's copy. The first line of each page is its title, the rest its body. D120 cut
+/// The guide's copy. The first line of each page is its title, the rest its body. D128 cut
 /// the four owner-approved pages (2026-11-26, `onboarding-tips` decisions, p1 to p4) to two
 /// without rewording them: page one is p1's title over p3's body, page two is p2. The
 /// scope line under page one is new and awaits the owner.
@@ -97,7 +97,7 @@ enum GuideCopy {
             art: .figureSource),
     ]
 
-    /// Under page one's body (D120, proposed): what the app covers. The count comes from the
+    /// Under page one's body (D128): what the app covers. The count comes from the
     /// bundle.
     static func scope(companies: Int, _ language: Language) -> String {
         language(
