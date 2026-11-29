@@ -2711,3 +2711,22 @@ D126 at merge, after D124 and D125.
 - Not done: a figure chip under the line it refers to. The bundle does not link a summary
   line to a metric, so a chip would need a new line-to-fact mapping in the build and its own
   checks; numbers-first gets most of the benefit without it.
+
+## D127 · Ask about this company: the trend question renamed, the buy question last · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-13, UX-17). The owner approved it on 2026-11-30 (item 54:
+"Ship the design PRs as recommended"). Changes D99's question order and one question's
+wording; the answers, the answer sentences, the keys and the typed-question router's prompt
+stay the same. Proposed as D123 in PR #95; numbered D127 at merge, after D126.
+
+- "최근 흐름은 어때요? / What's the recent trend?" becomes "작년과 비교하면 어때요? / How does
+  it compare with last year?". The answer opens with "각 기간을 작년 같은 기간과 비교했어요. 더
+  긴 기간의 흐름은 다루지 않아요.", so the old question promised a trend its first sentence
+  disclaims. The key stays `recent_trend`, so launch routes, tests and the router keep
+  working.
+- The order becomes: fundamentals, compare with last year, profit or loss, revenue, next
+  quarter's revenue, should I buy. "어떤 사업을 하고 실적은 어때요?" leads, and the advice
+  question is last, so the most prominent prompt on a no-advice app is not a buy question.
+  The tip "질문을 눌러 보세요 / Tap a question" now sits on the first question, fundamentals.
+- `contracts/company-questions.json` and the labels of `contracts/typed-questions.json` follow
+  the new order; the router's `Choice` enum and its instructions do not depend on it.

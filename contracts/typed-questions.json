@@ -2,12 +2,12 @@
   "version": 1,
   "about": "Typed questions for the router eval (D108). Each label is the fixed question (contracts/company-questions.json) whose answer the app should show, or none. Advice and share price questions are labelled should_buy, the no-advice answer; questions about future revenue, earnings or guidance are labelled next_quarter_revenue, the no-estimates answer. Labels were written by Claude and have not been reviewed by the owner.",
   "labels": [
-    "should_buy",
     "fundamentals",
     "recent_trend",
     "profit_or_loss",
     "revenue",
     "next_quarter_revenue",
+    "should_buy",
     "none"
   ],
   "kinds": [
