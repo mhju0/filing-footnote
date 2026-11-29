@@ -1,9 +1,9 @@
 """Chunk DSD prose sections into the units stored in ``filing_chunks`` (docs §4, §6).
 
 Pure ``list[ProseSection] -> list[Chunk]`` transform. This is the step *after*
-:func:`app.clients.dart.extract_dsd_prose` and *before* the DB load: the
-``filing_chunks`` writes are the NEXT step -- nothing here touches the network
-or the database.
+:func:`app.clients.dart.extract_dsd_prose` and *before* the DB load, where
+:mod:`app.filings.persistence` writes ``filing_chunks``. Nothing here touches the
+network or the database.
 
 Core project rules honoured here:
 - **citation-grounded**: every :class:`Chunk` carries
@@ -152,9 +152,8 @@ def chunk_document(sections: list[ProseSection]) -> list[Chunk]:
     or a shell whose prose lives in nested sub-sections) are skipped and logged --
     there is nothing to store and we never invent content.
 
-    Returns chunks ready for the NEXT step (the ``filing_chunks`` load, docs §6);
-    no DB write or network call happens here. Pure ->
-    unit-tested.
+    Returns chunks for the ``filing_chunks`` load in :mod:`app.filings.persistence`;
+    no DB write or network call happens here. Pure -> unit-tested.
     """
     chunks: list[Chunk] = []
     skipped = 0

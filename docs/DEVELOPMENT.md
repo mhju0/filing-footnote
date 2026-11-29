@@ -7,7 +7,7 @@ explains the parts. Run every command from the repository root unless it says ot
 
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install -r backend/requirements.lock ruff==0.15.21
+.venv/bin/pip install --require-hashes -r backend/requirements.lock
 scripts/check.sh
 ```
 

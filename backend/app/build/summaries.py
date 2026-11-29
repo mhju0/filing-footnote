@@ -135,13 +135,10 @@ _clock = time.monotonic_ns
 _sleep = asyncio.sleep
 NO_ANSWER = "(no answer)"
 
-# USD per one million tokens, paid tier, standard (not batch) text input and output.
-# Source: https://ai.google.dev/gemini-api/docs/pricing (redirects to
-# aistudio.google.com/docs/pricing), read 2026-11-17. A model not listed prints "cost unknown".
-PRICE_PER_MILLION_TOKENS: dict[str, tuple[Decimal, Decimal]] = {
-    "gemini-2.5-flash-lite": (Decimal("0.10"), Decimal("0.40")),
-    "gemini-3.5-flash-lite": (Decimal("0.30"), Decimal("2.50")),
-}
+# USD per one million input and output tokens, by model. Summaries run on Groq's free tier
+# (D68), which charges nothing per token, so no model is listed and the cost reads
+# "cost unknown". To estimate a paid tier, add the model's published rates here.
+PRICE_PER_MILLION_TOKENS: dict[str, tuple[Decimal, Decimal]] = {}
 _COST_PLACES = Decimal("0.000001")
 _MILLION = Decimal(1_000_000)
 

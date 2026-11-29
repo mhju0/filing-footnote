@@ -1,5 +1,61 @@
 # Case study: Filing Footnote
 
+## Update, 2026-11-29
+
+Counted on 2026-11-29 at commit `f71cf30`. The rest of this document is unchanged: the status
+below, [Summary quality](#summary-quality) and [Measured results](#measured-results) are a
+record from 2026-11-20.
+
+- Release. At as-of 2026-11-19 the release export builds and passes `verify --release`, with
+  no filing lacking an approved summary (D114). It refused 171 filings on 2026-11-20, and 15
+  before the owner's round-4 decision on 2026-11-29 (D113). The app's release build and
+  Footnote's first version number are later steps.
+- Approvals. The owner has approved 234 summary sections in Korean and English over 194
+  filings: 204 written by the model and 30 from templates, 1,332 lines in all
+  (`backend/data/summaries/approved.jsonl`). The latest six came from the round-4 review
+  (D113).
+- Left out. Six event filings are left out of the bundle, and five sections of four annual
+  reports ship without a summary while the reports and their figures stay in (D109, D113,
+  D114). In each case the summary stayed withheld and the owner chose to leave it out rather
+  than change a rule. The lists are tracked in `backend/data/summaries/`.
+- Digits. Since D111 and D112 the guard lets a digit through only in a year, quarter, round,
+  plant or form name that the filing itself uses. Amounts, counts, percentages and durations
+  still fail. Seven approved lines hold such a label (1차와 2차, fiscal 2026 and its Korean
+  twin, Form S-3), so the "No digits in generated prose" constraint below reads with that
+  exception.
+- Faithfulness. The release gate counts no unsupported line among the approved summaries
+  outside the two the owner accepted (D105). `make faithfulness-eval` gives the same results
+  as the [Faithfulness check](#faithfulness-check) table at this commit.
+- Typed questions. On iPad and Mac, Apple's on-device model maps a typed question to one of
+  the six fixed questions or to none, and the user sees no text it generated (D108). On the
+  seventy-two-question contract set it picked the labelled question for sixty-five; Claude
+  wrote the labels and the owner has not reviewed them.
+- Tests. Backend offline tests: 1,901 passed, 56 skipped. FootnoteKit: 196 tests in 27
+  suites, all passed (both from `scripts/check.sh`). The app has 74 `@Test` functions and 42
+  UI test methods, and the accessibility audit covers 30 screens; these were counted, not run,
+  for this update.
+- Correction. [One native SwiftUI app](#one-native-swiftui-app-with-a-tested-core) below says
+  the gate pins XcodeGen 2.47.0. Since commit `56cde05` (#67) it pins 2.48.0.
+
+### Where this could go
+
+None of this is built or planned for v0.1. The pipeline has the same shape for both
+regulators: regulator API, pinned raw responses, categories by rule, a guarded summary,
+aligned source sentences, owner approval and an exact-decimal bundle.
+
+- Journalists and fact-checkers could use the trace from each line to its source sentence
+  without the investor framing.
+- Since May 2026, KOSPI companies with assets of two trillion won or more must file key
+  disclosures in English as well as Korean, under the Financial Services Commission's plan
+  ([korea.kr](https://m.korea.kr/news/policyNewsView.do?newsId=148954817)). Their IR teams
+  need the two texts to say the same thing. The aligner already checks a line in the other
+  language through its parallel line and a lexicon of places, products and filing terms in
+  both languages, which is a start on that check.
+- Other markets publish XBRL filings in the same shape as DART and EDGAR, among them Japan's
+  EDINET and the EU's ESEF annual reports.
+
+## Status on 2026-11-20
+
 Status on 2026-11-20: v0.1 in development. The pipeline, the app, the quarter report and the
 release gates are built. The owner has approved the glossary, the screen copy and 38 summary
 sections. The release bundle is not built, because 171 exported filings still lack an
@@ -25,6 +81,9 @@ read as advice.
 
 - Summaries run on Groq's free tier (D68), and the macOS CI job runs only on manual
   dispatch (`.github/workflows/ci.yml`).
+  Correction, 2026-11-29: since #82 (`ede94e6`, D116) the Mac app job lives in
+  `.github/workflows/ios.yml` and runs on pull requests that change `ios/` or `contracts/`,
+  as well as on manual dispatch.
 - Offline app. The app reads a bundled, read-only SQLite file. There is no server, no
   account and no text generation on the device; only "open the original" needs a network.
 - The owner approves every summary. Nothing the model or a template writes ships until

@@ -2,7 +2,15 @@
 
 Footnote is an iPhone, iPad and Mac app that explains, in plain Korean and English, what 18 Korean and US companies have filed with their regulators, DART in Korea and the SEC in the US. For each company it covers the latest annual report and up to ten recent event filings: results, dividends, buybacks, executive changes, company outlooks and similar. Each filing gets a three-line summary attributed to the company, the figures it states, and a link to the original.
 
-Every summary line can be traced to the sentence in the filing it was written from. Figures are exact decimals taken from the regulator's structured data, not from model output. The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
+### Why not a chatbot or a brokerage summary?
+
+Brokerage apps and AI assistants also summarise filings. Footnote's summaries are built on three rules:
+
+- No figure passes through a model. Figures come from the regulator's structured data (SEC XBRL, DART's financial statements and the filing's own tables) and are stored as exact decimals. Footnote keeps this split from Filing Agent, whose 2026-09-07 benchmark had two local models give −14.38% and −14.45% for Samsung Electronics' FY2023 revenue change of −14.33% ([case study](docs/CASE_STUDY.md#what-footnote-dropped-from-the-earlier-projects)).
+- Each summary line opens to the sentence in the filing it was written from ([D101]).
+- Nothing ships until the owner approves it, filing by filing, in both languages. Each approval is bound to a hash of the filing text, the prompt version, the model and the word-list version, so a change to any of them voids the approval and a release refuses the summary.
+
+The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
 **Status:** v0.5.2 is the version number the backend and app still carry from the predecessor project; it changes with Footnote's first release. The release data bundle is not built yet, because some filings still lack an owner-approved summary (see [Current numbers](#current-numbers)).
 
@@ -53,25 +61,25 @@ DART / SEC APIs
 Everything above the app runs on the owner's Mac before a build. The app itself makes no network call to show a filing; only the "open the original" link needs the internet.
 
 - **Ingest** (`backend/app/ingest`, `backend/app/clients`). Fetches annual reports, financial statements and twelve months of event filings from DART and SEC EDGAR. Each filing gets one category from fixed rules, not from a model ([ADR 0004](docs/adr/0004-event-filings-in-scope.md), [ADR 0007](docs/adr/0007-notices-and-wider-event-scope.md)). With `--save-pinned` it keeps the regulator's raw responses, and the export later re-parses every figure from them and fails on any difference.
-- **Summaries** (`backend/app/build/summaries.py`). One model call writes the Korean and English lines together. Filings that are tables (preliminary results, dividends, unit sales, outlooks) get template lines with the table's values and no model call (D78).
+- **Summaries** (`backend/app/build/summaries.py`). One model call writes the Korean and English lines together. Filings that are tables (preliminary results, dividends, unit sales, outlooks) get template lines with the table's values and no model call ([D78]).
 - **Owner approval** (`app.build.review`, `app.build.approve`). The review page shows each line with its faithfulness verdict and source sentence, flagged summaries first. Only rows the owner approves move to the tracked `backend/data/summaries/approved.jsonl`. Agents and the model reviewer never approve.
 - **Bundle** (`app.build.export`, `app.build.verify`). A STRICT SQLite file, schema 5, with figures stored as canonical decimal strings ([ADR 0006](docs/adr/0006-bundled-sqlite-with-exact-decimals.md)) and a `summary_sources` table holding each line's source sentences (D101). A release export refuses unapproved or stale summaries, unapproved glossary wording, figures that differ from the pinned source, and lines that fail the faithfulness gate. A release build of the app refuses a&nbsp;development&nbsp;bundle.
-- **App** (`ios/`). One SwiftUI target for iPhone, iPad and native Mac, not Catalyst ([ADR 0008](docs/adr/0008-native-multiplatform-app.md)). The FootnoteKit Swift package reads the bundle and holds the models, formatting and comparison calculator, so it is tested with `swift test` without a simulator. The comparison rules are a shared contract: Python and Swift both pass the same 112 cases in `contracts/comparison-cases.json`. Cross-company comparisons use growth rates and margins only, and the gate fails if app code converts a currency (D84).
-- **Ask about this company** (D99). Six fixed questions on the company page, answered by FootnoteKit from the bundle with fixed sentences and exact figures. Nothing is generated on the device.
+- **App** (`ios/`). One SwiftUI target for iPhone, iPad and native Mac, not Catalyst ([ADR 0008](docs/adr/0008-native-multiplatform-app.md)). The FootnoteKit Swift package reads the bundle and holds the models, formatting and comparison calculator, so it is tested with `swift test` without a simulator. The comparison rules are a shared contract: Python and Swift both pass the same 112 cases in `contracts/comparison-cases.json`. Cross-company comparisons use growth rates and margins only, and the gate fails if app code converts a currency ([D84]).
+- **Ask about this company** ([D99]). Six fixed questions on the company page, answered by FootnoteKit from the bundle with fixed sentences and exact figures. On iPad and Mac, Apple's on-device model sorts a typed question into one of the six questions, or into none; it generates no text the user sees ([D108]).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the modules and the bundle contract.
 
 ## How the model is used
 
-Generation runs on Groq's free tier with `qwen/qwen3.8-27b` (D68), and summaries stay on the free tier (D88). The free tier set several limits in the code: at most 768 output tokens per summary call, DART source text cut at 7,000 characters to stay under the per-minute input limit (D69), a wait between calls, and one retry after an HTTP 429. Output that never becomes valid JSON skips the section instead of stopping the run (D71).
+Generation runs on Groq's free tier with `qwen/qwen3.8-27b` ([D68]), and summaries stay on the free tier ([D88]). The free tier set several limits in the code: at most 768 output tokens per summary call, DART source text cut at 7,000 characters to stay under the per-minute input limit ([D69]), a wait between calls, and one retry after an HTTP 429. Output that never becomes valid JSON skips the section instead of stopping the run ([D71]).
 
 Each generated line then goes through three checks.
 
-1. **Neutrality guard** (`backend/app/llm/neutrality_guard.py`, word lists in [contracts/neutrality-lexicon.json](contracts/neutrality-lexicon.json)). Rules N1 to N8: no digits (figures come from structured data), no evaluative words, no prediction beyond the filing, attribution to the company, an official source link, line count and length, no advice, and the right language. A failing summary is retried once with the violations listed, then withheld. N9 flags soft intensity words as a warning only ([ADR 0005](docs/adr/0005-neutrality-guards.md)).
+1. **Neutrality guard** (`backend/app/llm/neutrality_guard.py`, word lists in [contracts/neutrality-lexicon.json](contracts/neutrality-lexicon.json)). Rules N1 to N8: no amounts, counts, percentages or durations (figures come from structured data; a digit may appear only in a year, quarter, round, plant or form name that the filing itself uses, [D111], [D112]), no evaluative words, no prediction beyond the filing, attribution to the company, an official source link, line count and length, no advice, and the right language. A failing summary is retried once with the violations listed, then withheld. N9 flags soft intensity words as a warning only ([ADR 0005](docs/adr/0005-neutrality-guards.md)).
 2. **Model reviewer**. One advisory call per summary that passed the guard. It stores flags for the owner and never approves or blocks.
-3. **Faithfulness aligner** (`backend/app/build/faithfulness.py`, D97, D102, D103). The guard checks how a line is written, not whether the filing says it. In a pilot, a line replaced the region named in a filing with a different place, and neither the guard nor the reviewer caught it. The aligner is deterministic and makes no model call. It cuts the source text into sentences, matches Korean words by stem and English words by prefix, treats places, products, currencies, numbers and acronyms as strict entities ([contracts/faithfulness-lexicon.json](contracts/faithfulness-lexicon.json)), and scores each line against its best span of up to two sentences. Overlap from 0.7 is `supported`, from 0.4 `partly`, below that `unsupported`. A strict entity the source never names, or a rival action (acquire instead of dispose, appoint instead of resign), makes a line `unsupported`.
+3. **Faithfulness aligner** (`backend/app/build/faithfulness.py`, [D97], [D102], [D103]). The guard checks how a line is written, not whether the filing says it. In a pilot, a line replaced the region named in a filing with a different place, and neither the guard nor the reviewer caught it. The aligner is deterministic and makes no model call. It cuts the source text into sentences, matches Korean words by stem and English words by prefix, treats places, products, currencies, numbers and acronyms as strict entities ([contracts/faithfulness-lexicon.json](contracts/faithfulness-lexicon.json)), and scores each line against its best span of up to two sentences. Overlap from 0.7 is `supported`, from 0.4 `partly`, below that `unsupported`. A strict entity the source never names, or a rival action (acquire instead of dispose, appoint instead of resign), makes a line `unsupported`.
 
-**Release gate.** `verify --release` blocks any `unsupported` line by default, unless the owner has read it and recorded an override that is bound to the line's hash, so an edit voids it. `partly` lines show on the review page but do not block. Over the approved summaries the gate counts 0 unsupported lines; the owner accepted 2: line 3 of one SEC filing in both languages, a faithful paraphrase of a list of note tranches (D100, D105).
+**Release gate.** `verify --release` blocks any `unsupported` line by default, unless the owner has read it and recorded an override that is bound to the line's hash, so an edit voids it. `partly` lines show on the review page but do not block. Over the approved summaries the gate counts 0 unsupported lines; the owner accepted 2: line 3 of one SEC filing in both languages, a faithful paraphrase of a list of note tranches ([D100], [D105]).
 
 **Eval.** `make faithfulness-eval` scores the aligner on 73 labelled lines from 22 cases in both languages: real approved lines and synthetic edits of them (a swapped region, product, action, number or negation). The labels were written by the coding agent and have not been reviewed by the owner.
 
@@ -85,10 +93,10 @@ It has not falsely blocked a faithful line, and it misses many unfaithful ones. 
 
 ## Accessibility
 
-- **VoiceOver and Apple's audit.** `AccessibilityAuditUITests` runs `performAccessibilityAudit` on 28 screens in Korean and English, at the default text size, at Accessibility XL and in dark mode: six configurations, each checking contrast, element detection, hit regions, element descriptions, Dynamic Type, clipped text and traits. Long screens are audited again after each swipe. Source sentences are tagged with the filing's language so VoiceOver reads them in that voice, and ▲ and ▼ are read as "increased" and "decreased".
-- **Dynamic Type.** All 28 audited screens are also checked at Accessibility XL. Figures never break inside a number, and a word wider than the line shrinks instead of breaking (D87, D98).
-- **Korean line breaks.** SwiftUI has no `word-break: keep-all`, so app text goes through `Text(words:)` in `KeepAll.swift`, which puts a word joiner between the letters of each Korean word. Korean therefore wraps only between words (D80). In the first-run guide, one-letter words are also bound to the next word, so no line ends on one.
-- **Reduce Motion.** The few animations (rolling digits, expanding rows) are off when Reduce Motion is on (D106).
+- **VoiceOver and Apple's audit.** `AccessibilityAuditUITests` runs `performAccessibilityAudit` on 30 screens in Korean and English, at the default text size, at Accessibility XL and in dark mode: six configurations, each checking contrast, element detection, hit regions, element descriptions, Dynamic Type, clipped text and traits. Long screens are audited again after each swipe. Source sentences are tagged with the filing's language so VoiceOver reads them in that voice, and ▲ and ▼ are read as "increased" and "decreased".
+- **Dynamic Type.** All 30 audited screens are also checked at Accessibility XL. Figures never break inside a number, and a word wider than the line shrinks instead of breaking ([D87], [D98]).
+- **Korean line breaks.** SwiftUI has no `word-break: keep-all`, so app text goes through `Text(words:)` in `KeepAll.swift`, which puts a word joiner between the letters of each Korean word. Korean therefore wraps only between words ([D80]). In the first-run guide, one-letter words are also bound to the next word, so no line ends on one.
+- **Reduce Motion.** The few animations (rolling digits, expanding rows) are off when Reduce Motion is on ([D106]).
 
 ## Run it
 
@@ -98,7 +106,7 @@ Requires Python 3.11. On macOS it also runs the FootnoteKit tests with Xcode's `
 
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install -r backend/requirements.lock ruff==0.15.21
+.venv/bin/pip install --require-hashes -r backend/requirements.lock
 scripts/check.sh
 ```
 
@@ -130,28 +138,45 @@ xcodebuild test -project ios/Footnote.xcodeproj -scheme FootnoteUITests \
   -destination 'platform=iOS Simulator,id=<UDID>' CODE_SIGNING_ALLOWED=NO
 ```
 
-Run the accessibility audits on a freshly booted simulator; a long run on one simulator slows later audits (D107).
+Run the accessibility audits on a freshly booted simulator; a long run on one simulator slows later audits ([D107]).
 
 ## Current numbers
 
-Measured on 2026-11-26 at commit `1797e79`.
+Measured on 2026-11-29 at commit `f71cf30` (`main`).
 
 | Number | Value | Source |
 |---|---|---|
-| Companies | 18 (9 DART, 9 SEC) | PRODUCT.md; `companies` table of the preview bundle |
-| Events&nbsp;per&nbsp;company | up to 10 | `EVENT_CAP` in `backend/app/build/export.py` (D76) |
-| Approved&nbsp;summaries | 188 Korean–English pairs over 162 filings: 158 written by the model, 30 from templates; 1,068&nbsp;lines | `backend/data/summaries/approved.jsonl` |
-| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105; `backend/data/summaries/faithfulness_accepted.jsonl` |
-| Faithfulness&nbsp;eval | see the table above | `make faithfulness-eval` |
-| Backend&nbsp;offline&nbsp;tests | 1,674 passed, 56&nbsp;skipped | `scripts/check.sh` (`make test`) |
-| FootnoteKit&nbsp;tests | 189 tests in 26 suites, all passed | `scripts/check.sh` (`swift test`) |
-| App&nbsp;unit&nbsp;tests | 68 `@Test` functions | counted in `ios/FootnoteTests/`; last run 68/68 on iPhone and Mac in PR #64 |
-| UI&nbsp;test&nbsp;methods | 40 | counted in `ios/FootnoteUITests/`; not run for this count |
-| Audited&nbsp;screens | 28, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift` |
+| Companies | 18 (9 DART, 9 SEC) | PRODUCT.md |
+| Events&nbsp;per&nbsp;company | up to 10 | `EVENT_CAP` in `backend/app/build/export.py` ([D76]) |
+| Approved&nbsp;summaries | 234 Korean–English pairs over 194 filings: 204 written by the model, 30 from templates; 1,332&nbsp;lines | `backend/data/summaries/approved.jsonl` |
+| Approved&nbsp;lines&nbsp;with&nbsp;a&nbsp;digit | 7, each a year, round or form name the filing uses | `approved.jsonl`; D111 |
+| Left&nbsp;out&nbsp;by&nbsp;the&nbsp;owner | 6 event filings; 5 sections of 4 annual reports, whose filings and figures still ship | `excluded_filings.jsonl` ([D109], [D113]); `excluded_sections.jsonl` ([D114]) |
+| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl` |
+| Faithfulness&nbsp;eval | see the table above, rerun at this commit | `make faithfulness-eval` |
+| Backend&nbsp;offline&nbsp;tests | 1,901 passed, 56&nbsp;skipped | `scripts/check.sh` (`make test`) |
+| FootnoteKit&nbsp;tests | 196 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
+| App&nbsp;unit&nbsp;tests | 74 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
+| UI&nbsp;test&nbsp;methods | 42 | counted in `ios/FootnoteUITests/`; not run for this count |
+| Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift` |
 | Comparison&nbsp;cases | 112 | `contracts/comparison-cases.json` |
 | Groq&nbsp;limits&nbsp;in&nbsp;code | 768 output tokens per call; 7,000 DART source characters | `summaries.py` `_MAX_TOKENS`; `model.py` `MAX_SOURCE_CHARS` |
 
 The [case study](docs/CASE_STUDY.md) covers the problem, the trade-offs and the failures found along the way; its tables are a dated record from 2026-11-20.
+
+## Key decisions
+
+The decision log is long. These entries carry most of the design:
+
+- [D68]: the owner chose Groq's free tier and `qwen/qwen3.8-27b` for build-time summaries, after the first Gemini choice returned errors for a new account.
+- [D78]: filings that are tables (preliminary results, dividends, unit sales, outlooks) take their figures from the table and their lines from fixed templates, with no model call.
+- [D82]: consecutive 52/53-week fiscal years (Apple, NVIDIA, Costco) compare year over year when the ends sit within a week of the prior end's anniversary.
+- [D84]: comparisons between companies use growth rates and margins only; an amount comparison across currencies is refused, and the gate fails on conversion code in the app.
+- [D97]: a deterministic aligner checks every summary line against its source text, and a release blocks an `unsupported` line unless the owner accepts it.
+- [D99]: six fixed questions on the company page, answered by code from the bundle with fixed sentences; "Should I buy this?" answers that the app gives no advice.
+- [D101]: the source sentences behind each summary line ship in the bundle, and the app shows them under the line.
+- [D108]: on iPad and Mac, Apple's on-device model maps a typed question to one of the six questions or to none, and never writes an answer.
+- [D111]: the neutrality guard lets a digit through only in a label the filing itself uses; amounts, counts, percentages and durations still fail. [D112] closes three gaps D111 left.
+- [D109], [D113] and [D114]: the owner left out the filings and annual-report sections whose summaries the guard withheld on every retry, from tracked lists; with them out, the release export builds and passes `verify --release`.
 
 ## Documentation
 
@@ -165,9 +190,37 @@ The [case study](docs/CASE_STUDY.md) covers the problem, the trade-offs and the 
 | [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/adr/](docs/adr/) | Decision ledger (the D numbers above) and architecture decisions |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 
-The code was written by AI coding agents (Claude Code and Codex; each commit carries an `Agent:` trailer) working to the owner's product decisions, design picks and approvals. Footnote grew out of two earlier projects by the same owner, Filing Digest and Filing Agent; DECISIONS.md entries before D59, ADRs 0001 to 0003 and [docs/history/](docs/history/) describe Filing Digest.
+The code was written by AI coding agents (Claude Code and Codex; each commit carries an `Agent:` trailer) working to the owner's product decisions, design picks and approvals. Footnote grew out of two earlier projects by the same owner, Filing Digest and Filing Agent; DECISIONS.md entries before [D59], ADRs 0001 to 0003 and [docs/history/](docs/history/) describe Filing Digest.
 
 ## License
 
 Copyright (c) 2026 Michael Ju. All rights reserved.
 No license is granted for use, copying, modification, or distribution of this code as of 2026-07-30. This repository is public for portfolio review purposes only.
+
+[D59]: docs/DECISIONS.md#d59--filing-footnote-event-filings-in-scope--2026-11-17-proposed
+[D68]: docs/DECISIONS.md#d68--groq-replaces-gemini-for-build-time-summaries--2026-11-18-accepted
+[D69]: docs/DECISIONS.md#d69--source-text-cap-per-regulator--2026-11-18-accepted
+[D71]: docs/DECISIONS.md#d71--output-that-never-becomes-valid-json-skips-the-section--2026-11-18-accepted
+[D76]: docs/DECISIONS.md#d76--official-company-filings-wider-event-scope-ten-per-company-a-notices-row--2026-11-19-accepted
+[D78]: docs/DECISIONS.md#d78--table-filings-get-their-figures-from-the-table-and-a-template-summary--2026-11-19-accepted
+[D80]: docs/DECISIONS.md#d80--the-footnote-app-shell-replaces-the-filing-digest-app--2026-11-19-accepted
+[D82]: docs/DECISIONS.md#d82--consecutive-5253-week-fiscal-years-compare-year-over-year--2026-11-19-accepted
+[D84]: docs/DECISIONS.md#d84--figure-year-and-company-comparison-screens--2026-11-19-proposed
+[D87]: docs/DECISIONS.md#d87--accessibility-audit-in-ui-tests-its-filters-and-figures-that-never-break--2026-11-19-proposed
+[D88]: docs/DECISIONS.md#d88--the-owners-final-check-glossary-drafted-copy-d78d86-and-v01-scope--2026-11-19-accepted
+[D97]: docs/DECISIONS.md#d97--every-summary-line-is-checked-against-its-source-text-before-release--2026-11-26
+[D98]: docs/DECISIONS.md#d98--ux-review-wave-1-and-two-design-picks--2026-11-26-accepted
+[D99]: docs/DECISIONS.md#d99--ask-about-this-company-fixed-questions-answered-from-the-bundle--2026-11-26-accepted
+[D100]: docs/DECISIONS.md#d100--owner-picks-after-the-summary-regeneration--2026-11-26-accepted
+[D101]: docs/DECISIONS.md#d101--the-source-sentence-behind-each-summary-line-ships-in-the-bundle--2026-11-26
+[D102]: docs/DECISIONS.md#d102--source-sentences-are-cut-where-sentences-end-not-inside-a-name-or-a-wrapped-line--2026-11-26
+[D103]: docs/DECISIONS.md#d103--source-sentences-start-where-a-sentence-can-start-and-pipeline-labels-are-not-sentences--2026-11-26
+[D105]: docs/DECISIONS.md#d105--regenerated-summary-of-sec0001193125-26-216986-approved--2026-11-26-accepted
+[D106]: docs/DECISIONS.md#d106--company-summary-card-and-design-picks-wave-2--2026-11-26-accepted
+[D107]: docs/DECISIONS.md#d107--figure-tip-on-the-summary-card-source-sentence-label-in-ink-audit-one-type-per-call--2026-11-26-accepted
+[D108]: docs/DECISIONS.md#d108--typed-questions-on-ipad-and-mac-mapped-on-the-device-to-the-six-fixed-questions--2026-11-27
+[D109]: docs/DECISIONS.md#d109--owner-excluded-filings-and-dart20261030800867-left-out--2026-11-27
+[D111]: docs/DECISIONS.md#d111--neutrality-guard-labels-report-type-endings-legal-%EB%A7%A4%EC%88%98%EB%A7%A4%EB%8F%84--2026-11-28
+[D112]: docs/DECISIONS.md#d112--neutrality-guard-follow-up-to-d111-outlook-forms-plant-labels-judgement-words--2026-11-28
+[D113]: docs/DECISIONS.md#d113--round-4-approvals-and-five-event-filings-left-out-of-the-release--2026-11-29-accepted
+[D114]: docs/DECISIONS.md#d114--owner-excluded-annual-report-sections--2026-11-29-accepted

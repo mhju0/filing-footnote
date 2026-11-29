@@ -666,6 +666,7 @@ extension are in `contracts/neutrality-lexicon.json`. See
 ## D64 · v0.1 build defaults · 2026-11-17 (`ACCEPTED`)
 
 Summary model superseded by D68.
+CI's manual-only macOS job superseded by D116.
 
 The owner accepted the build plan's defaults:
 - SEC event filings show only what code can verify, with a link to the original
@@ -2464,6 +2465,32 @@ stay in the release.
 - **Result** (as-of 2026-11-19, the build database). A release refused for the four annual
   reports above before this decision. With the list it builds and passes `verify --release`,
   with no filing lacking approved summaries; the four reports ship with all their figures.
+
+## D116 · CI: the app builds on pull requests, the backend job runs once per change · 2026-11-29 (`ACCEPTED`)
+
+D64 kept the macOS job manual only, and no dispatch run ever happened, so nothing built the
+app or ran its unit tests (launch audit 2026-11-29, ENG-06). The backend job ran on every
+pull request and again on `main` after each merge (ENG-12). The owner keeps Actions use
+minimal; the repository is public, so standard runners cost nothing, and the aim is still
+to waste no runs.
+
+- **App workflow** (`.github/workflows/ios.yml`). On pull requests that touch `ios/**`,
+  `contracts/**` or the workflow itself, and on manual dispatch: `swift test` for FootnoteKit,
+  then `xcodebuild test` of the Footnote scheme on `platform=macOS` (the app and
+  FootnoteTests). No simulator; the iOS UI tests stay a local run. It runs on the `xcode-27`
+  image with Xcode 27.2, the gate's Xcode: the default macOS 26 image's Xcode 26.6 lacks
+  the FoundationModels API the app calls. Not a required check.
+- **Backend job** (`ci.yml`). Pull requests and manual dispatch only; the run on `main`
+  after a merge is dropped, because `main` takes changes only through pull requests. The
+  trade-off: with "require branches to be up to date" off, the merged tree is not
+  re-tested. Superseded runs are cancelled.
+- **Docs-only pull requests.** `backend` is the required check, so it still runs; a
+  workflow-level `paths-ignore` would leave such a pull request waiting for a check that never
+  starts. The job lists the files the pull request changes and skips its steps when every
+  file is under `docs/` or ends in `.md`, except `README.md` and `docs/ARCHITECTURE.md`,
+  which `tests/test_release_version.py` reads. `backend/data/summaries/**` always runs.
+- **Limits and pins.** Every job has `timeout-minutes` (backend 10, app 20). Actions are
+  pinned to commit SHAs with the version in a comment.
 
 ## D117 · Drop the embedding column and pgvector; stock PostgreSQL 16 · 2026-11-29 (`ACCEPTED`)
 

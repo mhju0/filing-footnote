@@ -5,8 +5,8 @@ every other document. The code is still Filing Digest's backend and iPhone app u
 Filing Footnote replaces it piece by piece.
 
 Check command, from the repository root: `scripts/check.sh`. It must end with
-`GATE: PASS`. It uses `.venv` (Python 3.11; create it and install
-`backend/requirements.lock` plus `ruff==0.15.21`).
+`GATE: PASS`. It uses `.venv` (Python 3.11; create it and run
+`.venv/bin/pip install --require-hashes -r backend/requirements.lock`, which includes Ruff).
 
 ## Rules
 

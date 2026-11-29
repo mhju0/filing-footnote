@@ -36,6 +36,8 @@ from app.llm.neutrality_guard import check_summary, load_lexicon
 from tests.build_seed import AS_OF, PINNED_DIRS, fixture_build_input, supported_records
 
 MODEL = "gemini-2.5-flash-lite"
+# Paid-tier rates for the cost tests; the shipped table is empty (Groq free tier).
+TEST_PRICES = {MODEL: (Decimal("0.10"), Decimal("0.40"))}
 FID = "dart:20260821000616"
 NAMES = ("삼성전자", "SAMSUNG ELECTRONICS CO,.LTD")
 SOURCE = "Filing title: 주요사항보고서(자기주식취득결정)\n\nFiling text:\n취득예정주식 3,000,000주"
@@ -632,7 +634,10 @@ def test_staged_file_is_sorted_and_deterministic(tmp_path) -> None:
                                   separators=(",", ":"))  # fmt: skip
 
 
-def test_the_call_log_has_tokens_cost_and_purpose_but_no_prompt_text(tmp_path) -> None:
+def test_the_call_log_has_tokens_cost_and_purpose_but_no_prompt_text(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(summaries, "PRICE_PER_MILLION_TOKENS", TEST_PRICES)
     _run(FakeClient(DIGITS, CLEAN, NO_FLAGS), [_target()], tmp_path)
     log = read_jsonl(tmp_path / "calls.jsonl")
     assert [e["purpose"] for e in log] == ["generate", "retry", "review"]
@@ -643,7 +648,10 @@ def test_the_call_log_has_tokens_cost_and_purpose_but_no_prompt_text(tmp_path) -
     assert "자기주식" not in raw and "Authorization" not in raw and "You summarise" not in raw
 
 
-def test_cost_is_an_exact_decimal_or_unknown() -> None:
+def test_cost_is_an_exact_decimal_or_unknown(monkeypatch) -> None:
+    assert summaries.PRICE_PER_MILLION_TOKENS == {}  # Groq's free tier (D68)
+    assert summaries.CallStats(MODEL, None, tokens_in=1, tokens_out=1).cost_text() == "cost unknown"
+    monkeypatch.setattr(summaries, "PRICE_PER_MILLION_TOKENS", TEST_PRICES)
     stats = summaries.CallStats(MODEL, None, calls=3, tokens_in=3000, tokens_out=300)
     # 3000 * 0.10 / 1e6 + 300 * 0.40 / 1e6 = 0.00042
     assert stats.cost_text() == "$0.000420"
