@@ -6,6 +6,8 @@ import psycopg
 import pytest
 from sqlalchemy.engine import make_url
 
+from tests.legacy_schema import legacy_schema_sql
+
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="isolated TEST_DATABASE_URL required")
 ROOT = Path(__file__).parents[1]
@@ -18,7 +20,7 @@ def test_legacy_migration_preserves_values_or_rolls_back(anchored):
         raise RuntimeError("migration test requires a disposable *_test database")
     with psycopg.connect(url.render_as_string(hide_password=False), autocommit=True) as db:
         db.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        db.execute((ROOT / "tests/fixtures/legacy-schema-v02.sql").read_text())
+        db.execute(legacy_schema_sql())
         company = db.execute("INSERT INTO companies (name, source) VALUES ('Migration fixture', 'dart') RETURNING id").fetchone()[0]
         filing = db.execute("INSERT INTO filings (company_id,source,rcept_no,filing_type,title) VALUES (%s,'dart','migration-fixture','business_report','Migration fixture') RETURNING id", (company,)).fetchone()[0]
         db.execute("INSERT INTO financials (company_id,filing_id,fiscal_year,period,metric,value,unit,currency,source) VALUES (%s,%s,2023,'2023-annual','revenue',123456789.1234,'KRW','KRW','dart')", (company, filing if anchored else None))

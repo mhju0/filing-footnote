@@ -19,6 +19,9 @@ the release bundle is not built and the walkthrough is not recorded.
 - SEC `NetIncomeLoss` is stored as net income attributable to owners, as on
   DART (D75).
 - The Filing Digest app, its Pages site and its tests are removed (D77, D80).
+- The build database runs on stock PostgreSQL 16; the unused embedding column, its
+  index and pgvector are removed (D117). Run `backend/db/migrations/0004_drop_embeddings.sql`
+  on an existing Compose volume before the image changes.
 
 **Added**
 - A tracked list of filings the owner excluded, left out of every bundle with the
