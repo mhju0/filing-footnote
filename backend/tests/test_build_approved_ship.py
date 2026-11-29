@@ -12,16 +12,24 @@ import pytest
 from app.build import export, faithfulness, source, summaries, verify
 from app.build.model import EVENT_PROMPT_VERSION, PROMPT_VERSION, BuildInput
 from app.build.summaries import select_targets
+from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
+from app.llm.neutrality_guard import load_lexicon
 from tests.build_seed import AS_OF, PINNED_DIRS, supported_records
 from tests.test_build_summaries import MODEL, _approve, _sourced
 
 
 def _write_approved(path: Path, data: BuildInput, *, skip_state: bool = False) -> BuildInput:
     """Approve every target, write the rows as approved.jsonl, return ``data`` without them."""
-    approved = _approve(data, select_targets(data, AS_OF))
+    targets = select_targets(data, AS_OF)
+    approved = _approve(data, targets)
+    templated = {t.filing_id for t in targets if t.template is not None}
     rows = []
     for row in approved.summaries:
-        record = dataclasses.asdict(row)
+        # The versions the summary build records next to each row.
+        record = {**dataclasses.asdict(row), "lexicon_version": load_lexicon().version,
+                  "model": TEMPLATE_MODEL if row.filing_id in templated else MODEL,
+                  "prompt_version": TEMPLATE_VERSION if row.filing_id in templated
+                  else summaries.prompt_version(row.section)}  # fmt: skip
         if skip_state:
             record["review_state"] = "staged"
         rows.append(json.dumps(record, ensure_ascii=False))
@@ -110,7 +118,8 @@ def test_a_bundle_from_an_approved_file_passes_release_verify(tmp_path, capsys) 
     assert (
         verify.main(
             [str(out), "--release", *[a for d in PINNED_DIRS for a in ("--pinned", str(d))],
-             "--faithfulness", str(report_path), "--faithfulness-policy", "warn"]
+             "--faithfulness", str(report_path), "--faithfulness-policy", "warn",
+             "--approved", str(path)]
         )
         == 0
     )  # fmt: skip

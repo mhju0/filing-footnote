@@ -51,6 +51,9 @@ From `backend/`, with the Compose database running:
 ../.venv/bin/python -m app.build.summaries generate --as-of 2026-11-19
 ../.venv/bin/python -m app.build.review --out ../dist/review.html
 ../.venv/bin/python -m app.build.approve --filing <filing id>
+# or record the review page's saved marks: a dry run, then --apply (D118)
+../.venv/bin/python -m app.build.approve --from-review <decisions.json> --snapshot <snapshot.jsonl> \
+  --snapshot-sha256 <sha256> --as-of 2026-11-19
 
 # Counts: guard results, retries, reviewer flags, approvals, calls and tokens (read-only)
 ../.venv/bin/python -m app.build.quality

@@ -28,6 +28,7 @@ from app.build.model import (
     ChunkRow,
     SummaryRow,
     annual_source_text,
+    approval_sha256,
     event_source_text,
     summary_input_sha256,
 )
@@ -83,7 +84,8 @@ def _approved(data: BuildInput, filing_ids: list[str]) -> tuple[SummaryRow, ...]
                                        export.DEFAULT_PROMPT_VERSION, load_lexicon().version)  # fmt: skip
             for lang in ("ko", "en"):
                 lines = _LINES[lang] if section == "summary" else (_LINES[lang][0], None, None)
-                rows.append(SummaryRow(fid, lang, section, *lines, "approved", key))
+                rows.append(SummaryRow(fid, lang, section, *lines, "approved", key,
+                                       approval_sha256(key, lang, section, *lines)))
     return tuple(rows)
 
 

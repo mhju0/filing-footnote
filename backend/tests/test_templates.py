@@ -342,7 +342,7 @@ def test_a_templated_filing_is_staged_with_no_model_call(tmp_path) -> None:
     for row in rows:
         assert row["model"] == TEMPLATE_MODEL
         assert row["prompt_version"] == TEMPLATE_VERSION
-        assert row["reviewer_flags"] is None  # never approved by --all-reviewed
+        assert row["reviewer_flags"] is None  # no reviewer ran; only the owner approves
         assert row["violations"] == [] and row["warnings"] == []
         assert row["input_sha256"] == template_input_sha256(target.template,
                                                             load_lexicon().version)  # fmt: skip

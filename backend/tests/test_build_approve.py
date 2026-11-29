@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import datetime
+import hashlib
+import json
+import re
+
 import pytest
 
 from app.build import approve, summaries
-from app.build.summaries import read_approved, read_jsonl, write_staged
+from app.build.model import approval_sha256
+from app.build.summaries import _dumps, read_approved, read_jsonl, write_staged
 from app.llm.neutrality_guard import Source
 
 FID = "dart:20260821000616"
@@ -160,27 +166,23 @@ def test_approving_again_replaces_the_approved_row(tmp_path) -> None:
     assert next(r for r in rows if r["lang"] == "ko")["input_sha256"] != "old"
 
 
-def test_all_reviewed_approves_only_pairs_that_are_clean_and_reviewed(tmp_path) -> None:
-    flag = {"lang": "ko", "type": "exaggeration", "line": 1, "quote_from_summary": "x"}
-    rows = [
-        _row(FID, "ko"), _row(FID, "en"),  # clean and reviewed: approved
-        _row(OTHER, "ko", flags=[flag]), _row(OTHER, "en"),  # one language flagged
-        _row("dart:2", "ko"), _row("dart:2", "en", flags=None),  # reviewer did not run
-        _row("dart:3", "ko", state="withheld"), _row("dart:3", "en"),
-        _row("dart:4", "ko"), _row("dart:4", "en", violations=[{"rule_id": "N1"}]),
-        _row("dart:5", "ko"),  # only one language staged
-    ]  # fmt: skip
-    staged, approved = _setup(tmp_path, rows)
-    result = approve.approve_all_reviewed(staged, approved)
-    assert result.approved == [(FID, "en", "summary"), (FID, "ko", "summary")]
-    left = {r["filing_id"] for r in read_jsonl(staged)}
-    assert left == {OTHER, "dart:2", "dart:3", "dart:4", "dart:5"}
-    assert len(read_jsonl(staged)) == len(rows) - 2
+def test_nothing_approves_without_the_owner(tmp_path, capsys) -> None:
+    # ENG-03: --all-reviewed approved every clean, reviewed pair with no owner mark; it is gone.
+    assert not hasattr(approve, "approve_all_reviewed")
+    staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
+    before = staged.read_bytes()
+    with pytest.raises(SystemExit) as stopped:
+        approve.run(["--all-reviewed", "--staged", str(staged), "--approved", str(approved)])
+    assert stopped.value.code == 2
+    with pytest.raises(SystemExit):
+        approve.run(["--staged", str(staged), "--approved", str(approved)])
+    assert "give --filing ID or --from-review DECISIONS" in capsys.readouterr().err
+    assert staged.read_bytes() == before and not approved.exists()
 
 
 def test_the_command_line_lists_what_it_approved(tmp_path, capsys) -> None:
     staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
-    code = approve.run(["--all-reviewed", "--staged", str(staged), "--approved", str(approved)])
+    code = approve.run(["--filing", FID, "--staged", str(staged), "--approved", str(approved)])
     assert code == 0
     assert f"approved {FID} ko summary" in capsys.readouterr().out
     code = approve.run(["--filing", "dart:nope", "--staged", str(staged),
@@ -188,6 +190,271 @@ def test_the_command_line_lists_what_it_approved(tmp_path, capsys) -> None:
     assert code == 1
 
 
+def test_an_approved_row_is_bound_to_its_lines(tmp_path) -> None:
+    # D118: approved_sha256 covers the input key, language, section and the three lines.
+    staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
+    approve.approve_filing(staged, approved, FID)
+    for row in read_jsonl(approved):
+        lines = KO if row["lang"] == "ko" else EN
+        assert row["approved_sha256"] == approval_sha256(f"hash-{FID}-summary", row["lang"],
+                                                         "summary", *lines)  # fmt: skip
+        assert row["approved_via"] == "cli"
+        assert datetime.datetime.fromisoformat(row["approved_at"]).tzinfo is not None
+    assert {s.approved_sha256 for s in read_approved(approved)} == {
+        r["approved_sha256"] for r in read_jsonl(approved)}  # fmt: skip
+
+
+def test_an_edited_line_is_what_the_approval_binds(tmp_path) -> None:
+    staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
+    text = "회사는 자기주식을 장내에서 취득하기로 했다고 공시했어요"
+    approve.approve_filing(staged, approved, FID, lang="ko", edit=(1, text), names=_names)
+    ko = next(r for r in read_jsonl(approved) if r["lang"] == "ko")
+    assert ko["approved_sha256"] == approval_sha256(f"hash-{FID}-summary", "ko", "summary",
+                                                    text, KO[1], KO[2])  # fmt: skip
+    assert ko["approved_sha256"] != approval_sha256(f"hash-{FID}-summary", "ko", "summary", *KO)
+
+
 def test_the_default_paths_are_the_real_files() -> None:
     assert approve.STAGED_PATH == summaries.STAGED_PATH
     assert approve.APPROVED_PATH == summaries.APPROVED_PATH
+
+
+# -- --from-review: the owner's marks from the review page ---------------------------------------
+
+
+def _card(rows, current=None):
+    first = rows[0]
+    card_id = f"{first['filing_id']}|{first['section']}"
+    return {
+        "card_id": card_id, "filing_id": first["filing_id"], "section": first["section"],
+        "company": NAMES[0],
+        "current_input_sha256": current or first["input_sha256"],
+        "rows": {r["lang"]: r for r in rows},
+        "row_sha256": {r["lang"]: hashlib.sha256(_dumps(r).encode()).hexdigest() for r in rows},
+        "pair_digest": hashlib.sha256(json.dumps(sorted(rows, key=lambda r: r["lang"]),
+                                                 sort_keys=True).encode()).hexdigest(),
+    }  # fmt: skip
+
+
+class Review:
+    """A staged file, the page's snapshot of it and the marks the page saved."""
+
+    def __init__(self, tmp_path, marks, current=None):
+        self.pairs = {fid: [_row(fid, "ko"), _row(fid, "en")] for fid in marks}
+        self.staged, self.approved = _setup(
+            tmp_path, [row for pair in self.pairs.values() for row in pair])
+        self.cards = [_card(pair, (current or {}).get(fid)) for fid, pair in self.pairs.items()]
+        self.snapshot = tmp_path / "snapshot.jsonl"
+        self.snapshot.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n"
+                                         for c in self.cards), encoding="utf-8")  # fmt: skip
+        self.sha = hashlib.sha256(self.snapshot.read_bytes()).hexdigest()
+        self.decisions = tmp_path / "decisions.json"
+        self.save({c["card_id"]: {"mark": marks[c["filing_id"]], "note": "",
+                                  "pair_digest": c["pair_digest"]}
+                   for c in self.cards if marks[c["filing_id"]] is not None})  # fmt: skip
+
+    def save(self, decisions, snapshot_sha256=None):
+        body = {"snapshot_sha256": snapshot_sha256 or self.sha, "saved_at": "t",
+                "decisions": decisions}  # fmt: skip
+        self.decisions.write_text(json.dumps(body), encoding="utf-8")
+
+    def keys(self, wanted):
+        return {key: f"hash-{key[0]}-{key[1]}" for key in wanted}
+
+    def plan(self, **kwargs):
+        options = {"current_keys": self.keys, **kwargs}
+        return approve.plan_review(self.staged, self.decisions, self.snapshot, self.sha, **options)
+
+    def files(self):
+        return (self.staged.read_bytes(), self.approved.read_bytes() if self.approved.exists()
+                else None)  # fmt: skip
+
+
+MARKS = {FID: "approve", OTHER: "reject", "dart:3": "change", "dart:4": None}
+
+
+def test_a_review_records_only_the_cards_marked_approve(tmp_path) -> None:
+    review = Review(tmp_path, MARKS)
+    write_staged(review.approved, [_row("dart:9", "ko", state="approved")])
+    unrelated = read_jsonl(review.approved)
+    plan = review.plan(expect_cards=4)
+    assert plan.tally == {"approve": 1, "reject": 1, "change": 1, "unmarked": 1}
+    assert [c["card_id"] for c in plan.picked] == [f"{FID}|summary"]
+    result = approve.record_review(review.staged, review.approved, plan)
+    assert result.approved == [(FID, "en", "summary"), (FID, "ko", "summary")]
+    rows = {(r["filing_id"], r["lang"]): r for r in read_jsonl(review.approved)}
+    assert rows[("dart:9", "ko")] == unrelated[0]
+    for lang, lines in (("ko", KO), ("en", EN)):
+        row = rows[(FID, lang)]
+        staged_row = next(r for r in review.pairs[FID] if r["lang"] == lang)
+        assert {k: v for k, v in row.items() if not k.startswith("approved_")} == {
+            **staged_row, "review_state": "approved"}  # fmt: skip
+        assert row["approved_sha256"] == approval_sha256(f"hash-{FID}-summary", lang, "summary",
+                                                         *lines)  # fmt: skip
+        assert row["approved_via"] == f"review:{review.sha}"
+    left = {r["filing_id"] for r in read_jsonl(review.staged)}
+    assert left == {OTHER, "dart:3", "dart:4"}
+
+
+def _staged_changed(review):
+    rows = read_jsonl(review.staged)
+    rows[0] = {**rows[0], "line2": "회사는 다른 문장을 밝혔어요"}
+    write_staged(review.staged, rows)
+
+
+def _other_snapshot(review):
+    review.save(json.loads(review.decisions.read_text())["decisions"], "0" * 64)
+
+
+def _other_text(review):
+    decisions = json.loads(review.decisions.read_text())["decisions"]
+    decisions[f"{FID}|summary"]["pair_digest"] = "0" * 64
+    review.save(decisions)
+
+
+def _one_row_gone(review):
+    write_staged(review.staged, [r for r in read_jsonl(review.staged)
+                                 if (r["filing_id"], r["lang"]) != (FID, "en")])  # fmt: skip
+
+
+def _withheld(review):
+    rows = read_jsonl(review.staged)
+    for row in rows:
+        row["review_state"] = "withheld" if row["filing_id"] == FID else row["review_state"]
+    write_staged(review.staged, rows)
+
+
+def _unknown_card(review):
+    decisions = json.loads(review.decisions.read_text())["decisions"]
+    decisions["dart:nope|summary"] = {"mark": "approve", "pair_digest": "x"}
+    review.save(decisions)
+
+
+@pytest.mark.parametrize(
+    ("spoil", "kwargs", "message"),
+    [
+        (None, {"expect_cards": 3}, "the snapshot has 4 cards, expected 3"),
+        (lambda r: r.snapshot.write_text("", encoding="utf-8"), {}, "pinned snapshot"),
+        (_other_snapshot, {}, "made against another snapshot"),
+        (_other_text, {}, "the mark was made on different text"),
+        (_unknown_card, {}, "unknown card"),
+        (_staged_changed, {}, "the staged row changed since the review"),
+        (_one_row_gone, {}, "staged has 1 rows, expected ko and en"),
+        (_withheld, {}, "withheld"),
+        (None, {"current_keys": lambda wanted: {k: "new" for k in wanted}}, "(stale)"),
+        (None, {"current_keys": lambda wanted: {}}, "no longer a summary target"),
+    ],
+)
+def test_a_review_that_does_not_match_records_nothing(tmp_path, spoil, kwargs, message) -> None:
+    review = Review(tmp_path, MARKS)
+    if spoil is not None:
+        spoil(review)
+    before = review.files()
+    with pytest.raises(approve.ApproveError, match=re.escape(message)):
+        review.plan(**kwargs)
+    assert review.files() == before
+
+
+def test_a_snapshot_built_on_a_stale_key_records_nothing(tmp_path) -> None:
+    # The page showed a key the source no longer gives, even if the rows still carry it.
+    review = Review(tmp_path, MARKS, current={FID: "older"})
+    with pytest.raises(approve.ApproveError, match="stale"):
+        review.plan()
+
+
+def _repin(review, cards):
+    """Write ``cards`` as the snapshot, pin it and save the same marks against it."""
+    review.snapshot.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n"
+                                       for c in cards), encoding="utf-8")  # fmt: skip
+    review.sha = hashlib.sha256(review.snapshot.read_bytes()).hexdigest()
+    review.save(json.loads(review.decisions.read_text())["decisions"])
+
+
+def test_a_card_whose_rows_are_not_its_hashes_records_nothing(tmp_path) -> None:
+    # The page shows card["rows"]; the hashes were made on the live rows. The owner saw other
+    # text than the one that would be approved, so nothing is written.
+    review = Review(tmp_path, MARKS)
+    cards = [dict(c) for c in review.cards]
+    card = next(c for c in cards if c["filing_id"] == FID)
+    card["rows"] = {**card["rows"], "ko": {**card["rows"]["ko"], "line2": "회사는 다른 문장을 밝혔어요"}}
+    _repin(review, cards)
+    before = review.files()
+    with pytest.raises(approve.ApproveError) as refused:
+        review.plan()
+    assert "the card's row does not give its row SHA-256" in str(refused.value)
+    assert "the card's rows do not give its pair digest" in str(refused.value)
+    assert review.files() == before
+
+
+def test_staged_rows_that_change_after_the_checks_record_nothing(tmp_path) -> None:
+    review = Review(tmp_path, MARKS)
+    write_staged(review.approved, [_row("dart:9", "ko", state="approved")])
+    plan = review.plan()
+    _staged_changed(review)  # e.g. a generator run that started after the checks
+    before = review.files()
+    with pytest.raises(approve.ApproveError, match="staged.jsonl changed after the checks"):
+        approve.record_review(review.staged, review.approved, plan)
+    assert review.files() == before
+
+
+@pytest.mark.parametrize("where", ["decisions", "snapshot"])
+def test_a_repeated_json_key_records_nothing(tmp_path, where) -> None:
+    # json.loads keeps the last of two equal keys: a reject followed by an approve would approve.
+    review = Review(tmp_path, MARKS)
+    card = f"{FID}|summary"
+    digest = review.cards[0]["pair_digest"]
+    if where == "decisions":
+        review.decisions.write_text(
+            f'{{"snapshot_sha256": "{review.sha}", "decisions": {{'
+            f'"{card}": {{"mark": "reject", "pair_digest": "{digest}"}}, '
+            f'"{card}": {{"mark": "approve", "pair_digest": "{digest}"}}}}}}', encoding="utf-8")
+    else:
+        lines = review.snapshot.read_text(encoding="utf-8").splitlines()
+        lines[0] = lines[0][:-1] + ', "section": "summary"}'
+        review.snapshot.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        review.sha = hashlib.sha256(review.snapshot.read_bytes()).hexdigest()
+        review.save(json.loads(review.decisions.read_text())["decisions"])
+    before = review.files()
+    with pytest.raises(approve.ApproveError, match="repeats the key"):
+        review.plan()
+    assert review.files() == before
+
+
+def test_the_review_command_is_a_dry_run_until_apply(tmp_path, capsys, monkeypatch) -> None:
+    review = Review(tmp_path, MARKS)
+    monkeypatch.setattr(approve, "_database_keys", lambda url, as_of: review.keys)
+    running = []
+    monkeypatch.setattr(approve, "generator_running", lambda: bool(running))
+    args = ["--from-review", str(review.decisions), "--snapshot", str(review.snapshot),
+            "--snapshot-sha256", review.sha, "--as-of", "2026-11-29", "--expect-cards", "4",
+            "--staged", str(review.staged), "--approved", str(review.approved)]  # fmt: skip
+    before = review.files()
+    assert approve.run(args) == 0
+    out = capsys.readouterr().out
+    assert "4 cards; approve 1, reject 1, change 1, unmarked 1" in out
+    assert f"would approve {FID} ko summary" in out and "Nothing written." in out
+    assert review.files() == before
+    running.append(True)
+    assert approve.run([*args, "--apply"]) == 1
+    assert "a summaries generate run is active" in capsys.readouterr().err
+    assert review.files() == before
+    running.clear()
+    assert approve.run([*args, "--apply"]) == 0
+    assert "recorded and checked 2 approved rows (1 pairs)" in capsys.readouterr().out
+    assert {r["filing_id"] for r in read_jsonl(review.approved)} == {FID}
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--from-review", "d.json", "--snapshot", "s.jsonl", "--as-of", "2026-11-29"],
+        ["--from-review", "d.json", "--snapshot", "s", "--snapshot-sha256", "x",
+         "--as-of", "2026-11-29", "--filing", FID],
+        ["--filing", FID, "--apply"],
+        ["--filing", FID, "--snapshot", "s.jsonl"],
+    ],
+)  # fmt: skip
+def test_review_flags_go_only_with_from_review(argv) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        approve.run(argv)
+    assert stopped.value.code == 2

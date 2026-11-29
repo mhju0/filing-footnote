@@ -278,6 +278,25 @@ def summary_input_sha256(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def approval_sha256(
+    input_sha256: str,
+    lang: str,
+    section: str,
+    line1: str | None,
+    line2: str | None,
+    line3: str | None,
+) -> str:
+    """What an approval binds to: the input key and the exact lines the owner approved. The
+    exporter and ``verify --release`` refuse an approved row whose lines no longer give the
+    ``approved_sha256`` recorded with it."""
+    payload = json.dumps(
+        [input_sha256, lang, section, line1, line2, line3],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 # -- input rows ----------------------------------------------------------------------------------
 
 
@@ -368,6 +387,8 @@ class SummaryRow:
     line3: str | None
     review_state: str  # only 'approved' rows can ship
     input_sha256: str
+    # approval_sha256 of the lines when the owner approved them; None when the row has none.
+    approved_sha256: str | None = None
 
 
 @dataclass(frozen=True)

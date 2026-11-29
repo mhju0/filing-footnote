@@ -14,7 +14,13 @@ from app.build.bundle import content_sha256
 from app.build.export import build_bundle
 from app.build.model import BuildError, BuildInput
 from app.build.verify import check_bundle
-from tests.build_seed import PINNED_DIRS, fixture_build_input, supported_records
+from tests.build_seed import (
+    PINNED_DIRS,
+    approved_as,
+    fixture_build_input,
+    supported_records,
+    write_approved,
+)
 from tests.test_build_export import (
     RELEASE,
     _all_approved,
@@ -130,7 +136,7 @@ def test_a_wrapped_line_in_a_span_ships_as_one_line(approved, tmp_path) -> None:
     assert _export(approved, out, *RELEASE, "--faithfulness", str(report)) == 0
     where = f"filing_id = '{sec}' AND lang = 'en' AND section = 'summary' AND line_no = 1"
     assert [row[6] for row in _sources(out, where)] == [wrapped.replace("\n", " ")]
-    assert _verify(out, report) == 0
+    assert _verify(approved, out, report) == 0
 
 
 @pytest.mark.parametrize("verdict", [faithfulness.UNSUPPORTED, faithfulness.NO_SOURCE])
@@ -257,9 +263,10 @@ def test_the_schema_keeps_template_rows_without_an_excerpt(approved, tmp_path) -
 # -- verify ---------------------------------------------------------------------------------------
 
 
-def _verify(out: Path, report: Path, *extra: str) -> int:
+def _verify(approved: BuildInput, out: Path, report: Path, *extra: str) -> int:
+    approvals = write_approved(out.with_name("approved.jsonl"), approved, out)
     return verify.main([str(out), "--release", *_pinned_args(), "--faithfulness", str(report),
-                        *extra])  # fmt: skip
+                        "--approved", str(approvals), *extra])  # fmt: skip
 
 
 def test_release_verify_requires_a_source_sentence_for_every_line(approved, tmp_path, capsys):
@@ -267,13 +274,13 @@ def test_release_verify_requires_a_source_sentence_for_every_line(approved, tmp_
     report = _report(tmp_path, records)
     out = tmp_path / "footnote.sqlite"
     assert _export(approved, out, *RELEASE, "--faithfulness", str(report)) == 0
-    assert _verify(out, report) == 0
+    assert _verify(approved, out, report) == 0
     event = _event(approved)
     _rehash(out, f"DELETE FROM summary_sources WHERE filing_id = '{event}' AND lang = 'ko' "
                  "AND section = 'summary' AND line_no = 2")  # fmt: skip
     capsys.readouterr()
     for policy in ("unsupported", "warn", "off"):
-        assert _verify(out, report, "--faithfulness-policy", policy) == 1
+        assert _verify(approved, out, report, "--faithfulness-policy", policy) == 1
         err = capsys.readouterr().err
         assert f"{event} ko/summary line 2: no supported, partly or template source" in err
     # A development check only looks at the rows that are there.
@@ -309,11 +316,11 @@ def test_release_verify_compares_the_rows_with_the_report(approved, tmp_path, ca
                  f"source_start + 8 WHERE filing_id = '{event}' AND lang = 'en' "
                  "AND section = 'summary' AND line_no = 1")  # fmt: skip
     capsys.readouterr()
-    assert _verify(out, report) == 1
+    assert _verify(approved, out, report) == 1
     assert (f"{event} en/summary line 1: summary_sources rows differ from the faithfulness report"
             in capsys.readouterr().err)  # fmt: skip
     # Only a blocking policy compares; warn and off still need a sentence per line.
-    assert _verify(out, report, "--faithfulness-policy", "warn") == 0
+    assert _verify(approved, out, report, "--faithfulness-policy", "warn") == 0
 
 
 @pytest.mark.parametrize(
@@ -359,7 +366,7 @@ LABELLED = "dart:20261029800099"  # its source text holds 2026년 and 3분기
 
 def _relabel(approved: BuildInput, line1: str) -> BuildInput:
     return dataclasses.replace(approved, summaries=[
-        dataclasses.replace(s, line1=line1)
+        approved_as(s, line1=line1)
         if (s.filing_id, s.lang, s.section) == (LABELLED, "ko", "summary") else s
         for s in approved.summaries
     ])  # fmt: skip

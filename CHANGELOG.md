@@ -38,6 +38,10 @@ the release bundle is not built and the walkthrough is not recorded.
 - A Release app build refuses a preview bundle unless it is built for internal TestFlight
   (`FOOTNOTE_CHANNEL=testflight`); a release export refuses a working tree with uncommitted
   changes and records `-dirty` otherwise; a test pins every summary prompt to its version (D115).
+- Each approved summary records the hash of its exact lines; export and release verify
+  refuse a line that differs from the one approved. `approve --from-review` records the
+  review page's marks after checking them against the frozen snapshot, and
+  `approve --all-reviewed` is removed. The reviewer call fences the filing text (D118).
 - Typed questions on iPad and Mac: Apple's on-device model maps a typed question to
   one of the six fixed questions or none, with a labelled eval set and runner (D108).
 - The filing page shows the verbatim source sentence behind each summary line on

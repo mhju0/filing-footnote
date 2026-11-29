@@ -2551,3 +2551,78 @@ lead under the owner's delegation. No summary, prompt, word list or approved row
   section), every response schema and the source message layout, next to `PROMPT_VERSION`,
   `EVENT_PROMPT_VERSION` and the lexicon version. Any change to those texts fails the test
   until a version is bumped and the pins are updated. It passes on today's prompts unchanged.
+
+## D118 · Approval integrity: approvals bound to their lines, review-page recording, no bulk approval, a fenced reviewer · 2026-11-29
+
+Fixes from the 2026-11-29 engineering audit (ENG-02, ENG-03, ENG-09), made by the lead under
+the owner's delegation. No guard rule, word list, summary prompt, prompt version, lexicon
+version or approved line changes, and no input key changes.
+
+- **Approvals bound to their lines (ENG-02).** Until now an approved row was trusted on its
+  `input_sha256`, which covers the source, prompt, model and word lists but not the lines, so
+  a line edited in `approved.jsonl` after approval still shipped. Each approved row now also
+  holds `approved_sha256`, the SHA-256 of the compact JSON array `[input_sha256, lang,
+  section, line1, line2, line3]` (`app.build.model.approval_sha256`), `approved_at` (UTC) and
+  `approved_via` (`cli`, `review:<snapshot sha256>` or `backfill:D118`). `app.build.approve`
+  writes them on every approval, an owner edit included, so the hash covers the edited line.
+- **The gates.** `export` skips a row whose lines do not give its `approved_sha256`, or that
+  has none, and lists it in the report as `unbound_approved_rows_skipped`. A release or a
+  preview refuses the build when there is any such row; a development build goes on without
+  it. `verify --release` reads `approved.jsonl` (`--approved`, the tracked file by default).
+  It fails a (filing, language, section) that has more than one approved row, each bundle
+  summary whose input key and lines are not those of its approved row, so a line changed
+  inside a finished bundle is caught on its own, and each summary whose approved row records
+  another model, prompt version or lexicon version than a current one (the bundle's model and
+  annual prompt version, the code's event prompt and template versions, the current word
+  lists). The bundle holds no full source text, so `verify` cannot recompute an input key: a
+  change in the source text is caught by `export` only.
+- **What the hash proves.** `approved_sha256` is a plain SHA-256 with no secret key. It shows
+  that a row's lines are the ones it was approved with, so a later edit is visible. It does
+  not show who approved them: anyone who can edit `approved.jsonl` can recompute it, and
+  nothing in the repository proves that a decisions file came from the owner's browser. Who
+  approved a row rests on the commit that wrote it and the record in this log.
+- **Backfill.** The 468 rows in `approved.jsonl` on `main` at `c3da775` got the three fields
+  in one pass: `approved_sha256` from each row's own lines, `approved_at` the time the commit
+  that last wrote that row landed on `main` (from `git blame`), and `approved_via`
+  `backfill:D118`. The row count, the order, every existing field, every `input_sha256` and
+  every line are the same before and after; only the three fields were added. The backfill
+  records the lines as they stood at `c3da775`, and says nothing new about how each was
+  approved. By the commit that last wrote them:
+  - 58 rows from `023bc14`. D88 records that the owner approved those sections on the
+    2026-11-19 final-check page, which was not bound to hashes.
+  - 250 rows from `cdd0466`, recorded by Codex ("record the frozen Groq and template
+    batches"). No entry in this log records the owner's approval of those lines, so beyond
+    that commit the repository cannot show that the owner approved them.
+  - 160 rows recorded through the hash-bound review page, whose recorder checked each row
+    against the frozen snapshot and the current input key, by their commit messages. Who
+    saved the marks differs:
+    - 66 rows from `896f3b8`: the commit says the owner marked all 33 pairs Approve.
+    - 44 rows from `6ba6bc3` (2) and `1c52ac6` (42): the owner's click never reached the
+      page, and the coordinating agent saved the marks from the owner's explicit approval in
+      chat (D105 for `6ba6bc3`; the commit message for `1c52ac6`, answer "Approve all 21").
+    - 50 rows from `22a40ec` (20), `8ce8843` (18) and `dcc2673` (12): the commits say the
+      owner approved every card, two of them quoting the answer ("Approve all 10", "Approve
+      all 9"), and do not say who saved the marks.
+- **Recording the review page in the repo.** The checks the review page's recorder ran
+  outside the repository are now `python -m app.build.approve --from-review DECISIONS
+  --snapshot SNAPSHOT --snapshot-sha256 SHA --as-of DATE [--expect-cards N] [--apply]`. It
+  approves only the cards marked Approve. Before anything is written it checks that the
+  snapshot hashes to the pinned SHA, that neither file repeats a JSON key, that the saved
+  marks name that snapshot and each carries its card's pair digest, that each card's own two
+  rows give its row hashes and pair digest, that `staged.jsonl` holds each card's two rows
+  byte for byte, that each row may be approved, and that the current source, prompt, model
+  and word lists still give the staged rows' input key. Any failure records nothing. Without
+  `--apply` it is a dry run. With it, it refuses while `summaries generate` runs, reads
+  `staged.jsonl` again and refuses if a planned row changed, moves the rows in one write,
+  then checks that `approved.jsonl` holds the reviewed rows and that no other approved row
+  changed. The page's builder stays outside the repository.
+- **No bulk approval (ENG-03).** `approve --all-reviewed` moved every clean pair the model
+  reviewer had passed without an owner mark. It is removed: rows reach `approved.jsonl` only
+  through `--filing`, run by the owner, or through `--from-review` from the owner's marks.
+  The mentions of `--all-reviewed` in D78 and D111 no longer apply.
+- **A fenced reviewer (ENG-09).** The advisory reviewer's user message puts the filing text
+  and the summary under review each in its own block, between marker lines that carry a
+  fresh random nonce no text in the message contains, so words in a filing cannot end the
+  filing block or pose as summary lines. The reviewer's system prompt does not change. Only
+  the reviewer reads this message: the generator's message and every input key are the same,
+  and reviewer flags were never part of an approval.
