@@ -1,63 +1,35 @@
-# Filing Footnote
+# filing-footnote
+Filing Footnote v0.1: neutral, figure-exact summaries of company filings. `PRODUCT.md` is product truth and outranks every other document. The code is still Filing Digest's backend and iPhone app until Footnote replaces it piece by piece.
 
-Current phase: building Filing Footnote v0.1. Product truth is `PRODUCT.md`; it outranks
-every other document. The code is still Filing Digest's backend and iPhone app until
-Filing Footnote replaces it piece by piece.
+## Layout
+- `backend/`: Python 3.11 backend (`app/`, `db/init.sql`, `db/migrations/`, `tests/`)
+- `ios/`: `Footnote.xcodeproj` (generated from `ios/project.yml`), `FootnoteKit` Swift package
+- `contracts/`: `financial-vocabulary.json` shared by backend and Swift enums
+- `docs/`: `DECISIONS.md`, `adr/`, `design/`, history; `CONTEXT.md`, `PRODUCT.md` at root
 
-Check command, from the repository root: `scripts/check.sh`. It must end with
-`GATE: PASS`. It uses `.venv` (Python 3.11; create it and run
-`.venv/bin/pip install --require-hashes -r backend/requirements.lock`, which includes Ruff).
+## Commands
+- Setup: `.venv` (Python 3.11), `.venv/bin/pip install --require-hashes -r backend/requirements.lock` (includes Ruff)
+- `make lint`, `make test`, `make test-db` (unique `*_test` DB), `make compose`
+- `swift test --package-path ios/FootnoteKit`
+- iOS build/test and xcodegen details: `docs/agent-notes.md`
 
-## Rules
+## Verify
+`scripts/check.sh` (full) and `scripts/check.sh --fast` (no xcodegen check, no simulator, no e2e); ends with `GATE: PASS`.
+Xcode builds/tests and simulator boots via `~/.agents/bin/heavy xcode -- <cmd>`; one simulator at a time; never the user's own simulators.
 
-- Generated prose contains no digits. Figures are rendered from structured data.
-- Figures are exact decimals, never float.
-- Be neutral: no hype or judgement words, no predictions, no advice. State what the
-  filing says and attribute it to the company.
+## Gotchas
+- Generated prose contains no digits. Figures are rendered from structured data, exact decimals, never float (keep `Decimal` in Financial Facts).
+- Be neutral: no hype or judgement words, no predictions, no advice. State what the filing says and attribute it to the company.
 - Only summaries the owner approved ship.
-- `filing-agent` and `filing-digest` are read-only partner repos. Change nothing there.
-  Pinned links: [filing-agent](https://github.com/mhju0/filing-agent/tree/a2b01cdc7e42ba019d9b6e4c1727cc13091d2fe7),
-  [filing-digest](https://github.com/mhju0/filing-digest/tree/f80aaed394ed83c1b960b78832847992a89281ac).
-- Never commit secrets or `backend/.env`; never print them.
-- Never add a `LICENSE` file or a license field.
-- Record significant decisions in `docs/DECISIONS.md` and `docs/adr/`. Old entries are
-  never edited. Docs dated before 2026-11-17 describe Filing Digest and are history.
-
-## Inherited code (still true until replaced)
-
-- `make test-db` creates and removes a unique `*_test` database. Never point
-  destructive persistence tests at the local corpus, and never touch the owner's
-  Homebrew PostgreSQL service; use the Compose database on 5433.
-- Preserve `Decimal` in Financial Facts.
-- `backend/db/init.sql` stays aligned with `backend/app/db/models.py`; existing
-  databases change only through `backend/db/migrations/` SQL.
-- Backend metric vocabulary and the Swift enums match
-  `contracts/financial-vocabulary.json`.
+- `filing-agent` and `filing-digest` are read-only partner repos; change nothing there. Pinned links in `docs/agent-notes.md`.
+- Never commit or print `backend/.env`. Never add a `LICENSE` file or license field.
+- Record significant decisions in `docs/DECISIONS.md` and `docs/adr/`; old entries are never edited. Docs dated before 2026-11-17 describe Filing Digest and are history.
+- Never point destructive persistence tests at the local corpus or the owner's Homebrew PostgreSQL; use the Compose database on 5433.
+- `backend/db/init.sql` stays aligned with `backend/app/db/models.py`; existing DBs change only via `backend/db/migrations/` SQL.
+- Backend metric vocabulary and Swift enums match `contracts/financial-vocabulary.json`.
 - DART XML uses `defusedxml`; keep `crtfc_key` redaction in `logging_config.py`.
-- iOS: run one simulator build or test at a time:
-  `xcodebuild test -project ios/Footnote.xcodeproj -scheme Footnote -destination 'platform=iOS Simulator,id=<UDID>' CODE_SIGNING_ALLOWED=NO`
-  (Mac: `-destination 'platform=macOS'`). `ios/project.yml` is the source; after
-  editing it, run `xcodegen generate --spec ios/project.yml` and commit the
-  regenerated `ios/Footnote.xcodeproj`. A dev data bundle goes in git-ignored
-  `ios/Footnote/Resources/footnote.sqlite`; without it the app uses the FootnoteKit
-  fixture. Never commit a real bundle.
+- antislop: apply the `antislop` skill (`~/.agents/skills/antislop/SKILL.md`) for product copy, code comments and UI; mode DURING. Read `docs/design/DESIGN.md` before UI work.
+- `.memory/` is private and git-ignored: read `.memory/README.md` at session start; update `.memory/handoff.md` before ending a session that changed something. Owner preferences about agent work go in `.memory/decisions.md`.
 
-## Agent skills
-
-- Issue tracker: specs and tickets live in GitHub Issues.
-- Triage labels: use the five canonical triage labels.
-- Domain docs: one root `CONTEXT.md` and `docs/adr/`.
-
-## antislop
-
-Apply the installed `antislop` skill when planning and writing product copy, code
-comments or UI; read `~/.agents/skills/antislop/SKILL.md` first. The owner chose
-DURING mode. Before UI work, read `docs/design/DESIGN.md`.
-
-## Agent memory
-
-- At session start, read `.memory/README.md` (private, git-ignored).
-- Before ending a session that changed something or left work unfinished, update
-  `.memory/handoff.md`.
-- Product and engineering decisions go in `docs/DECISIONS.md` and `docs/adr/`; the
-  owner's preferences about agent work go in `.memory/decisions.md`.
+## Docs
+- `docs/agent-notes.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `CONTEXT.md`

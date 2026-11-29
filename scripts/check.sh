@@ -4,6 +4,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+FAST=""
+case "${1-}" in
+  --fast) FAST=1 ;;
+  "") ;;
+  *) echo "Usage: $0 [--fast]" >&2; exit 2 ;;
+esac
 PYTHON="${PYTHON:-.venv/bin/python}"
 case "$PYTHON" in /*) ;; *) PYTHON="$ROOT/$PYTHON" ;; esac
 RUFF="${RUFF:-$(dirname "$PYTHON")/ruff}"
@@ -66,7 +72,9 @@ xcodeproj_current() {
     fi
   )
 }
-if command -v xcodegen >/dev/null 2>&1; then
+if [ -n "$FAST" ]; then
+  echo "== Xcode project check skipped: --fast"
+elif command -v xcodegen >/dev/null 2>&1; then
   run "Xcode project matches project.yml" xcodeproj_current
 else
   echo "== Xcode project check skipped: xcodegen is not installed"
