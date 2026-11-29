@@ -86,6 +86,23 @@ struct FilingPageTests {
         #expect(revenue.base == Support.decimal("46721448"))
     }
 
+    /// D121 (UX-06): results, dividend and buyback pages lead with their numbers; other
+    /// types, and a page with no numbers, keep the sentences first.
+    @Test func numbersComeFirstForResultsDividendsAndBuybacks() throws {
+        let store = try Support.editedFixture(Self.resultsSQL)
+        let results = try #require(FilingPage(store: store, filingID: Self.earnings))
+        #expect(results.filing.category == .earnings)
+        #expect(results.showsNumbersFirst)
+        let fixture = try BundleStore(contentsOf: Support.fixtureURL)
+        for filing in fixture.filings {
+            guard let page = FilingPage(store: fixture, filingID: filing.id) else { continue }
+            let expected = [.earnings, .dividend, .buyback].contains(filing.category) && !page.blocks.isEmpty
+            #expect(page.showsNumbersFirst == expected, "\(filing.id)")
+        }
+        let plan = try #require(FilingPage(store: fixture, filingID: Self.outlookPlan))
+        #expect(!plan.showsNumbersFirst)
+    }
+
     @Test func disposalRowsFollowBoardTwelveA() throws {
         let store = try BundleStore(contentsOf: Support.fixtureURL)
         let page = try #require(FilingPage(store: store, filingID: Self.disposal))

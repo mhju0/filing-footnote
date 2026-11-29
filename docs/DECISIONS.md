@@ -2626,3 +2626,21 @@ version or approved line changes, and no input key changes.
   filing block or pose as summary lines. The reviewer's system prompt does not change. Only
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
+
+## D121 · Results, dividend and buyback pages show their numbers first · 2026-11-29 (`PROPOSED`)
+
+From the 2026-11-29 UX audit (UX-06), awaiting the owner's approval. Changes the filing page
+order in DESIGN.md ("fixed for every type: sentences, then numbers, then the original"). The
+D-number is provisional and may be renumbered at merge.
+
+- On an earnings (results), dividend or buyback filing that states numbers, "공시의 숫자 /
+  Numbers in the filing" comes first, then "공시 내용 / What the filing says", then the
+  original. Every other type keeps the sentences first, and a page with no numbers is
+  unchanged (`FilingPage.showsNumbersFirst`).
+- Why: generated lines hold no digits (AGENTS.md), so a results line says revenue fell
+  without saying by how much, and the figure sat a scroll below. On these three types the
+  figures are the news. No summary text, prompt or approval changes; the section headings are
+  the existing ones.
+- Not done: a figure chip under the line it refers to. The bundle does not link a summary
+  line to a metric, so a chip would need a new line-to-fact mapping in the build and its own
+  checks; numbers-first gets most of the benefit without it.
