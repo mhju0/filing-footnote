@@ -56,7 +56,7 @@ extension Text {
 
 /// Text in phrases that break only between phrases when the whole line does not fit, so a
 /// short last word never sits alone on a line at large text sizes
-/// (`+16.20%` / `늘었어요 · 작년보다`). The phrases joined with spaces are the visible text,
+/// (`작년보다` / `▲ 16.20% 늘었어요`). The phrases joined with spaces are the visible text,
 /// unchanged. When even one phrase is wider than the line, the text wraps between words as
 /// usual. The caller sets the font and the accessibility label.
 struct PhraseLines: View {

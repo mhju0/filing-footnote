@@ -127,9 +127,10 @@ private struct CompanyDirectory<Row: View>: View {
             Section {
                 if search.isActive && companies.isEmpty {
                     ContentUnavailableView {
-                        Label(language("찾는 기업이 없어요", "No matching companies"), systemImage: "magnifyingglass")
+                        Label(language("찾는 결과가 없어요", "No matches"), systemImage: "magnifyingglass")
                     } description: {
-                        Text(words: language("다른 기업명이나 종목 코드로 검색해 보세요.", "Try another company name or ticker."))
+                        Text(words: language("기업명, 종목 코드, 공시 종류나 용어로 찾을 수 있어요.",
+                                              "Search by company name, ticker, filing type or term."))
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityElement(children: .combine)
