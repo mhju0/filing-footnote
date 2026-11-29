@@ -1,8 +1,9 @@
 import Foundation
 
 /// What an event filing's page shows, derived from a bundle (DESIGN.md, Screens; board 12A).
-/// The order is fixed for every type: sentences, then numbers, then the original. Every list
-/// is already capped and ordered, so the view only lays it out.
+/// The order is sentences, then numbers, then the original; results, dividend and buyback
+/// filings put their numbers first (D126). Every list is already capped and ordered, so the
+/// view only lays it out.
 public struct FilingPage: Sendable {
     /// DESIGN.md: up to six numbers per filing page.
     public static let maxNumbers = 6
@@ -46,6 +47,15 @@ public struct FilingPage: Sendable {
     static let outlookTables: Set<String> = ["영업실적등에대한전망", "연결재무제표기준영업실적등에대한전망"]
 
     public var isOutlook: Bool { filing.category == .outlook }
+
+    /// The categories whose filing is mostly its figures (D126, UX-06): the summary lines
+    /// hold no digits, so these pages show the numbers above the sentences.
+    public static let numbersFirstCategories: Set<FilingCategory> = [.earnings, .dividend, .buyback]
+
+    /// Whether the numbers come before the sentences: a numbers-first category with numbers.
+    public var showsNumbersFirst: Bool {
+        Self.numbersFirstCategories.contains(filing.category) && !blocks.isEmpty
+    }
 
     /// The approved lines in `language` (the bundle holds nothing else); empty while the
     /// summary is in review.

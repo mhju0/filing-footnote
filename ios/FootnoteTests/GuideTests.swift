@@ -78,18 +78,18 @@ struct GuideTests {
     @Test func launchArguments() {
         let all = GuideLaunch(
             arguments: ["-FootnoteSkipGuideAndTips", "-FootnoteResetGuide", "-FootnoteResetTips",
-                        "-FootnoteShowAllTips", "-FootnoteGuidePage", "3"],
+                        "-FootnoteShowAllTips", "-FootnoteGuidePage", "2"],
             isDebugBuild: true)
         #expect(all.skipsGuideAndTips && all.resetsGuide && all.resetsTips && all.showsAllTips)
-        #expect(all.startPage == 2)
-        #expect(GuideLaunch(arguments: ["-FootnoteGuidePage", "9"], isDebugBuild: true).startPage == 0)
+        #expect(all.startPage == 1)
+        #expect(GuideLaunch(arguments: ["-FootnoteGuidePage", "3"], isDebugBuild: true).startPage == 0)
         #expect(GuideLaunch(arguments: ["-FootnoteGuidePage"], isDebugBuild: true).startPage == 0)
     }
 
     /// A release build ignores every test argument: the guide shows on first launch.
     @Test func releaseBuildIgnoresTheArguments() {
         let release = GuideLaunch(
-            arguments: ["-FootnoteSkipGuideAndTips", "-FootnoteShowAllTips", "-FootnoteGuidePage", "3"],
+            arguments: ["-FootnoteSkipGuideAndTips", "-FootnoteShowAllTips", "-FootnoteGuidePage", "2"],
             isDebugBuild: false)
         #expect(!release.skipsGuideAndTips && !release.showsAllTips && release.startPage == 0)
         let defaults = Defaults()
@@ -104,11 +104,12 @@ struct GuideTests {
         #expect(FootnoteTips.guideDone == true)
     }
 
-    /// Four pages, each a title and a body in both languages; page 3 is the company page.
+    /// Two pages (D128), each a title and a body in both languages, reusing the approved
+    /// copy: page one is p1's title over p3's body, page two is p2.
     @Test func guideCopy() {
         let pages = GuideCopy.pages
-        #expect(pages.count == 4)
-        #expect(pages.map { $0.symbol == nil } == [false, false, true, false])
+        #expect(pages.count == 2)
+        #expect(pages.map(\.art) == [.companyPage, .figureSource])
         for page in pages {
             for language in Language.allCases {
                 #expect(!page.title(language).isEmpty)
@@ -117,21 +118,23 @@ struct GuideTests {
             }
         }
         #expect(pages[0].title(.ko) == "공시를 쉬운 말로")
-        #expect(pages[3].body(.en) == "News lists every company's newest filings by date. Glossary explains unfamiliar terms in plain words.")
-        #expect(GuideCopy.position(1, of: 4, .ko) == "페이지 2/4")
-        #expect(GuideCopy.position(1, of: 4, .en) == "Page 2 of 4")
+        #expect(pages[0].body(.en) == "Pick a company to see its latest results at the top. Below them, tap a question to see what the filings say, then browse recent filings.")
+        #expect(pages[1].title(.en) == "Every number comes from a filing")
+        #expect(GuideCopy.scope(companies: 18, .ko) == "한국과 미국 기업 18곳의 공시를 인터넷 없이 읽을 수 있어요.")
+        #expect(GuideCopy.position(1, of: 2, .ko) == "페이지 2/2")
+        #expect(GuideCopy.position(1, of: 2, .en) == "Page 2 of 2")
     }
 
     /// A one-letter word never ends a line: it is joined to the next word (`그 아래`), and
     /// the visible text is unchanged.
     @Test func shortWordsStayWithTheNextWord() {
-        let body = GuideCopy.pages[2].body(.ko).bindingShortWords
+        let body = GuideCopy.pages[0].body(.ko).bindingShortWords
         #expect(body.contains("그\u{00A0}아래"))
         #expect(body.contains("맨\u{00A0}위에"))
         #expect(body.contains("볼\u{00A0}수\u{00A0}있어요."))
-        #expect(body.replacingOccurrences(of: "\u{00A0}", with: " ") == GuideCopy.pages[2].body(.ko))
+        #expect(body.replacingOccurrences(of: "\u{00A0}", with: " ") == GuideCopy.pages[0].body(.ko))
         #expect(GuideCopy.wrapping(GuideCopy.pages[1].body(.ko)).contains("투자\u{00A0}조언을"))
-        #expect(GuideCopy.wrapping(GuideCopy.pages[3].body(.ko)).contains("쉬운\u{00A0}말로"))
+        #expect(GuideCopy.wrapping(GuideCopy.pages[0].title(.ko)).contains("쉬운\u{00A0}말로"))
         for page in GuideCopy.pages {
             let wrapped = GuideCopy.wrapping(page.body(.ko))
             #expect(wrapped.replacingOccurrences(of: "\u{00A0}", with: " ") == page.body(.ko))
@@ -160,7 +163,7 @@ struct GuideTests {
         }
     }
 
-    /// UX-01: the first launch follows the device's first preferred language, Korean for
+    /// D124: the first launch follows the device's first preferred language, Korean for
     /// any Korean locale and English otherwise; a language already saved is kept.
     @Test func firstLaunchLanguageFollowsTheDevice() {
         #expect(LanguageSeed.language(preferred: ["ko-KR", "en-US"]) == .ko)

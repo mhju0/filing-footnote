@@ -60,9 +60,9 @@ struct CompanyQuestionsTests {
 
     @Test func intentsAreOfferedInTheOwnersOrder() {
         #expect(QuestionIntent.allCases.map(\.rawValue) == [
-            "should_buy", "fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue",
+            "fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue", "should_buy",
         ])
-        #expect(QuestionIntent.allCases.filter(\.isDeflected) == [.shouldBuy, .nextQuarterRevenue])
+        #expect(QuestionIntent.allCases.filter(\.isDeflected) == [.nextQuarterRevenue, .shouldBuy])
     }
 
     // MARK: - Fundamentals

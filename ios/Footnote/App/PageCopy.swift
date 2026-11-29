@@ -276,15 +276,15 @@ enum PageCopy {
         }
     }
 
-    /// The direction line under the figure (board 5A): `▲ 16.20% 늘었어요 · 작년보다`,
-    /// `▲ 16.20% up from last year`.
+    /// The direction line under the figure (board 5A, UX-10): `작년보다 ▲ 16.20% 늘었어요`,
+    /// `▲ 16.20% up from last year`. Korean puts the comparison before the verb.
     static func changeFromLastYear(_ percent: Decimal, _ language: Language) -> String {
         let change = Formatting.percentChange(percent, language: language)
-        return language(change + Copy.dot + "작년보다", change + " from last year")
+        return language("작년보다 " + change, change + " from last year")
     }
 
     /// `changeFromLastYear` in the two phrases a line may break between at large text
-    /// sizes: the rate, then its words (`▲ 16.20%` / `늘었어요 · 작년보다`). Joined with a
+    /// sizes: `작년보다` / `▲ 16.20% 늘었어요`, `▲ 16.20%` / `up from last year`. Joined with a
     /// space they are `changeFromLastYear` exactly.
     static func changeFromLastYearPhrases(_ percent: Decimal, _ language: Language) -> [String] {
         let whole = changeFromLastYear(percent, language)

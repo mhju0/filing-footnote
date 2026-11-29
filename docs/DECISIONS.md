@@ -2723,3 +2723,83 @@ No new wording: every label shown already existed in the app.
   dismiss button the sidebar search does not have. `testPortraitOpensWithCompanyList`
   covers the portrait launch.
 - **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
+
+## D126 · Results, dividend and buyback pages show their numbers first · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-06). The owner approved it on 2026-11-30 (item 54: "Ship the
+design PRs as recommended"). Changes the filing page order in DESIGN.md ("fixed for every
+type: sentences, then numbers, then the original"). Proposed as D121 in PR #93; numbered
+D126 at merge, after D124 and D125.
+
+- On an earnings (results), dividend or buyback filing that states numbers, "공시의 숫자 /
+  Numbers in the filing" comes first, then "공시 내용 / What the filing says", then the
+  original. Every other type keeps the sentences first, and a page with no numbers is
+  unchanged (`FilingPage.showsNumbersFirst`).
+- Why: generated lines hold no digits (AGENTS.md), so a results line says revenue fell
+  without saying by how much, and the figure sat a scroll below. On these three types the
+  figures are the news. No summary text, prompt or approval changes; the section headings are
+  the existing ones.
+- Not done: a figure chip under the line it refers to. The bundle does not link a summary
+  line to a metric, so a chip would need a new line-to-fact mapping in the build and its own
+  checks; numbers-first gets most of the benefit without it.
+
+## D127 · Ask about this company: the trend question renamed, the buy question last · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-13, UX-17). The owner approved it on 2026-11-30 (item 54:
+"Ship the design PRs as recommended"). Changes D99's question order and one question's
+wording; the answers, the answer sentences, the keys and the typed-question router's prompt
+stay the same. Proposed as D123 in PR #95; numbered D127 at merge, after D126.
+
+- "최근 흐름은 어때요? / What's the recent trend?" becomes "작년과 비교하면 어때요? / How does
+  it compare with last year?". The answer opens with "각 기간을 작년 같은 기간과 비교했어요. 더
+  긴 기간의 흐름은 다루지 않아요.", so the old question promised a trend its first sentence
+  disclaims. The key stays `recent_trend`, so launch routes, tests and the router keep
+  working.
+- The order becomes: fundamentals, compare with last year, profit or loss, revenue, next
+  quarter's revenue, should I buy. "어떤 사업을 하고 실적은 어때요?" leads, and the advice
+  question is last, so the most prominent prompt on a no-advice app is not a buy question.
+  The tip "질문을 눌러 보세요 / Tap a question" now sits on the first question, fundamentals.
+- `contracts/company-questions.json` and the labels of `contracts/typed-questions.json` follow
+  the new order; the router's `Choice` enum and its instructions do not depend on it.
+
+## D128 · A two-page first-run guide · 2026-11-29 (`ACCEPTED`)
+
+Design direction from the 2026-11-29 UX review (UX-09). The owner approved it, with its new
+line, on 2026-11-30 (item 54: "Ship the design PRs as recommended"). It changes D104's four
+pages; owner pick d8 C (intro pages on first launch, dismissible tips) stands.
+
+- **Two pages.** Page one shows the live company page, scaled down; page two shows one
+  figure as the figure screen states it, with the filing it came from ("출처: … · … 공시").
+  Both are drawn by the app's own views from the bundle. The news and glossary page goes:
+  those tabs are on screen, and the news tip covers the filter.
+- **Copy.** No approved sentence is reworded: page one is p1's title "공시를 쉬운 말로 /
+  Company filings in plain words" over p3's body, page two is p2 as approved. p1's body and
+  p4 are dropped. One new line under page one's body, approved: "한국과 미국 기업 N곳의 공시를
+  인터넷 없이 읽을 수 있어요. / Filings from N companies in Korea and the US, readable
+  offline." N is the bundle's company count.
+- **Layout.** The art is pinned at the top instead of centred with the text. The title and
+  body scroll under it; at accessibility sizes the scroll bar is shown and flashes when a
+  page appears, so the cut-off text reads as more to scroll. At accessibility sizes the
+  art is left out: it is drawn at a fixed size and hidden from VoiceOver, and kept, it
+  left the body about one line.
+- Proposed as D120 in PR #92; numbered D128 at merge, after D127.
+
+## D129 · Lighter source rows: the sentence opens its source · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-11). The owner approved it, with its new strings, on
+2026-11-30 (item 54: "Ship the design PRs as recommended"). Changes how D101's source
+sentence is opened; what it shows when open is the same. Proposed as D122 in PR #94;
+numbered D129 at merge, after D128.
+
+- Each summary line with a source is one button: the sentence, then a small Muted "출처 /
+  Source" mark and a `chevron.down` at its trailing edge that turns over when open. The
+  separate full-width "출처 문장 / Source sentence" row under every line is gone, so a
+  three-line card is about a third shorter. VoiceOver reads the sentence, then "출처 문장,
+  접힘 / Source sentence, Collapsed".
+- With two or more sourced lines, the "공시 내용 / What the filing says" header has one Pine
+  control, "출처 모두 보기 / Show all sources", which reads "출처 모두 접기 / Hide all
+  sources" once every source is open.
+- Audit check: the old chevron already rotated (right to down), the native iOS list
+  disclosure, so UX-11's "pushes a screen" reading is only half right. The weight problem
+  was real; `chevron.down` is used because the row now looks like text, not a navigation
+  row.

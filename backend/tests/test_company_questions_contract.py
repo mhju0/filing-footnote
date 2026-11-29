@@ -39,12 +39,12 @@ def test_contract_shape() -> None:
     intents = [entry["key"] for entry in contract["intents"]]
     sentences = [entry["key"] for entry in contract["sentences"]]
     assert intents == [
-        "should_buy",
         "fundamentals",
         "recent_trend",
         "profit_or_loss",
         "revenue",
         "next_quarter_revenue",
+        "should_buy",
     ]
     assert len(set(sentences)) == len(sentences)
     assert all(re.fullmatch(r"[a-z]+(?:_[a-z]+)*", key) for key in intents + sentences)

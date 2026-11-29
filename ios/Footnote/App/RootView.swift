@@ -237,7 +237,7 @@ struct SplitShell: View {
     }
 
     /// The filing the detail column opens on when nothing is chosen, so it is never a blank
-    /// pane beside the list (UX-04): the newest event filing of the company or of 소식. Event
+    /// pane beside the list (D124): the newest event filing of the company or of 소식. Event
     /// filings only, so opening one does not end the figure tip the way a report would.
     static func newestFiling(_ item: SidebarView.Item?, store: BundleStore) -> String? {
         switch item {
