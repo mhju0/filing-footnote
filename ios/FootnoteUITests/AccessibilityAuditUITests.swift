@@ -125,16 +125,26 @@ final class AccessibilityAuditUITests: XCTestCase {
         AuditFixture.prepareDevice(for: self)
         let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
         let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
-        let footer = try XCTUnwrap(Self.screens.first { $0.name == "about-bottom" })
         for language in ["ko", "en"] {
             let app = about.launch(language: language, size: Self.accessibilityXL, bundle: bundle)
             defer { app.terminate() }
             XCTAssertTrue(about.waitUntilReady(in: app), language)
             let reopen = app.buttons["guide-reopen"]
-            for _ in 0..<about.swipes where !reopen.isHittable {
-                dragUp(in: app.windows.firstMatch)
+            // Check reachability from the initial position using the same scrolling
+            // interaction a reader uses. The six explanations take several screens at AX.
+            for _ in 0..<28 where !reopen.isHittable {
+                app.swipeUp(velocity: .fast)
             }
-            XCTAssertTrue(footer.waitUntilReady(in: app), "About footer is off screen in \(language)")
+            guard reopen.isHittable else {
+                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                attachment.name = "About footer off screen in \(language)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+                XCTFail("About footer is off screen in \(language)")
+                continue
+            }
+            reopen.tap()
+            XCTAssertTrue(app.buttons["guide-next"].waitForExistence(timeout: 5), language)
         }
     }
 
