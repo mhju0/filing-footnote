@@ -106,7 +106,7 @@ Requires Python 3.11. On macOS it also runs the FootnoteKit tests with Xcode's `
 
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install -r backend/requirements.lock ruff==0.15.21
+.venv/bin/pip install --require-hashes -r backend/requirements.lock
 scripts/check.sh
 ```
 
