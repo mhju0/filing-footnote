@@ -2389,6 +2389,7 @@ entry adds to it.
   in their lines. No approved line contains a digit, so no label opens `dated_future` for them.
 
 ## D113 · Round-4 approvals, and five event filings left out of the release · 2026-11-29 (`ACCEPTED`)
+*Partly superseded by D114 (the four annual reports ship with only their withheld sections left out).*
 
 The owner decided on 2026-11-29, through the Orca coordinator, after three days of withheld
 retries (2026-11-27 to 2026-11-29, `generate --retry-withheld` at as-of 2026-11-19).
@@ -2420,3 +2421,45 @@ retries (2026-11-27 to 2026-11-29, `generate --retry-withheld` at as-of 2026-11-
 - **Result** (as-of 2026-11-19, the build database). A release refused for fifteen filings
   lacking approved summaries before this decision, nine after the approvals, and four with the
   five exclusions: the four annual reports above.
+
+## D114 · Owner-excluded annual-report sections · 2026-11-29 (`ACCEPTED`)
+
+The owner answered "Leave them out" on item 1 on 2026-11-29, through the Orca coordinator:
+the summaries the guard withheld on every retry stay out of the release. D113 could not list
+the four annual reports, since D109 lists only event filings and leaving out an annual report
+would also take that company's figures out of the bundle. So they are left out at section
+level: only the withheld sections lose their summaries, and each filing and all its figures
+stay in the release.
+
+- **The list.** `backend/data/summaries/excluded_sections.jsonl` sits beside
+  `excluded_filings.jsonl` and changes only through a reviewed pull request. One JSON object
+  per line with exactly `filing_id`, `section` (`one_line`, `business`, `changes` or `risks`),
+  `decided_on` (an ISO date) and a non-empty `reason`. A malformed line, or a filing and
+  section listed twice, fails the build. It holds five entries, decided 2026-11-29: Walmart
+  `sec:0000104169-26-000055` business and risks, Costco `sec:0000909832-26-000093` business,
+  Microsoft `sec:0001193125-26-323660` changes and Tesla `sec:0001628280-26-003952` business,
+  each withheld under N6 (lines over the length limit).
+- **The rule.** `app.build.source.read_excluded_sections` loads it into
+  `BuildInput.excluded_sections`; `export --excluded-sections` names another file. In every
+  mode a listed section ships no summary and no source sentences, and a release does not wait
+  for it. The filing row, its facts, its figures and its other sections ship as before. An
+  entry that names no annual filing in the build input refuses the build in every mode, so an
+  event filing never appears here and a typo cannot pass for an exclusion. Any other section
+  without an approved summary still refuses a release, including another section of a listed
+  report.
+- **Verify.** `verify --release` reads the same list (`--excluded-sections`, the tracked file
+  by default) and does not ask for a listed section. Nothing about the list goes into the
+  bundle.
+- **What the build says.** The report gains `owner_excluded_sections` (each id, section,
+  reason, date, and whether the filing was in scope at `--as-of`), and the export prints one
+  line per entry: `owner-excluded <id> <section> (summary left out; decided <date>): <reason>`.
+- **Summary loop.** `select_targets` leaves the listed sections out, so no mode of
+  `summaries generate` regenerates them, `--retry-withheld` included.
+- **The app.** No change and no new copy. The annual page already hides a section with no
+  approved lines, and shows the in-review row only when no section has any; each of the four
+  reports keeps its one-line summary and at least one other section.
+- **Unchanged.** No guard rule, word list, prompt or approved row changes, and nothing is
+  regenerated.
+- **Result** (as-of 2026-11-19, the build database). A release refused for the four annual
+  reports above before this decision. With the list it builds and passes `verify --release`,
+  with no filing lacking approved summaries; the four reports ship with all their figures.

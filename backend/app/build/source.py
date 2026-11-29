@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.build import summaries
 from app.build.model import (
+    SUMMARY_SECTIONS,
     AnnualFilingRow,
     BuildError,
     BuildInput,
@@ -26,6 +27,7 @@ from app.build.model import (
     EventFactRow,
     EventRow,
     ExcludedFiling,
+    ExcludedSection,
     FinancialRow,
     SummaryRow,
 )
@@ -39,6 +41,10 @@ SEC_KEY_PREFIX = "sec:"  # app.ingest.sec_events.sec_key
 # The owner's list of event filings left out of every bundle, tracked and reviewed (D109).
 EXCLUDED_PATH = summaries.SUMMARIES_DIR / "excluded_filings.jsonl"
 _EXCLUDED_FIELDS = frozenset({"filing_id", "decided_on", "reason"})
+# The owner's list of annual-report sections shipped without a summary, tracked and reviewed
+# (D114). The filing and its figures still ship.
+EXCLUDED_SECTIONS_PATH = summaries.SUMMARIES_DIR / "excluded_sections.jsonl"
+_EXCLUDED_SECTION_FIELDS = frozenset({"filing_id", "section", "decided_on", "reason"})
 
 
 def _company_key(source: str, dart_corp_code: str | None, sec_cik: str | None) -> str:
@@ -329,8 +335,46 @@ def read_excluded(path: Path | None = None) -> list[ExcludedFiling]:
     return entries
 
 
+def read_excluded_sections(path: Path | None = None) -> list[ExcludedSection]:
+    """The owner's excluded annual-report sections (:data:`EXCLUDED_SECTIONS_PATH` by default),
+    one JSON object per line with exactly ``filing_id``, ``section`` (an annual section),
+    ``decided_on`` (an ISO date) and a non-empty ``reason``. A missing file means none. Any
+    other line, or a filing and section listed twice, raises :class:`BuildError`."""
+    path = path or EXCLUDED_SECTIONS_PATH
+    entries, problems, seen = [], [], set()
+    for number, row in enumerate(summaries.read_jsonl(path), start=1):
+        where = f"{path.name} entry {number}"
+        if not isinstance(row, dict) or set(row) != _EXCLUDED_SECTION_FIELDS:
+            problems.append(f"{where}: needs exactly {sorted(_EXCLUDED_SECTION_FIELDS)}")
+            continue
+        filing_id, section = row["filing_id"], row["section"]
+        decided_on, reason = row["decided_on"], row["reason"]
+        try:
+            date = datetime.date.fromisoformat(decided_on)
+        except (TypeError, ValueError):
+            problems.append(f"{where}: decided_on {decided_on!r} is not an ISO date")
+            continue
+        if not isinstance(filing_id, str) or not isinstance(reason, str) or not reason.strip():
+            problems.append(f"{where}: filing_id and a non-empty reason must be text")
+            continue
+        if section not in SUMMARY_SECTIONS["annual"]:
+            problems.append(f"{where}: section {section!r} is not an annual-report section")
+            continue
+        if (filing_id, section) in seen:
+            problems.append(f"{where}: {filing_id} {section} is listed twice")
+            continue
+        seen.add((filing_id, section))
+        entries.append(ExcludedSection(filing_id, section, date, reason))
+    if problems:
+        raise BuildError(problems)
+    return entries
+
+
 async def load_build_input(
-    database_url: str, summaries_path: Path | None = None, excluded_path: Path | None = None
+    database_url: str,
+    summaries_path: Path | None = None,
+    excluded_path: Path | None = None,
+    excluded_sections_path: Path | None = None,
 ) -> BuildInput:
     engine = create_async_engine(database_url)
     try:
@@ -343,6 +387,7 @@ async def load_build_input(
                 events=tuple(await read_event_rows(connection)),
                 summaries=tuple(read_summaries(summaries_path)),
                 excluded=tuple(read_excluded(excluded_path)),
+                excluded_sections=tuple(read_excluded_sections(excluded_sections_path)),
             )
     finally:
         await engine.dispose()

@@ -23,7 +23,9 @@ fingerprint it recomputes: every figure and fact against the pinned responses, l
 canonical decimals, column types and the neutrality guard on every summary line. With
 ``--release`` it also refuses a development build or ``prompt_version`` ``none``, and requires
 approved summaries in both languages and every section for each filing that needs them
-(:data:`app.build.model.ANNUAL_SCOPE`), and refuses a preview bundle (``build_meta.preview``).
+(:data:`app.build.model.ANNUAL_SCOPE`), except the annual-report sections the owner excluded
+(``data/summaries/excluded_sections.jsonl``, ``--excluded-sections``, D114), and refuses a
+preview bundle (``build_meta.preview``).
 ``--preview`` runs every release check except that summary coverage, and refuses a development
 build.
 
@@ -50,7 +52,7 @@ import re
 import sqlite3
 import sys
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -683,9 +685,11 @@ def check_bundle(
     pinned_dirs: Sequence[Path],
     preview: bool = False,
     faithfulness_gate: faithfulness.ReleaseGate | None = None,
+    excluded_sections: Collection[tuple[str, str]] = (),
 ) -> list[str]:
     """Problems with a finished bundle; an empty list means it passes. With ``release`` and a
-    ``faithfulness_gate``, every summary line is also held to that gate (D97)."""
+    ``faithfulness_gate``, every summary line is also held to that gate (D97). A release does
+    not ask for the ``(filing id, section)`` pairs in ``excluded_sections`` (D114)."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         meta_rows = connection.execute(
@@ -754,7 +758,8 @@ def check_bundle(
         )
         for filing_id, pairs in sorted(required.items()):
             missing = [f"{lang}/{section}" for lang, section in pairs
-                       if (filing_id, lang, section) not in present]  # fmt: skip
+                       if (filing_id, lang, section) not in present
+                       and (filing_id, section) not in excluded_sections]  # fmt: skip
             if missing:
                 problems.append(f"{filing_id}: no approved summary {', '.join(missing)}")
         if faithfulness_gate is not None:
@@ -969,16 +974,28 @@ def main(argv: list[str] | None = None) -> int:
         default=faithfulness.DEFAULT_POLICY,
         help=f"verdicts that block a release (default {faithfulness.DEFAULT_POLICY}, D97)",
     )
+    parser.add_argument(
+        "--excluded-sections",
+        type=Path,
+        help="the owner's excluded annual-report sections read by --release (default "
+        "data/summaries/excluded_sections.jsonl, D114)",
+    )
     args = parser.parse_args(argv)
     gate = None
+    excluded: set[tuple[str, str]] = set()
     if args.release:
+        from app.build.source import read_excluded_sections
+
         gate = faithfulness.load_gate(args.faithfulness_policy, args.faithfulness)
+        excluded = {(e.filing_id, e.section)
+                    for e in read_excluded_sections(args.excluded_sections)}  # fmt: skip
     problems = check_bundle(
         args.bundle,
         release=args.release,
         preview=args.preview,
         pinned_dirs=args.pinned or [DEFAULT_PINNED_DIR],
         faithfulness_gate=gate,
+        excluded_sections=excluded,
     )
     for note in gate.notes if gate else ():
         print(note)

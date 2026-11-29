@@ -47,7 +47,10 @@ correction rule, no body needed, no cap, never summarised. Annual filings follow
 :data:`app.build.model.ANNUAL_SCOPE`. The event filings the owner excluded
 (``data/summaries/excluded_filings.jsonl``, ``--excluded``, D109) are left out in every mode,
 after the cap, and listed with their reason and date in the report and the output. An entry
-that names no event filing in the build input refuses the build.
+that names no event filing in the build input refuses the build. The annual-report sections the
+owner excluded (``data/summaries/excluded_sections.jsonl``, ``--excluded-sections``, D114) ship
+no summary and a release does not wait for one; the filing and its figures still ship. An entry
+that names no annual filing in the build input refuses the build.
 
 Figures cover two fiscal years per company: the year of its latest annual filing and the
 year before (D79). The newest filing that states a figure is its source; a figure whose
@@ -1174,6 +1177,7 @@ def guard_source(build: _Build, filing_id: str, section: str) -> Source | None:
 
 def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     names = {row[0]: [row[3], row[4]] for row in company_rows}
+    left_out = _owner_excluded_sections(build)
     rows = []
     approved: set[tuple[str, str, str]] = set()
     not_approved = 0
@@ -1182,7 +1186,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
         build.data.summaries, key=lambda s: (s.filing_id, s.lang, s.section, s.review_state)
     ):
         kind = build.filing_kinds.get(summary.filing_id)
-        if kind is None:
+        if kind is None or (summary.filing_id, summary.section) in left_out:
             continue
         if summary.lang not in LANGS or summary.section not in SUMMARY_SECTIONS[kind]:
             build.problems.append(
@@ -1246,7 +1250,8 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     missing = sorted(
         fid
         for fid, pairs in required.items()
-        if any((fid, lang, section) not in approved for lang, section in pairs)
+        if any((fid, lang, section) not in approved
+               for lang, section in pairs if (fid, section) not in left_out)
     )
     if missing and not relaxed:
         shown = ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else "")
@@ -1262,6 +1267,30 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
         "filings_without_approved_summaries": missing,
     }
     return rows
+
+
+def _owner_excluded_sections(build: _Build) -> set[tuple[str, str]]:
+    """The annual-report sections the owner excluded (D114), as ``(filing id, section)``.
+
+    Such a section ships no summary in any mode and a release does not wait for one; the filing
+    and its figures still ship. An id that is not an annual filing in the build input refuses
+    the build, so a typo cannot pass for an exclusion and an event filing is never named here."""
+    annual = {_filing_id(f.regulator, f.filing_key) for f in build.data.annual_filings}
+    entries = sorted(build.data.excluded_sections, key=lambda e: (e.filing_id, e.section))
+    build.problems.extend(
+        f"{e.filing_id}: {e.section} listed as an owner-excluded section but not an annual "
+        "filing in the build input"
+        for e in entries if e.filing_id not in annual
+    )  # fmt: skip
+    build.report["owner_excluded_sections"] = {
+        "count": len(entries),
+        "sections": [
+            {"id": e.filing_id, "section": e.section, "decided_on": e.decided_on.isoformat(),
+             "reason": e.reason, "in_scope": e.filing_id in build.filings}
+            for e in entries
+        ],
+    }  # fmt: skip
+    return {(e.filing_id, e.section) for e in entries}
 
 
 def _summary_sources(
@@ -1476,6 +1505,12 @@ def _parser() -> argparse.ArgumentParser:
         "D109)",
     )
     parser.add_argument(
+        "--excluded-sections",
+        type=Path,
+        help="the owner's excluded annual-report sections (default "
+        "backend/data/summaries/excluded_sections.jsonl, D114)",
+    )
+    parser.add_argument(
         "--faithfulness",
         type=Path,
         default=faithfulness.REPORT_PATH,
@@ -1514,7 +1549,8 @@ def _load_from_database(args: argparse.Namespace) -> BuildInput:
 
     return asyncio.run(
         load_build_input(
-            args.database_url or get_settings().database_url, args.approved, args.excluded
+            args.database_url or get_settings().database_url, args.approved, args.excluded,
+            args.excluded_sections,
         )
     )
 
@@ -1569,6 +1605,10 @@ def run(
         state = "left out" if item["in_scope"] else "not in scope at --as-of"
         print(f"owner-excluded {item['id']} ({state}; decided {item['decided_on']}): "
               f"{item['reason']}")  # fmt: skip
+    for item in report["owner_excluded_sections"]["sections"]:
+        state = "summary left out" if item["in_scope"] else "not in scope at --as-of"
+        print(f"owner-excluded {item['id']} {item['section']} ({state}; decided "
+              f"{item['decided_on']}): {item['reason']}")  # fmt: skip
     print(f"report={report_path}")
     return 0
 

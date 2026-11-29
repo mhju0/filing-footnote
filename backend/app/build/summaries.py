@@ -475,10 +475,12 @@ def select_targets(data: BuildInput, as_of: datetime.date) -> list[Target]:
 
     Events are the exporter's own, :func:`app.build.export.event_scope`, less the filings the
     owner excluded (D109), so no mode, ``--retry-withheld`` included, summarises those. Annual
-    reports are the exporter's own choice, :func:`annual_summary_filings`.
+    reports are the exporter's own choice, :func:`annual_summary_filings`, less the sections the
+    owner excluded (D114).
     """
     names = company_names(data.companies)
     excluded = {e.filing_id for e in data.excluded}
+    excluded_sections = {(e.filing_id, e.section) for e in data.excluded_sections}
     targets: list[Target] = []
 
     for event in event_scope(data, as_of).exported:
@@ -500,6 +502,8 @@ def select_targets(data: BuildInput, as_of: datetime.date) -> list[Target]:
         filing = by_id[fid]
         cid = _company_id(filing.regulator, filing.company_key)
         for section in annual_sections(filing.regulator, filing.chunks):
+            if (fid, section) in excluded_sections:
+                continue
             source = annual_source_text(filing, section)
             targets.append(
                 Target(fid, "annual", section, names.get(cid, ()), source,

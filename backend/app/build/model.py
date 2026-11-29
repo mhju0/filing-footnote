@@ -380,6 +380,17 @@ class ExcludedFiling:
 
 
 @dataclass(frozen=True)
+class ExcludedSection:
+    """An annual-report section the owner decided to ship without a summary (D114). The filing
+    and its figures still ship; only this section's summaries are left out."""
+
+    filing_id: str  # bundle filing id, e.g. 'sec:0000104169-26-000055'
+    section: str  # one of SUMMARY_SECTIONS["annual"]
+    decided_on: datetime.date
+    reason: str
+
+
+@dataclass(frozen=True)
 class BuildInput:
     companies: tuple[CompanyRow, ...]
     annual_filings: tuple[AnnualFilingRow, ...]
@@ -387,3 +398,4 @@ class BuildInput:
     events: tuple[EventRow, ...]
     summaries: tuple[SummaryRow, ...] = ()
     excluded: tuple[ExcludedFiling, ...] = ()
+    excluded_sections: tuple[ExcludedSection, ...] = ()
