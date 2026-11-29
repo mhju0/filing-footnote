@@ -33,7 +33,6 @@ jobs:
       - name: Build the Mac app and run FootnoteTests
         run: |
           xcodebuild test \
-            -quiet \
             -project ios/Footnote.xcodeproj \
             -scheme Footnote \
             -destination 'platform=macOS' \
