@@ -2804,3 +2804,23 @@ version, lexicon version or approved line changes, and no input key changes.
   source, then approved by the owner." It keeps D88's point that the bundle does not say
   whether a line came from a template or the model, so it does not say "a model drafted".
 - Proposed as D119 in PR #91; numbered D130 at merge, after D129.
+
+## D131 · The owner's attestation for the `cdd0466` approvals, launch version 1.0.0, TestFlight internal only · 2026-11-30 (`ACCEPTED`)
+
+Owner answers to item 54, relayed by the Orca coordinator on 2026-11-30. This entry
+supplements D118; D118 is not edited, and `approved.jsonl` is not changed.
+
+- **Owner attestation for `cdd0466`.** D118 lists 250 approved rows written by commit
+  `cdd0466` ("record the frozen Groq and template batches") and says no entry in this log
+  records the owner's approval of those lines. Asked "250 approved summaries (commit cdd0466)
+  have no record of your approval. Did you approve them?", the owner answered, in their
+  words: "Yes, I approved them; record it". This entry is that record. It is the owner's
+  attestation, not a check the repository can run: the rows keep their D118 backfill fields
+  (`approved_via` `backfill:D118`), and their hashes are not touched.
+- **Launch version 1.0.0.** The owner chose 1.0.0 for Footnote's first release (answer:
+  "1.0.0"). The bump of `MARKETING_VERSION` in `ios/project.yml`, `version` in
+  `backend/pyproject.toml`, `CHANGELOG.md` and the README Status line goes with the release
+  tag, not before. Until then the app and backend stay at 0.5.2, and the About screen (D130)
+  shows the bundle's version.
+- **TestFlight: internal only.** The owner's answer reaffirms the 2026-11-26 choice: TestFlight
+  builds go to internal testers only (as D90 and D115 assume).
