@@ -40,7 +40,10 @@ struct AppShell: View {
         if sizeClass == .compact {
             PhoneTabs(store: store, labels: labels)
         } else {
-            SplitShell(store: store, labels: labels)
+            // Measured above the split view, so its first frame already has the portrait style.
+            GeometryReader { window in
+                SplitShell(store: store, labels: labels, isPortrait: window.size.height > window.size.width)
+            }
         }
         #else
         SplitShell(store: store, labels: labels)
@@ -124,6 +127,22 @@ struct FilingDestination: View {
     }
 }
 
+#if os(iOS)
+/// The split view's style: in iPad portrait the sidebar and the content column lie over the
+/// detail (HIG), since all three do not fit side by side; elsewhere the system's default.
+private struct SplitStyle: ViewModifier {
+    let overlaysDetail: Bool
+
+    func body(content: Content) -> some View {
+        if overlaysDetail {
+            content.navigationSplitViewStyle(.prominentDetail)
+        } else {
+            content.navigationSplitViewStyle(.automatic)
+        }
+    }
+}
+#endif
+
 struct PhoneTabs: View {
     enum TabID: Hashable { case companies, news, glossary }
 
@@ -188,10 +207,21 @@ struct SplitShell: View {
     /// A filing or term a sidebar search opened, chosen once its sidebar item shows.
     @State private var pendingFilingID: String?
     @State private var pendingTermKey: String?
+    /// Every column shows at launch. In iPad portrait the list and the company page open over
+    /// the newest filing, unless the launch opens a filing or term itself; picking a filing or
+    /// a term closes them over it.
+    @State private var columns: NavigationSplitViewVisibility
+    /// iPad portrait narrows a visibility the split view starts with, so the list opens once
+    /// the split view is on screen, as the sidebar button opens it.
+    private let opensListOnAppear: Bool
+    /// A window taller than wide (iPad portrait). Three columns do not fit side by side there,
+    /// so the leading two lie over the detail instead of hiding the company list.
+    let isPortrait: Bool
 
-    init(store: BundleStore, labels: FactLabels) {
+    init(store: BundleStore, labels: FactLabels, isPortrait: Bool = false) {
         self.store = store
         self.labels = labels
+        self.isPortrait = isPortrait
         let launch = LaunchRoute.current
         let item = launch?.sidebarItem ?? store.companies.first.map { .company($0.id) }
         let detailPath = launch?.detailPath ?? []
@@ -200,10 +230,13 @@ struct SplitShell: View {
             ?? (detailPath.isEmpty ? Self.newestFiling(item, store: store) : nil))
         _glossaryKey = State(initialValue: launch?.glossaryFocus)
         _detailPath = State(initialValue: detailPath)
+        let opensDetail = launch.map { $0.filingID != nil || !detailPath.isEmpty || $0.glossaryFocus != nil } ?? false
+        opensListOnAppear = isPortrait && !opensDetail
+        _columns = State(initialValue: !isPortrait ? .all : opensDetail ? .detailOnly : .doubleColumn)
     }
 
     /// The filing the detail column opens on when nothing is chosen, so it is never a blank
-    /// pane beside the list (UX-04): the newest event filing of the company or of 소식. Event
+    /// pane beside the list (D124): the newest event filing of the company or of 소식. Event
     /// filings only, so opening one does not end the figure tip the way a report would.
     static func newestFiling(_ item: SidebarView.Item?, store: BundleStore) -> String? {
         switch item {
@@ -213,17 +246,33 @@ struct SplitShell: View {
         }
     }
 
+    /// Pushes a screen over the filing in the detail column.
+    private var pushDetail: NavigateAction {
+        NavigateAction { detailPath.append($0) }
+    }
+
     /// What the detail column shows; a new value starts a fresh detail stack.
     private var detailID: String {
         sidebar == .glossary ? "term:\(glossaryKey ?? "")" : "filing:\(filingID ?? "")"
     }
 
+    /// A filing or term chosen in the content column. In portrait the columns over the
+    /// detail close, so the choice shows.
+    private func choosing(_ value: Binding<String?>) -> Binding<String?> {
+        Binding {
+            value.wrappedValue
+        } set: {
+            value.wrappedValue = $0
+            if isPortrait { columns = .detailOnly }
+        }
+    }
+
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(store: store, selection: $sidebar, open: open)
         } content: {
             content
-                .environment(\.filingSelection, $filingID)
+                .environment(\.filingSelection, choosing($filingID))
                 // Wide enough for a company's large title on iPad ("Samsung Electronics").
                 .navigationSplitViewColumnWidth(min: 360, ideal: 420)
         } detail: {
@@ -249,13 +298,17 @@ struct SplitShell: View {
                     }
                 }
                 .navigationDestination(for: Route.self) {
+                    // A pushed screen in the detail column does not inherit the stack's
+                    // environment on iPad, so it gets the same values again; without
+                    // `navigate`, Compare with last year on a pushed figure did nothing.
                     RouteDestination(store: store, labels: labels, route: $0)
                         .environment(\.showsLanguageButton, false)
+                        .environment(\.navigate, pushDetail)
                 }
             }
             .id(detailID)
             .environment(\.showsLanguageButton, false)
-            .environment(\.navigate, NavigateAction { detailPath.append($0) })
+            .environment(\.navigate, pushDetail)
         }
         // A new sidebar item starts the detail column over on its newest filing; a new filing
         // or term clears what was pushed over the old one.
@@ -277,6 +330,17 @@ struct SplitShell: View {
         .onChange(of: sidebar, initial: true) {
             if sidebar == .news { FootnoteTips.countNewsVisit(paused: tipsPaused) }
         }
+        #if os(iOS)
+        .modifier(SplitStyle(overlaysDetail: isPortrait))
+        // Turned to landscape, every column shows again; turned to portrait, the detail shows
+        // with the list a tap away.
+        .onChange(of: isPortrait) { columns = isPortrait ? .detailOnly : .all }
+        .task {
+            guard opensListOnAppear else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            columns = .all
+        }
+        #endif
         .onChange(of: filingID) { detailPath = [] }
         .onChange(of: glossaryKey) { detailPath = [] }
         .onChange(of: language) {
@@ -322,7 +386,7 @@ struct SplitShell: View {
             NewsView(store: store)
         case .glossary:
             GlossaryView(store: store)
-                .environment(\.glossarySelection, $glossaryKey)
+                .environment(\.glossarySelection, choosing($glossaryKey))
         case nil:
             Text(words: language("왼쪽에서 기업을 고르세요", "Choose a company on the left"))
                 .foregroundStyle(Theme.muted)

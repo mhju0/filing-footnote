@@ -97,7 +97,7 @@ Details:
   half-year and quarterly reports never carry it, and the Companies list shows no tag (D98).
 - Notices row: "안내 공시 N건 / N notices", counting notices filed in the same span as
   the listed filings; hidden when there are none.
-- Filing page order is fixed for every type: sentences, then numbers, then the original. The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
+- Filing page order: sentences, then numbers, then the original. Results, dividend and buyback filings put the numbers first, above the sentences (D126). The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
 - Source sentence (D101): under each summary line, an Ink "출처 문장 / Source sentence"
   disclosure, closed by default. Open, it shows the language and the filing's name
   ("한국어 원문 · 자기주식 취득 결정"), then the excerpt verbatim in the filing's

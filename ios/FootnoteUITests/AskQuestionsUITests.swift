@@ -41,7 +41,7 @@ final class AskQuestionsUITests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 10))
         XCTAssertEqual(question.label, "매출은 어때요?")
         // Every question is a full-size target.
-        for intent in ["should_buy", "fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue"] {
+        for intent in ["fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue", "should_buy"] {
             let frame = identified("ask-\(intent)", in: app).frame
             XCTAssertGreaterThanOrEqual(frame.height, 44, intent)
             XCTAssertGreaterThanOrEqual(frame.width, 44, intent)

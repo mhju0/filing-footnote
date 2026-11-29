@@ -2683,3 +2683,71 @@ consultant review. No new wording: every label shown already existed in the app.
   accessibility audit measures each word on its own. D87's rule that a number never breaks
   inside its digits is unchanged.
 - **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
+
+## D125 · Follow-ups to D124: amounts that never break, the company list in iPad portrait, pushed detail screens · 2026-11-29 (`PROPOSED`)
+
+No new wording: every label shown already existed in the app.
+
+- **Headline figures in Korean (D87).** The headline figure on the company summary card,
+  the quarter report, the figure page and the year compare (`BigValue`) joined its words
+  with word joiners. An amount wider than the whole line still broke inside itself: at the
+  largest accessibility text size (AX5) on the iPhone 13 mini, `186조 2,545억원` broke as
+  `2,545억` / `원`. It now lays out like the exact amounts (`UnbrokenNumbers`): each amount
+  stays on one line and shrinks to fit when it is wider than the line, and a line breaks
+  only between amounts.
+  English is unchanged. `BigValueTests` measures both cases.
+- **iPad portrait (follow-up to D124's UX-04).** Three columns do not fit side by side in
+  portrait. Once D124 opened the detail column on a filing, the system kept only the
+  detail, and neither the launch nor the sidebar button brought the company list back. In
+  portrait the split view now uses the prominent-detail style (HIG): at launch the company
+  list and the company page lie over the newest filing, and picking a filing or a term
+  closes them over it. A launch route that opens a filing or a term starts with the detail
+  alone. Rotating to portrait shows the detail alone, and rotating to landscape shows all
+  three columns. Landscape and the Mac keep the default style with all three columns.
+- **Screens pushed in the iPad detail column.** A screen pushed in the detail column did
+  not get the stack's navigation action, so 지난해와 비교 / Compare with last year on a
+  pushed figure did nothing on iPad. The pushed screen now gets the same action.
+- **UI tests.** On iPad, the core-flow test swipes the column that holds the row it looks
+  for, not the detail column. The market and sort test sets landscape like the other tests,
+  and on iPad it checks that the sort menu stays with its choice instead of tapping a
+  dismiss button the sidebar search does not have. `testPortraitOpensWithCompanyList`
+  covers the portrait launch.
+- **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.
+
+## D126 · Results, dividend and buyback pages show their numbers first · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-06). The owner approved it on 2026-11-30 (item 54: "Ship the
+design PRs as recommended"). Changes the filing page order in DESIGN.md ("fixed for every
+type: sentences, then numbers, then the original"). Proposed as D121 in PR #93; numbered
+D126 at merge, after D124 and D125.
+
+- On an earnings (results), dividend or buyback filing that states numbers, "공시의 숫자 /
+  Numbers in the filing" comes first, then "공시 내용 / What the filing says", then the
+  original. Every other type keeps the sentences first, and a page with no numbers is
+  unchanged (`FilingPage.showsNumbersFirst`).
+- Why: generated lines hold no digits (AGENTS.md), so a results line says revenue fell
+  without saying by how much, and the figure sat a scroll below. On these three types the
+  figures are the news. No summary text, prompt or approval changes; the section headings are
+  the existing ones.
+- Not done: a figure chip under the line it refers to. The bundle does not link a summary
+  line to a metric, so a chip would need a new line-to-fact mapping in the build and its own
+  checks; numbers-first gets most of the benefit without it.
+
+## D127 · Ask about this company: the trend question renamed, the buy question last · 2026-11-29 (`ACCEPTED`)
+
+From the 2026-11-29 UX audit (UX-13, UX-17). The owner approved it on 2026-11-30 (item 54:
+"Ship the design PRs as recommended"). Changes D99's question order and one question's
+wording; the answers, the answer sentences, the keys and the typed-question router's prompt
+stay the same. Proposed as D123 in PR #95; numbered D127 at merge, after D126.
+
+- "최근 흐름은 어때요? / What's the recent trend?" becomes "작년과 비교하면 어때요? / How does
+  it compare with last year?". The answer opens with "각 기간을 작년 같은 기간과 비교했어요. 더
+  긴 기간의 흐름은 다루지 않아요.", so the old question promised a trend its first sentence
+  disclaims. The key stays `recent_trend`, so launch routes, tests and the router keep
+  working.
+- The order becomes: fundamentals, compare with last year, profit or loss, revenue, next
+  quarter's revenue, should I buy. "어떤 사업을 하고 실적은 어때요?" leads, and the advice
+  question is last, so the most prominent prompt on a no-advice app is not a buy question.
+  The tip "질문을 눌러 보세요 / Tap a question" now sits on the first question, fundamentals.
+- `contracts/company-questions.json` and the labels of `contracts/typed-questions.json` follow
+  the new order; the router's `Choice` enum and its instructions do not depend on it.

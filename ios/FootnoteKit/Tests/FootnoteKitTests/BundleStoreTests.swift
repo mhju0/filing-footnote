@@ -135,7 +135,7 @@ struct BundleStoreTests {
     }
 
     /// D90: a preview has allow_unapproved = 0 and preview = 1. It opens, but the release gate
-    /// passes it only for an internal TestFlight build (ENG-05).
+    /// passes it only for an internal TestFlight build (D115).
     @Test func aPreviewBundlePassesTheReleaseGateOnlyForTestFlight() throws {
         let url = try Self.editedCopy("UPDATE build_meta SET allow_unapproved = 0, preview = 1")
         let preview = try BundleStore(contentsOf: url)

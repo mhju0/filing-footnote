@@ -163,7 +163,7 @@ struct GuideTests {
         }
     }
 
-    /// UX-01: the first launch follows the device's first preferred language, Korean for
+    /// D124: the first launch follows the device's first preferred language, Korean for
     /// any Korean locale and English otherwise; a language already saved is kept.
     @Test func firstLaunchLanguageFollowsTheDevice() {
         #expect(LanguageSeed.language(preferred: ["ko-KR", "en-US"]) == .ko)
