@@ -37,7 +37,7 @@ struct CompaniesView: View {
         .navigationTitle(language("기업", "Companies"))
         #if os(iOS)
         // A large title, as on 소식 and 용어; the sort is an icon menu at the trailing edge,
-        // beside the language button, so the title keeps the bar to itself (UX-07). At
+        // beside the language button, so the title keeps the bar to itself (D124). At
         // accessibility sizes a large title beside the two buttons is clipped on a narrow
         // phone, so the bar's own inline title takes its place.
         .toolbarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .inlineLarge)
@@ -120,7 +120,7 @@ private struct CompanyDirectory<Row: View>: View {
         }
 
         // A search that finds filings or terms but no company leaves the company section
-        // out; the empty state shows only when nothing at all matches (UX-03).
+        // out; the empty state shows only when nothing at all matches (D124).
         let matches = search.isActive ? store.directoryMatches(query, language: language) : nil
         let findsOthers = matches.map { !$0.filings.isEmpty || !$0.terms.isEmpty } ?? false
         if !(search.isActive && companies.isEmpty && findsOthers) {
@@ -406,11 +406,11 @@ private struct CompanyMarketPicker: View {
 
 /// The sort as a toolbar menu (2026-11-26 review, issues 5 and 7): a native toolbar control,
 /// so it reads in light and dark and in an inactive Mac window. It shows the current order
-/// beside the symbol on the Mac and the symbol alone on iPhone (UX-07, D124).
+/// beside the symbol on the Mac and the symbol alone on iPhone (D124).
 private struct CompanySortMenu: View {
     @Environment(\.language) private var language
     @Binding var sort: CompanySort
-    /// The iPhone's Companies bar shows the symbol only (UX-07); the menu marks the current
+    /// The iPhone's Companies bar shows the symbol only (D124); the menu marks the current
     /// order, and VoiceOver reads it as the value.
     var iconOnly = false
 

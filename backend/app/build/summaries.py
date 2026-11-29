@@ -801,7 +801,7 @@ def _fence_nonce(*texts: str) -> str:
 
 
 def review_user_message(source_text: str | None, lines: Mapping[str, Sequence[str]]) -> str:
-    """The reviewer's user message (ENG-09). The filing text and the summary under review each
+    """The reviewer's user message (D118). The filing text and the summary under review each
     sit in their own block between marker lines that carry a fresh random nonce, so words in a
     filing cannot end the filing block or pose as summary lines. Only the reviewer reads this
     message; no summary's input key covers it."""
