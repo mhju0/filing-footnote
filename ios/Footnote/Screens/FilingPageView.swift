@@ -88,7 +88,7 @@ struct FilingPageView: View {
         } header: {
             SectionTitle(PageCopy.sentences(language))
         } footer: {
-            if !lines.isEmpty { SectionNote(text: PageCopy.howWritten(language)) }
+            if !lines.isEmpty { HowWrittenNote() }
         }
     }
 }

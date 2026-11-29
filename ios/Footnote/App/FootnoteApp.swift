@@ -5,6 +5,7 @@ import SwiftUI
 struct FootnoteApp: App {
     private let library = Library.loadBundled()
     @State private var guide: GuideModel
+    @State private var about = AboutModel()
 
     init() {
         let guide = GuideModel()
@@ -14,9 +15,9 @@ struct FootnoteApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(library: library, guide: guide)
+            RootView(library: library, guide: guide, about: about)
         }
-        .commands { GuideCommands(guide: guide) }
+        .commands { GuideCommands(guide: guide, about: about) }
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)
         #endif
@@ -24,14 +25,21 @@ struct FootnoteApp: App {
 }
 
 /// Help ▸ Footnote 안내 / Footnote Guide reopens the guide (owner pick q1 reopen A), in
-/// place of the system's empty Help item.
+/// place of the system's empty Help item. The app menu's About item opens the About screen
+/// (D119) in place of the system's standard About panel.
 struct GuideCommands: Commands {
     let guide: GuideModel
+    let about: AboutModel
     @AppStorage("language") private var stored = Language.ko.rawValue
 
+    private var language: Language { Language(rawValue: stored) ?? .ko }
+
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button(AboutCopy.openRow(language)) { about.open() }
+        }
         CommandGroup(replacing: .help) {
-            Button(GuideCopy.helpItem(Language(rawValue: stored) ?? .ko)) { guide.reopen() }
+            Button(GuideCopy.helpItem(language)) { guide.reopen() }
         }
     }
 }

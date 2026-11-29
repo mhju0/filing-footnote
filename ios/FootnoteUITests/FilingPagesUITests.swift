@@ -78,7 +78,17 @@ final class FilingPagesUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["filing-page"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["회사는 이 공시를 제출했다고 밝혔어요"].exists)
         XCTAssertFalse(element("요약을 확인하고 있어요", in: app).exists)
-        XCTAssertTrue(app.staticTexts["공시를 바탕으로 쓰고, 게시 전에 확인한 문장이에요."].exists)
+        XCTAssertTrue(app.staticTexts["공시를 바탕으로 쓰고, 규칙과 원문으로 확인한 뒤 운영자가 승인한 문장이에요."].exists)
+
+        // D119: the link after the note opens 앱 정보 at its four steps.
+        let link = app.buttons["how-written-link"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        reveal(link, in: app)
+        link.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["about-page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("모델이 초안을 써요", in: app).exists)
+        app.buttons["about-close"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["about-page"].waitForNonExistence(timeout: 5))
     }
 
     /// D101: the source sentence stays closed until its disclosure is opened; a line without

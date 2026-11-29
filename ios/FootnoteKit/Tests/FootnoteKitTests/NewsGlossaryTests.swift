@@ -173,7 +173,8 @@ struct LatestFilingTests {
     }
 }
 
-/// 2026-11-26 review, issue 12: key terms first, then the dictionary, then the refusal reasons.
+/// 2026-11-26 review, issue 12: key terms first, then the dictionary. The refusal reasons
+/// moved to the About screen (D119).
 @Suite("Glossary groups")
 struct GlossaryGroupTests {
     private static let rows = """
@@ -190,21 +191,33 @@ struct GlossaryGroupTests {
           ('refusal_missing_period', 'en', 'Period missing', 'About a missing period.', NULL);
         """
 
-    @Test func keyTermsFirstRefusalsLast() throws {
+    @Test func keyTermsFirstAndNoRefusals() throws {
         let store = try Support.editedFixture(Self.rows)
         let sections = store.glossarySections(language: .ko)
-        #expect(sections.map(\.kind) == [.keyTerms, .initial("ㅁ"), .initial("ㅂ"), .initial("ㅇ"), .refusals])
+        #expect(sections.map(\.kind) == [.keyTerms, .initial("ㅁ"), .initial("ㅂ"), .initial("ㅇ")])
         #expect(sections[0].entries.map(\.termKey) == ["metric_revenue", "metric_eps"])
-        #expect(sections.last?.entries.map(\.termKey) == ["refusal_missing_period"])
         let keys = sections.flatMap(\.entries).map(\.termKey)
         #expect(keys.count == Set(keys).count)
-        #expect(keys.count == store.glossary(language: .ko).count)
+        #expect(!keys.contains { Glossary.isRefusal($0) })
+        #expect(keys.count == store.glossary(language: .ko).filter { !Glossary.isRefusal($0.termKey) }.count)
+    }
+
+    /// D119: the refusal reasons are the About screen's, in `RefusalReason` order, and
+    /// neither the glossary nor the Companies search finds them.
+    @Test func refusalReasonsAreForTheAboutScreen() throws {
+        let store = try Support.editedFixture(Self.rows)
+        #expect(store.refusalExplanations(language: .en).map(\.termKey) == ["refusal_missing_period"])
+        #expect(store.directoryMatches("period", language: .en).terms.isEmpty)
+        let fixture = try BundleStore(contentsOf: Support.fixtureURL)
+        let keys = fixture.refusalExplanations(language: .ko).map(\.termKey)
+        let ordered = RefusalReason.allCases.map { "refusal_" + $0.rawValue }
+        #expect(keys == ordered.filter { key in fixture.glossaryEntry(termKey: key, language: .ko) != nil })
     }
 
     @Test func searchKeepsTheGroupsThatMatch() throws {
         let store = try Support.editedFixture(Self.rows)
         #expect(store.glossarySections(language: .en, matching: "eps").map(\.kind) == [.keyTerms])
-        #expect(store.glossarySections(language: .en, matching: "period").map(\.kind) == [.refusals])
+        #expect(store.glossarySections(language: .en, matching: "period").isEmpty)
         #expect(store.glossarySections(language: .en, matching: "not a term").isEmpty)
     }
 }

@@ -99,8 +99,9 @@ public enum Glossary {
         "metric_operating_margin",
     ]
 
-    /// The reasons a comparison is refused (`refusal_<reason>`): their own group at the end,
-    /// not mixed in with the terms.
+    /// The reasons a comparison is refused (`refusal_<reason>`). They are app states, not
+    /// terms, so the glossary and search leave them out and the About screen explains them
+    /// (D119, UX-14).
     public static func isRefusal(_ termKey: String) -> Bool { termKey.hasPrefix("refusal_") }
 
     /// The heading a term is filed under: its first Hangul consonant (`매출액` -> `ㅁ`), its
@@ -119,13 +120,11 @@ public enum Glossary {
     }
 }
 
-/// One group of the glossary list: the key terms, the terms under one initial, or the
-/// refusal reasons.
+/// One group of the glossary list: the key terms or the terms under one initial.
 public struct GlossarySection: Sendable, Hashable, Identifiable {
     public enum Kind: Sendable, Hashable {
         case keyTerms
         case initial(String)
-        case refusals
     }
 
     public let kind: Kind
@@ -135,16 +134,16 @@ public struct GlossarySection: Sendable, Hashable, Identifiable {
         switch kind {
         case .keyTerms: "key-terms"
         case .initial(let initial): "initial-\(initial)"
-        case .refusals: "refusals"
         }
     }
 }
 
 extension BundleStore {
-    /// The glossary in one language, ordered like a dictionary by the term the reader sees.
+    /// The glossary in one language, ordered like a dictionary by the term the reader sees,
+    /// without the refusal reasons.
     public func sortedGlossary(language: Language, matching query: String = "") -> [GlossaryEntry] {
         let locale = Locale(identifier: language == .ko ? "ko_KR" : "en_US")
-        let entries = glossary(language: language)
+        let entries = glossary(language: language).filter { !Glossary.isRefusal($0.termKey) }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let matching = trimmed.isEmpty ? entries : glossaryMatches(entries, query: trimmed)
         return matching.sorted {
@@ -157,24 +156,29 @@ extension BundleStore {
     }
 
     /// The glossary as the list shows it: the key terms first in `Glossary.keyTerms` order,
-    /// then the other terms by initial in dictionary order, then the refusal reasons. Each
-    /// entry appears once. A search keeps the groups and drops the entries that do not match;
-    /// an empty group is left out.
+    /// then the other terms by initial in dictionary order. Each entry appears once. A search
+    /// keeps the groups and drops the entries that do not match; an empty group is left out.
     public func glossarySections(language: Language, matching query: String = "") -> [GlossarySection] {
         let entries = sortedGlossary(language: language, matching: query)
         let keyTerms = Glossary.keyTerms.compactMap { key in entries.first { $0.termKey == key } }
-        let refusals = entries.filter { Glossary.isRefusal($0.termKey) }
         var sections = keyTerms.isEmpty ? [] : [GlossarySection(kind: .keyTerms, entries: keyTerms)]
         var initials: [String] = []
         var byInitial: [String: [GlossaryEntry]] = [:]
-        for entry in entries where !Glossary.keyTerms.contains(entry.termKey) && !Glossary.isRefusal(entry.termKey) {
+        for entry in entries where !Glossary.keyTerms.contains(entry.termKey) {
             let initial = Glossary.initial(of: entry.term)
             if byInitial[initial] == nil { initials.append(initial) }
             byInitial[initial, default: []].append(entry)
         }
         sections += initials.map { GlossarySection(kind: .initial($0), entries: byInitial[$0]!) }
-        if !refusals.isEmpty { sections.append(GlossarySection(kind: .refusals, entries: refusals)) }
         return sections
+    }
+
+    /// The reasons a comparison is refused, in `RefusalReason` order, for the About screen
+    /// (D119). A reason the bundle has no entry for is left out.
+    public func refusalExplanations(language: Language) -> [GlossaryEntry] {
+        RefusalReason.allCases.compactMap { reason in
+            glossaryEntry(termKey: "refusal_" + reason.rawValue, language: language)
+        }
     }
 
     /// Terms and formal names in either language match the same dictionary entry.

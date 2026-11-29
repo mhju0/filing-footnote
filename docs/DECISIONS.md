@@ -2626,3 +2626,35 @@ version or approved line changes, and no input key changes.
   filing block or pose as summary lines. The reviewer's system prompt does not change. Only
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
+
+## D119 · An About screen: how a summary is made, the data, and the refusal reasons · 2026-11-29 (`PROPOSED`)
+
+Design direction from the 2026-11-29 UX review (UX-05, UX-14, UX-19), awaiting the owner.
+The new wording is proposed, not approved. No guard rule, word list, summary prompt, prompt
+version, lexicon version or approved line changes, and no input key changes.
+
+- **Where it opens.** 앱 정보 / About is a sheet with a 닫기 / Done button. It opens from
+  "Footnote 앱 정보 / About Footnote", the last row of 용어 / Glossary, where the guide row
+  was (owner pick q1 reopen A); from "만드는 과정 보기 / How it's made" after the note under
+  every summary; and on the Mac from the app menu's About item, in place of the system
+  panel. Not a toolbar ⓘ: an ⓘ in a navigation bar is read as information about the item on
+  screen, the Companies bar is full (UX-07), and information about the app belongs where a
+  settings row would be, which in this app is the end of the glossary.
+- **What it holds.** The app name, Footnote, and one line on what it covers. The four steps a
+  summary goes through, drawn as a vertical line of symbols: a model drafts, rules check
+  each line, each line is matched to the filing's sentences, the owner approves. A note says
+  figures never come from the model. The data date and sources (the approved data footer),
+  the build (release, preview or development, from `build_meta`) and the app version. Two
+  lines: no investment advice; offline except opening an original. The reasons a comparison
+  is refused, under their approved heading "비교할 수 없을 때 / When a comparison can't be
+  made". The guide row "Footnote 안내 다시 보기 / Show the Footnote guide again" is its last
+  row; it closes the sheet, then opens the guide.
+- **The glossary.** The refusal reasons leave the glossary list and its search; the glossary
+  rows stay in the bundle, and the About screen reads them (UX-14). D98's glossary order
+  loses its last group.
+- **The note under summaries.** D88's note becomes "공시를 바탕으로 쓰고, 규칙과 원문으로 확인한
+  뒤 운영자가 승인한 문장이에요. / Written from the filing, checked against rules and the
+  source, then approved by the owner." It keeps D88's point that the bundle does not say
+  whether a line came from a template or the model, so it does not say "a model drafted".
+- The D-number is provisional: other open pull requests may take it first.
+
