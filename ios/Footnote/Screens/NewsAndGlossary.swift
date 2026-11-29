@@ -431,6 +431,20 @@ struct BundleErrorView: View {
                 .font(.body)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+            // The system's message stays one tap away, in its own language, so the line
+            // above never switches language mid-sentence (UX-16).
+            if let technical {
+                DisclosureGroup(language("자세히 보기", "Details")) {
+                    Text(verbatim: technical)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .tint(Theme.pine)
+                .accessibilityIdentifier("bundle-error-details")
+            }
         }
         .padding(24)
         .frame(maxWidth: 520, maxHeight: .infinity, alignment: .center)
@@ -448,10 +462,19 @@ struct BundleErrorView: View {
             language(
                 "데이터 파일 형식 \(found)은 이 앱이 읽는 형식 \(supported)과 달라요.",
                 "The data file has format \(found); this app reads format \(supported).")
-        case .cannotOpen(_, let message), .sqlite(let message):
-            language("파일을 읽지 못했어요: \(message)", "The file could not be read: \(message)")
+        case .cannotOpen, .sqlite:
+            language("앱에 담긴 데이터 파일을 읽지 못했어요. 앱을 지우고 다시 설치해 주세요.",
+                     "The app couldn’t read its data file. Delete the app and install it again.")
         case .missingBuildMeta, .invalidValue:
             language("데이터 파일의 내용이 형식에 맞지 않아요.", "The data file’s contents do not match its format.")
+        }
+    }
+
+    /// The system's own message, shown under 자세히 보기 / Details.
+    private var technical: String? {
+        switch error {
+        case .cannotOpen(_, let message), .sqlite(let message): message
+        default: nil
         }
     }
 }

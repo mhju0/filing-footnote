@@ -263,7 +263,7 @@ extension View {
     /// A secondary caption (a data date, a source line, a row's metadata) grows with Dynamic
     /// Type only up to the first accessibility size, so at the largest sizes it does not push
     /// the content it describes off the screen. Headline figures and titles are never capped
-    /// (UX-08).
+    /// (D124).
     func secondaryCaption() -> some View {
         dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }

@@ -24,7 +24,7 @@ struct FootnoteApp: App {
     }
 }
 
-/// The app's language on the very first launch (UX-01): Korean on a device whose first
+/// The app's language on the very first launch (D124): Korean on a device whose first
 /// preferred language is Korean, English on any other. Once `language` holds a value (the
 /// globe button saved one, or a `-language` launch argument sets it), the device language is
 /// never read again.

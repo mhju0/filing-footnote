@@ -1,8 +1,9 @@
 import FootnoteKit
 import SwiftUI
 
-/// An event filing's page (board 12A). The order is fixed for every type: header, the
-/// outlook banner (outlook only), the sentences, the numbers, the original.
+/// An event filing's page (board 12A): header, the outlook banner (outlook only), the
+/// sentences, the numbers, the original. Results, dividend and buyback filings show their
+/// numbers above the sentences (D126), since the sentences hold no digits.
 struct FilingPageView: View {
     @Environment(\.language) private var language
     let store: BundleStore
@@ -25,6 +26,7 @@ struct FilingPageView: View {
             if page.isOutlook {
                 Section { TintNote(text: PageCopy.outlookBanner(language)) }
             }
+            if page.showsNumbersFirst { numbers }
             sentences
             if let status = page.clarificationStatus {
                 Section {
@@ -44,20 +46,25 @@ struct FilingPageView: View {
                     SectionTitle(PageCopy.numbers(language))
                 }
             }
-            ForEach(Array(page.blocks.enumerated()), id: \.offset) { index, block in
-                FactBlockSection(
-                    block: block, currency: page.company.currency, labels: labels, isFirst: index == 0)
-                    .id(index == 0 ? PageScroll.numbers : "block-\(index)")
-            }
-            if hasAmounts {
-                Section {
-                    SectionNote(text: PageCopy.amountsShortened(language))
-                        .listRowBackground(Theme.surface)
-                }
-            }
+            if !page.showsNumbersFirst { numbers }
             SourceSection(source: page.source)
             GlossaryLinkSection(store: store, category: page.filing.category)
             PageEndMarker()
+        }
+    }
+
+    /// The numbers the filing states, then the note on shortened amounts.
+    @ViewBuilder private var numbers: some View {
+        ForEach(Array(page.blocks.enumerated()), id: \.offset) { index, block in
+            FactBlockSection(
+                block: block, currency: page.company.currency, labels: labels, isFirst: index == 0)
+                .id(index == 0 ? PageScroll.numbers : "block-\(index)")
+        }
+        if hasAmounts {
+            Section {
+                SectionNote(text: PageCopy.amountsShortened(language))
+                    .listRowBackground(Theme.surface)
+            }
         }
     }
 
