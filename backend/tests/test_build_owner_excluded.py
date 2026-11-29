@@ -136,10 +136,18 @@ def test_an_id_that_is_not_an_event_filing_fails_loudly(data, tmp_path, capsys, 
         assert not any(tmp_path.iterdir())
 
 
-def test_the_tracked_list_holds_the_owner_decision_of_2026_11_26() -> None:
+def test_the_tracked_list_holds_the_owner_decisions_of_2026_11_26_and_2026_11_29() -> None:
     entries = source.read_excluded()
     assert source.EXCLUDED_PATH.name == "excluded_filings.jsonl"
-    assert [(e.filing_id, e.decided_on) for e in entries] == [("dart:20261030800867", DECIDED)]
+    round4 = datetime.date(2026, 11, 29)  # D113
+    assert [(e.filing_id, e.decided_on) for e in entries] == [
+        ("dart:20261030800867", DECIDED),
+        ("dart:20260821800763", round4),
+        ("dart:20260824800208", round4),
+        ("dart:20260918800583", round4),
+        ("sec:0000104169-26-000028", round4),
+        ("sec:0001193125-26-267578", round4),
+    ]
     assert all(e.reason.strip() for e in entries)
 
 
