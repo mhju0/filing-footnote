@@ -9,6 +9,8 @@ import psycopg
 import pytest
 from sqlalchemy.engine import make_url
 
+from tests.legacy_schema import legacy_schema_sql
+
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="isolated TEST_DATABASE_URL required")
 ROOT = Path(__file__).parents[1]
@@ -44,7 +46,7 @@ def test_migration_on_the_pre_event_schema_matches_init_sql() -> None:
     sec_migration = (ROOT / "db/migrations/0003_event_filings_sec.sql").read_text()
     with psycopg.connect(url.render_as_string(hide_password=False), autocommit=True) as db:
         db.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        db.execute((ROOT / "tests/fixtures/legacy-schema-v02.sql").read_text())
+        db.execute(legacy_schema_sql())
         db.execute((ROOT / "db/migrations/0001_normalized_filing_snapshots.sql").read_text())
         assert db.execute("SELECT to_regclass('event_filings')").fetchone()[0] is None
         db.execute(migration)

@@ -1598,6 +1598,7 @@ based on the unofficial [Toss Design Skill v2](https://github.com/Ilbie/Toss-Des
   separate detail pane.
 
 ## D94 · Filing Digest's server, search and embedding code removed · 2026-11-26
+*Partly superseded by D117 (the embedding column, its index and pgvector are dropped).*
 
 Filing Footnote has no server: the app reads a bundled file (ADR 0006). Nothing in the ingest,
 build, export or verify path imported Filing Digest's FastAPI service; an import graph from
@@ -2490,6 +2491,35 @@ to waste no runs.
   which `tests/test_release_version.py` reads. `backend/data/summaries/**` always runs.
 - **Limits and pins.** Every job has `timeout-minutes` (backend 10, app 20). Actions are
   pinned to commit SHAs with the version in a comment.
+
+## D117 · Drop the embedding column and pgvector; stock PostgreSQL 16 · 2026-11-29 (`ACCEPTED`)
+
+D94 removed Filing Digest's search and embedding code but kept `filing_chunks.embedding`, its
+HNSW index and the pgvector package, because dropping them needed a migration. The
+launch audit of 2026-11-29 (ENG-10) found them still installed, created and indexed. This
+change removes them.
+
+- **Migration.** `backend/db/migrations/0004_drop_embeddings.sql` drops
+  `idx_filing_chunks_embedding`, the `embedding` column and the `vector` extension, in one
+  transaction, and is safe to run twice. `init.sql` (now DB SCHEMA v0.4) and `models.py`
+  match it. `filings.indexed_at` stays.
+- **Image.** `docker-compose.yml` and CI use `postgres:16.16-bookworm`, pinned by digest,
+  instead of `pgvector/pgvector:pg16`. bookworm is the old image's Debian release, so an
+  existing volume keeps its glibc collation version (2.36 in a rehearsal).
+- **Order for an existing volume.** Run 0004 while the pgvector image still serves the
+  volume, then let Compose recreate the container on the new image. Stock PostgreSQL cannot
+  load the extension's library: on a volume that still has the extension, reading
+  `filing_chunks` fails with `could not access file "$libdir/vector"` and 0004 rolls back.
+  Both orders were rehearsed on throwaway containers. The owner's `filing-footnote-db-1` held
+  no `filing_chunks` rows on 2026-11-29, so 0004 deletes nothing there; it was not run by
+  this change.
+- **Requirements.** `pgvector` leaves `requirements.txt`; the lock loses `pgvector` and
+  `numpy`, which only pgvector needed. No other pin changes.
+- **Tests.** `tests/fixtures/legacy-schema-v02.sql` stays as stored. `tests/legacy_schema.py`
+  loads it with the extension left out and the embedding column and index given built-in
+  types under the same names, so migration tests run on stock PostgreSQL.
+  `test_embedding_migration.py` checks that 0001 to 0004 on the legacy schema give the same
+  `filing_chunks` as `init.sql`.
 
 ## D118 · Approval integrity: approvals bound to their lines, review-page recording, no bulk approval, a fenced reviewer · 2026-11-29
 
