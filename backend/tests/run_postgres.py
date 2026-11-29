@@ -35,7 +35,7 @@ def main() -> None:
         except psycopg.errors.InsufficientPrivilege:
             raise SystemExit(
                 "Database tests need a role with CREATEDB. Set TEST_DATABASE_ADMIN_URL "
-                "to a test PostgreSQL server with pgvector installed."
+                "to a test PostgreSQL 16 server."
             ) from None
         try:
             print(f"Database tests: {database} (removed on exit)", flush=True)
@@ -59,6 +59,7 @@ def main() -> None:
                 "test_event_ingest_db.py",
                 "test_legacy_migration.py",
                 "test_event_migration.py",
+                "test_embedding_migration.py",
                 "test_build_export_db.py",
                 "test_build_summaries_db.py",
             ):

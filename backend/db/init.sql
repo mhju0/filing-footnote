@@ -1,9 +1,7 @@
--- DB SCHEMA v0.3 for filing-footnote backend.
--- Intended for docker-entrypoint-initdb.d (Postgres 16 + pgvector image).
+-- DB SCHEMA v0.4 for filing-footnote backend.
+-- Intended for docker-entrypoint-initdb.d (stock PostgreSQL 16; no extensions).
 -- Must stay in exact sync with backend/app/db/models.py.
--- Note: pg16 has gen_random_uuid() built in; only the vector extension is needed.
-
-CREATE EXTENSION IF NOT EXISTS vector;
+-- Note: pg16 has gen_random_uuid() built in.
 
 CREATE TABLE IF NOT EXISTS companies (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -51,20 +49,10 @@ CREATE TABLE IF NOT EXISTS filing_chunks (
     filing_id uuid NOT NULL REFERENCES filings(id) ON DELETE CASCADE,
     chunk_index int NOT NULL,
     content text NOT NULL,
-    -- [Verified] vector(1024): KURE-v1 (nlpai-lab/KURE-v1) dense dimension.
-    -- Source: HuggingFace config.json hidden_size=1024 (bge-m3 / XLM-RoBERTa base).
-    embedding vector(1024),
     meta jsonb NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (filing_id, chunk_index)
 );
-
--- hnsw over cosine distance (<=>), matching the /search ORDER BY. Default
--- build parameters (m=16, ef_construction=64) are appropriate at the current
--- corpus scale (~1k chunks); revisit only if the corpus grows by orders of
--- magnitude.
-CREATE INDEX IF NOT EXISTS idx_filing_chunks_embedding
-    ON filing_chunks USING hnsw (embedding vector_cosine_ops);
 
 CREATE TABLE IF NOT EXISTS financials (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

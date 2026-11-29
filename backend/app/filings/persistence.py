@@ -167,7 +167,6 @@ def _chunk_rows(filing: NormalizedFiling, filing_id: uuid.UUID) -> list[dict]:
             "filing_id": filing_id,
             "chunk_index": chunk.chunk_index,
             "content": chunk.content,
-            "embedding": None,
             "meta": {
                 "section_title": chunk.location.section_title,
                 "section_order": chunk.location.section_order,
