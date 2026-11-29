@@ -67,9 +67,9 @@ enum AboutCopy {
         Step(
             symbol: "checklist",
             ko: ("규칙으로 검사해요",
-                 "숫자, 판단하는 말, 예측이나 조언이 있거나 회사의 말로 밝히지 않은 문장은 걸러요."),
+                 "금액·비율·기간처럼 값을 나타내는 숫자, 판단하는 말, 예측이나 조언이 있거나 회사의 말로 밝히지 않은 문장은 걸러요."),
             en: ("Rules check each line",
-                 "A line with digits, judgement words, a prediction or advice, or one not attributed to the company, is rejected.")),
+                 "A line with an amount, percentage or period in digits, judgement words, a prediction or advice, or one not attributed to the company, is rejected.")),
         Step(
             symbol: "text.quote",
             ko: ("원문과 맞춰 봐요",
