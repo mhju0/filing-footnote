@@ -70,4 +70,19 @@ struct AboutTests {
             }
         }
     }
+
+    /// The data line breaks only after its separator, so `공시` never sits alone; joined with
+    /// a space, the phrases are the line unchanged.
+    @Test func dataLineBreaksAfterItsSeparator() throws {
+        let date = try #require(CivilDate(year: 2026, month: 11, day: 19))
+        for language in Language.allCases {
+            let line = Copy.dataFooter(date, language)
+            let phrases = AboutView.phrases(line)
+            #expect(phrases.count == 2)
+            #expect(phrases.joined(separator: " ") == line)
+            #expect(phrases.first?.hasSuffix("·") == true)
+        }
+        #expect(AboutView.phrases(Copy.dataFooter(date, .ko)).last == "DART·SEC 공시")
+        #expect(AboutView.phrases("one line") == ["one line"])
+    }
 }

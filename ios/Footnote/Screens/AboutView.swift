@@ -19,9 +19,8 @@ struct AboutView: View {
                                 .font(.largeTitle.weight(.bold))
                                 .foregroundStyle(Theme.ink)
                                 .accessibilityAddTraits(.isHeader)
-                            Text(words: AboutCopy.tagline(language))
+                            HeldTailText(text: AboutCopy.tagline(language))
                                 .foregroundStyle(Theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .headerRow()
                     }
@@ -54,7 +53,7 @@ struct AboutView: View {
                                     Text(words: entry.term)
                                         .font(.body.weight(.semibold))
                                         .foregroundStyle(Theme.ink)
-                                    Text(words: entry.plain)
+                                    HeldTailText(text: entry.plain)
                                         .font(.subheadline)
                                         .foregroundStyle(Theme.muted)
                                 }
@@ -96,9 +95,11 @@ struct AboutView: View {
     private var dataSection: some View {
         let build = AboutCopy.Build(preview: store.meta.preview, allowUnapproved: store.meta.allowUnapproved)
         return Section {
-            Text(words: Copy.dataFooter(store.meta.dataAsOf, language))
+            let data = Copy.dataFooter(store.meta.dataAsOf, language)
+            PhraseLines(phrases: Self.phrases(data))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: data.spokenSeparators))
                 .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: Theme.minTarget, alignment: .leading)
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("about-data")
@@ -111,6 +112,15 @@ struct AboutView: View {
         } footer: {
             SectionNote(text: AboutCopy.buildNote(build, language))
         }
+    }
+
+    /// The data line cut after its separator, so it breaks as `자료 기준 2026년 11월 19일 ·` /
+    /// `DART·SEC 공시` and never leaves `공시` alone. Joined with a space, the phrases are the
+    /// line unchanged.
+    nonisolated static func phrases(_ line: String) -> [String] {
+        let parts = line.components(separatedBy: Titles.separator)
+        guard parts.count == 2 else { return [line] }
+        return [parts[0] + Titles.separator.trimmingCharacters(in: .whitespaces), parts[1]]
     }
 
     /// `0.5.2 (1)`: the marketing version and the build number from the app's Info.plist.
@@ -142,7 +152,7 @@ private struct ProcessDiagram: View {
                         Text(words: step.title(language))
                             .font(.body.weight(.semibold))
                             .foregroundStyle(Theme.ink)
-                        Text(words: step.body(language))
+                        HeldTailText(text: step.body(language))
                             .font(.subheadline)
                             .foregroundStyle(Theme.muted)
                     }
@@ -210,5 +220,32 @@ struct HowWrittenNote: View {
                 .accessibilityIdentifier("how-written-link")
             }
         }
+    }
+}
+
+/// A sentence that wraps with its last words held together (`AskCopy.keepingTail`), so no
+/// line ends with one or two words alone (`답하지` / `않았어요.`). When the held words are
+/// wider than the line, at the largest text sizes, it wraps as usual. VoiceOver reads the
+/// plain sentence.
+private struct HeldTailText: View {
+    let text: String
+
+    var body: some View {
+        let held = AskCopy.keepingTail(text)
+        ViewThatFits(in: .horizontal) {
+            // Fits when the held words fit: the wrapped text asks for no width of its own.
+            ZStack(alignment: .topLeading) {
+                Text(words: held.split(separator: " ").last.map(String.init) ?? held)
+                    .fixedSize()
+                    .hidden()
+                Text(words: held)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+            }
+            Text(words: text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: text.spokenSeparators))
     }
 }
