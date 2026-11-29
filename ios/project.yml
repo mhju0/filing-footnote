@@ -132,6 +132,9 @@ targets:
       - path: FootnoteUITests
       - path: FootnoteKit/Tests/FootnoteKitTests/Fixtures/footnote.sqlite
         buildPhase: resources
+      - path: ../contracts/glossary.json
+        group: Contracts
+        buildPhase: resources
     dependencies:
       - target: Footnote
     settings:
