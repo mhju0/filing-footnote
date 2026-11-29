@@ -1,0 +1,38 @@
+name: App
+
+# Builds the app natively for the Mac and runs FootnoteKit's and FootnoteTests' unit tests.
+# No simulator: the iOS UI tests stay a local run. The app target builds for iOS and the
+# Mac from the same sources (ADR 0008).
+on:
+  pull_request:
+    paths:
+      - ios/**
+      - contracts/**
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    # macOS 26 ships the SDK that the iOS 26 and macOS 26 availability checks compile against.
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: FootnoteKit tests
+        run: swift test --package-path ios/FootnoteKit
+      # Without a data bundle, a Debug build copies the FootnoteKit test fixture.
+      - name: Build the Mac app and run FootnoteTests
+        run: |
+          xcodebuild test \
+            -quiet \
+            -project ios/Footnote.xcodeproj \
+            -scheme Footnote \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
