@@ -507,7 +507,7 @@ def test_release_holds_every_summary_line_to_the_faithfulness_gate(data, tmp_pat
     records[0] = {**records[0], "verdict": faithfulness.UNSUPPORTED}
     report = tmp_path / "faithfulness.jsonl"
     faithfulness.write_records(report, records)
-    approvals = write_approved(tmp_path / "approved.jsonl", approved.summaries)
+    approvals = write_approved(tmp_path / "approved.jsonl", approved, out)
     pinned = [arg for d in PINNED_DIRS for arg in ("--pinned", str(d))]
     pinned += ["--approved", str(approvals)]
     assert verify.main([str(out), "--release", *pinned, "--faithfulness", str(report)]) == 1
@@ -958,7 +958,7 @@ def test_release_verify_runs_the_neutrality_guard_and_coverage(data, tmp_path) -
     out = tmp_path / "footnote.sqlite"
     assert _export(approved, out, *RELEASE) == 0
     # The faithfulness gate has its own test; this one is about the neutrality guard.
-    approvals = write_approved(tmp_path / "approved.jsonl", approved.summaries)
+    approvals = write_approved(tmp_path / "approved.jsonl", approved, out)
     off = ("--faithfulness-policy", "off", "--approved", str(approvals))
     assert verify.main([str(out), "--release", *_pinned_args(), *off]) == 0
     event = _rows(out, "SELECT filing_id FROM filing_summaries WHERE section = 'summary' "
@@ -1017,7 +1017,7 @@ def test_release_verify_refuses_a_line_that_is_not_the_approved_one(data, tmp_pa
     approved = _all_approved(data, build_bundle(data, _options(), PINNED_DIRS))
     out = tmp_path / "footnote.sqlite"
     assert _export(approved, out, *RELEASE) == 0
-    approvals = write_approved(tmp_path / "approved.jsonl", approved.summaries)
+    approvals = write_approved(tmp_path / "approved.jsonl", approved, out)
     args = [str(out), "--release", *_pinned_args(), "--faithfulness-policy", "off",
             "--approved", str(approvals)]  # fmt: skip
     assert verify.main(args) == 0
@@ -1036,6 +1036,74 @@ def test_release_verify_refuses_a_line_that_is_not_the_approved_one(data, tmp_pa
     assert verify.main([*args[:-1], str(tmp_path / "none.jsonl")]) == 1
     # A development check never reads it.
     assert verify.main([str(out), *_pinned_args(), "--approved", str(tmp_path / "x")]) == 0
+
+
+def _release_verify_args(data, tmp_path):
+    """A passing release bundle and its verify arguments, with the approved file's rows."""
+    approved = _all_approved(data, build_bundle(data, _options(), PINNED_DIRS))
+    out = tmp_path / "footnote.sqlite"
+    assert _export(approved, out, *RELEASE) == 0
+    approvals = write_approved(tmp_path / "approved.jsonl", approved, out)
+    args = [str(out), "--release", *_pinned_args(), "--faithfulness-policy", "off",
+            "--approved", str(approvals)]  # fmt: skip
+    assert verify.main(args) == 0
+    rows = [json.loads(line) for line in approvals.read_text(encoding="utf-8").splitlines()]
+    return out, approvals, args, rows
+
+
+def _write_rows(path, rows) -> None:
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                    encoding="utf-8")  # fmt: skip
+
+
+def _event_row(rows):
+    return next(r for r in rows if r["section"] == "summary" and r["lang"] == "en"
+                and r["model"] != "template")  # fmt: skip
+
+
+@pytest.mark.parametrize("second", ["identical", "other lines"])
+def test_release_verify_refuses_two_approved_rows_for_one_summary(data, tmp_path, capsys,
+                                                                  second) -> None:  # fmt: skip
+    out, approvals, args, rows = _release_verify_args(data, tmp_path)
+    row = _event_row(rows)
+    extra = dict(row)
+    if second == "other lines":
+        extra["line2"] = "The company said it will buy shares."
+        extra["approved_sha256"] = approval_sha256(extra["input_sha256"], "en", "summary",
+                                                   extra["line1"], extra["line2"], extra["line3"])
+    _write_rows(approvals, [*rows, extra])
+    capsys.readouterr()
+    assert verify.main(args) == 1
+    err = capsys.readouterr().err
+    assert f"{row['filing_id']}: approved.jsonl holds 2 approved rows for en/summary" in err
+
+
+def test_release_verify_refuses_an_approval_for_an_older_prompt(data, tmp_path, capsys) -> None:
+    # The bundle's key is rewritten to one an older approval holds, and that approval's hash is
+    # recomputed over it: the approved row records the older prompt version, so it is stale.
+    out, approvals, args, rows = _release_verify_args(data, tmp_path)
+    row = _event_row(rows)
+    old = {**row, "input_sha256": "1" * 64, "prompt_version": "m6-older"}
+    old["approved_sha256"] = approval_sha256(old["input_sha256"], "en", "summary",
+                                             old["line1"], old["line2"], old["line3"])
+    _write_rows(approvals, [old if r is row else r for r in rows])
+    _rehash(out, f"UPDATE filing_summaries SET input_sha256 = '{'1' * 64}' "
+                 f"WHERE filing_id = '{row['filing_id']}' AND lang = 'en' "
+                 "AND section = 'summary'")  # fmt: skip
+    capsys.readouterr()
+    assert verify.main(args) == 1
+    err = capsys.readouterr().err
+    assert f"{row['filing_id']}: summary en/summary was approved for model, prompt and " \
+        "lexicon" in err and "'m6-older'" in err and "(stale)" in err
+    assert "does not match the lines" not in err
+    # An approval that records no versions is stale too.
+    _write_rows(approvals, [{k: v for k, v in r.items() if k != "lexicon_version"}
+                            if r is row else r for r in rows])  # fmt: skip
+    _rehash(out, f"UPDATE filing_summaries SET input_sha256 = '{row['input_sha256']}' "
+                 f"WHERE filing_id = '{row['filing_id']}' AND lang = 'en' "
+                 "AND section = 'summary'")  # fmt: skip
+    assert verify.main(args) == 1
+    assert "(stale)" in capsys.readouterr().err
 
 
 # item 2: a finished file is re-read against the pinned responses

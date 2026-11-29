@@ -34,13 +34,17 @@ recorded:
 
 - the snapshot file hashes to ``--snapshot-sha256`` (the reviewed set, pinned by the caller),
   and holds ``--expect-cards`` cards when that is given;
+- neither file repeats a JSON key, so no mark or row hides behind a later one;
 - the decisions file names that snapshot, and each mark carries its card's pair digest;
+- each card's own two rows (the text the page showed) give the card's row SHA-256 values and
+  pair digest;
 - ``staged.jsonl`` holds exactly the card's two rows (ko and en), byte for byte as in the
   snapshot (row SHA-256 and pair digest), and each row may be approved (staged, no violations);
-- the current source text, prompt, model and lexicon still give the input key the rows carry,
-  read from the build database at ``--as-of``;
+- the current source text, prompt, model and lexicon still give the input key the staged rows
+  carry, read from the build database at ``--as-of``;
 - with ``--apply``, no ``app.build.summaries generate`` run is active (it rewrites
-  ``staged.jsonl`` from memory).
+  ``staged.jsonl`` from memory), and ``staged.jsonl``, read again just before the write, still
+  holds the same rows.
 
 Without ``--apply`` it is a dry run that writes nothing. ``--apply`` moves the rows, then checks
 that ``approved.jsonl`` holds the reviewed rows, that no other approved row changed and that
@@ -296,6 +300,38 @@ def pair_digest(rows: Iterable[Mapping[str, Any]]) -> str:
     return _sha256(content.encode())
 
 
+def _no_repeated_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    seen = Counter(key for key, _value in pairs)
+    repeated = sorted(key for key, count in seen.items() if count > 1)
+    if repeated:
+        raise ApproveError(f"a JSON object repeats the key {', '.join(repeated)}")
+    return dict(pairs)
+
+
+def _strict_json(text: str, name: str) -> Any:
+    """``text`` parsed, refusing any object that repeats a key (the last would win)."""
+    try:
+        return json.loads(text, object_pairs_hook=_no_repeated_keys)
+    except ApproveError as exc:
+        raise ApproveError(f"{name}: {exc}") from None
+
+
+def _card_problems(card: Mapping[str, Any]) -> list[str]:
+    """Problems with a card's own rows: they must be the text its hashes were made on."""
+    name = card["card_id"]
+    rows = card["rows"]
+    if sorted(rows) != sorted(LANGS):
+        return [f"{name}: the card holds {', '.join(sorted(rows))}, expected ko and en"]
+    problems = [
+        f"{name} {lang}: the card's row does not give its row SHA-256"
+        for lang in LANGS
+        if row_sha256(rows[lang]) != card["row_sha256"][lang]
+    ]
+    if pair_digest(rows.values()) != card["pair_digest"]:
+        problems.append(f"{name}: the card's rows do not give its pair digest")
+    return problems
+
+
 @dataclass
 class ReviewPlan:
     """What ``--from-review`` would record: the cards marked Approve, and every card's mark."""
@@ -324,14 +360,14 @@ def plan_review(
         )
     cards: dict[str, Mapping[str, Any]] = {}
     for line in snapshot.decode("utf-8").splitlines():
-        card = json.loads(line)
+        card = _strict_json(line, snapshot_path.name)
         if card["card_id"] in cards:
             raise ApproveError(f"the snapshot lists {card['card_id']} twice")
         cards[card["card_id"]] = card
     if expect_cards is not None and len(cards) != expect_cards:
         raise ApproveError(f"the snapshot has {len(cards)} cards, expected {expect_cards}")
 
-    body = json.loads(decisions_path.read_text(encoding="utf-8"))
+    body = _strict_json(decisions_path.read_text(encoding="utf-8"), decisions_path.name)
     if body.get("snapshot_sha256") != snapshot_sha256:
         raise ApproveError(f"{decisions_path.name} was made against another snapshot")
     marks: dict[str, str | None] = {}
@@ -352,6 +388,7 @@ def plan_review(
     problems = []
     for card in picked:
         name = card["card_id"]
+        problems += _card_problems(card)
         rows = live.get((card["filing_id"], card["section"]), [])
         if sorted(r["lang"] for r in rows) != sorted(LANGS):
             problems.append(f"{name}: staged has {len(rows)} rows, expected ko and en")
@@ -371,7 +408,8 @@ def plan_review(
             if key is None:
                 problems.append(f"{card['card_id']}: no longer a summary target")
             elif key != card["current_input_sha256"] or any(
-                row["input_sha256"] != key for row in card["rows"].values()
+                row["input_sha256"] != key
+                for row in live.get((card["filing_id"], card["section"]), [])
             ):
                 problems.append(f"{card['card_id']}: source, prompt, model or lexicon changed "
                                 "since the review (stale)")  # fmt: skip
@@ -381,12 +419,20 @@ def plan_review(
 
 
 def record_review(staged_path: Path, approved_path: Path, plan: ReviewPlan) -> ApproveResult:
-    """Move the planned cards' rows to ``approved.jsonl`` in one write, then check the files."""
+    """Move the planned cards' rows to ``approved.jsonl`` in one write, then check the files.
+    ``staged.jsonl`` is read again first; if a planned row changed since :func:`plan_review`,
+    nothing is written."""
     if not plan.picked:
         return ApproveResult()
     approved_before = read_jsonl(approved_path)
     staged = read_jsonl(staged_path)
     by_key = {_key(row): row for row in staged}
+    for card in plan.picked:
+        for lang in LANGS:
+            row = by_key.get((card["filing_id"], lang, card["section"]))
+            if row is None or row_sha256(row) != card["row_sha256"][lang] or _refusal(row):
+                raise ApproveError(f"{card['card_id']} {lang}: staged.jsonl changed after the "
+                                   "checks; nothing was written")  # fmt: skip
     at = _now()
     via = f"review:{plan.snapshot_sha256}"
     moved = [approved_row(by_key[(card["filing_id"], lang, card["section"])], via, at)

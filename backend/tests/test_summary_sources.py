@@ -264,7 +264,7 @@ def test_the_schema_keeps_template_rows_without_an_excerpt(approved, tmp_path) -
 
 
 def _verify(approved: BuildInput, out: Path, report: Path, *extra: str) -> int:
-    approvals = write_approved(out.with_name("approved.jsonl"), approved.summaries)
+    approvals = write_approved(out.with_name("approved.jsonl"), approved, out)
     return verify.main([str(out), "--release", *_pinned_args(), "--faithfulness", str(report),
                         "--approved", str(approvals), *extra])  # fmt: skip
 

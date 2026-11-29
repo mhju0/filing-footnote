@@ -32,7 +32,10 @@ build.
 A release also reads ``approved.jsonl`` (``--approved``, D118): every summary in the bundle needs
 an approved row with the same filing, language, section and input key whose
 ``approved_sha256`` the bundle's lines give (:func:`app.build.model.approval_sha256`), so a
-line that differs from the one the owner approved fails.
+line that differs from the one the owner approved fails. A (filing, language, section) with two
+approved rows fails, and so does a summary whose approved row records another model, prompt
+version or lexicon version than this build uses. The bundle holds no full source text, so a
+change in the source text is caught at export only.
 
 A release also reads the faithfulness report of :mod:`app.build.faithfulness` (D97): every
 summary line needs a record from the current aligner for that exact line and approval, and
@@ -57,7 +60,7 @@ import re
 import sqlite3
 import sys
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -68,12 +71,16 @@ from app.build import faithfulness
 from app.build.bundle import BUILD_META_COLUMNS, TABLES, content_sha256
 from app.build.model import (
     DECIMAL_VALUE_KINDS,
+    EVENT_PROMPT_VERSION,
+    SUMMARY_SECTIONS,
     THREE_LINE_SECTIONS,
     approval_sha256,
     canonical_decimal,
     require_canonical,
     required_summaries,
+    section_prompt_version,
 )
+from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
 from app.clients.dart import DartApiError, DartClient
 from app.clients.dart_events import (
     load_facts_contract,
@@ -90,7 +97,13 @@ from app.clients.sec import (
 from app.filings.categories import load_contract as load_categories_contract
 from app.ingest.dart import _dart_financial_facts, dart_quarter_rows, period_descriptor
 from app.ingest.sec_events import sec_facts
-from app.llm.neutrality_guard import Source, check_section, check_source_url, check_summary
+from app.llm.neutrality_guard import (
+    Source,
+    check_section,
+    check_source_url,
+    check_summary,
+    load_lexicon,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_PINNED_DIR = BACKEND_DIR / "data" / "pinned"
@@ -692,14 +705,14 @@ def check_bundle(
     preview: bool = False,
     faithfulness_gate: faithfulness.ReleaseGate | None = None,
     excluded_sections: Collection[tuple[str, str]] = (),
-    approvals: Collection[tuple[str, str, str, str, str]] | None = None,
+    approvals: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """Problems with a finished bundle; an empty list means it passes. With ``release`` and a
     ``faithfulness_gate``, every summary line is also held to that gate (D97). A release does
     not ask for the ``(filing id, section)`` pairs in ``excluded_sections`` (D114). With
-    ``release`` and ``approvals`` (``(filing id, lang, section, input_sha256,
-    approved_sha256)`` of each approved row, :func:`read_approvals`), every summary must match
-    one of them (D118)."""
+    ``release`` and ``approvals`` (the approved rows, :func:`read_approvals`), every summary must
+    match its one approved row and that row's recorded versions (:func:`approval_problems`,
+    D118)."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         meta_rows = connection.execute(
@@ -775,7 +788,7 @@ def check_bundle(
         if faithfulness_gate is not None:
             problems += faithfulness_gate.problems(summaries)
         if approvals is not None:
-            problems += approval_problems(summaries, approvals)
+            problems += approval_problems(summaries, approvals, meta)
     if meta["aligner_version"] != faithfulness.ALIGNER_VERSION:
         problems.append(f"aligner_version {meta['aligner_version']!r} is not "
                         f"{faithfulness.ALIGNER_VERSION!r}")  # fmt: skip
@@ -793,28 +806,62 @@ def check_bundle(
     return problems
 
 
-def read_approvals(path: Path) -> set[tuple[str, str, str, str, str]]:
-    """``(filing id, lang, section, input_sha256, approved_sha256)`` of each approved row."""
+def read_approvals(path: Path) -> list[dict[str, Any]]:
+    """The approved rows of ``approved.jsonl``."""
     from app.build.summaries import read_jsonl
 
-    return {
-        (r["filing_id"], r["lang"], r["section"], r["input_sha256"], r.get("approved_sha256"))
-        for r in read_jsonl(path)
-        if r.get("review_state") == "approved"
-    }
+    return [r for r in read_jsonl(path) if r.get("review_state") == "approved"]
+
+
+def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
+                      lexicon_version: int) -> tuple[str, str, int]:  # fmt: skip
+    """The (model, prompt version, lexicon version) a current approval of ``section`` records:
+    the template's for a templated event, else this bundle's model and prompt versions."""
+    if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
+        return (TEMPLATE_MODEL, TEMPLATE_VERSION, lexicon_version)
+    prompt = section_prompt_version(section, meta["prompt_version"], EVENT_PROMPT_VERSION)
+    return (meta["llm_model"], prompt, lexicon_version)
 
 
 def approval_problems(
-    summaries: Sequence[dict[str, Any]], approvals: Collection[tuple[str, str, str, str, str]]
+    summaries: Sequence[Mapping[str, Any]],
+    approvals: Sequence[Mapping[str, Any]],
+    meta: Mapping[str, Any],
 ) -> list[str]:
-    """Each bundle summary whose lines are not the ones an approved row was approved for."""
-    problems = []
+    """Problems that tie the bundle's summaries to ``approved.jsonl`` (D118):
+
+    - a (filing, language, section) with more than one approved row;
+    - a summary whose input key and lines are not those of its approved row;
+    - a summary whose approved row records another model, prompt version or lexicon version
+      than this build uses (stale). The bundle holds no full source text, so a change in the
+      source is caught at export only."""
+    by_key: dict[tuple[str, str, str], list[Mapping[str, Any]]] = defaultdict(list)
+    for row in approvals:
+        by_key[(row["filing_id"], row["lang"], row["section"])].append(row)
+    problems = [
+        f"{fid}: approved.jsonl holds {len(rows)} approved rows for {lang}/{section}"
+        for (fid, lang, section), rows in sorted(by_key.items())
+        if len(rows) > 1
+    ]
+    lexicon = load_lexicon().version
     for s in summaries:
+        rows = by_key.get((s["filing_id"], s["lang"], s["section"]), [])
+        if len(rows) > 1:
+            continue
         lines = (s["line1"], s["line2"], s["line3"])
         bound = approval_sha256(s["input_sha256"], s["lang"], s["section"], *lines)
-        if (s["filing_id"], s["lang"], s["section"], s["input_sha256"], bound) not in approvals:
+        if not rows or (rows[0]["input_sha256"], rows[0].get("approved_sha256")) != (
+            s["input_sha256"], bound
+        ):
             problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} does not match "
                             "the lines of an owner-approved row (approved_sha256)")  # fmt: skip
+            continue
+        recorded = tuple(rows[0].get(k) for k in ("model", "prompt_version", "lexicon_version"))
+        current = _current_versions(rows[0], s["section"], meta, lexicon)
+        if recorded != current:
+            problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} was approved "
+                            f"for model, prompt and lexicon {recorded}, this build uses "
+                            f"{current} (stale)")  # fmt: skip
     return problems
 
 

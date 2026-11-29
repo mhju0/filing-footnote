@@ -362,6 +362,64 @@ def test_a_snapshot_built_on_a_stale_key_records_nothing(tmp_path) -> None:
         review.plan()
 
 
+def _repin(review, cards):
+    """Write ``cards`` as the snapshot, pin it and save the same marks against it."""
+    review.snapshot.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n"
+                                       for c in cards), encoding="utf-8")  # fmt: skip
+    review.sha = hashlib.sha256(review.snapshot.read_bytes()).hexdigest()
+    review.save(json.loads(review.decisions.read_text())["decisions"])
+
+
+def test_a_card_whose_rows_are_not_its_hashes_records_nothing(tmp_path) -> None:
+    # The page shows card["rows"]; the hashes were made on the live rows. The owner saw other
+    # text than the one that would be approved, so nothing is written.
+    review = Review(tmp_path, MARKS)
+    cards = [dict(c) for c in review.cards]
+    card = next(c for c in cards if c["filing_id"] == FID)
+    card["rows"] = {**card["rows"], "ko": {**card["rows"]["ko"], "line2": "회사는 다른 문장을 밝혔어요"}}
+    _repin(review, cards)
+    before = review.files()
+    with pytest.raises(approve.ApproveError) as refused:
+        review.plan()
+    assert "the card's row does not give its row SHA-256" in str(refused.value)
+    assert "the card's rows do not give its pair digest" in str(refused.value)
+    assert review.files() == before
+
+
+def test_staged_rows_that_change_after_the_checks_record_nothing(tmp_path) -> None:
+    review = Review(tmp_path, MARKS)
+    write_staged(review.approved, [_row("dart:9", "ko", state="approved")])
+    plan = review.plan()
+    _staged_changed(review)  # e.g. a generator run that started after the checks
+    before = review.files()
+    with pytest.raises(approve.ApproveError, match="staged.jsonl changed after the checks"):
+        approve.record_review(review.staged, review.approved, plan)
+    assert review.files() == before
+
+
+@pytest.mark.parametrize("where", ["decisions", "snapshot"])
+def test_a_repeated_json_key_records_nothing(tmp_path, where) -> None:
+    # json.loads keeps the last of two equal keys: a reject followed by an approve would approve.
+    review = Review(tmp_path, MARKS)
+    card = f"{FID}|summary"
+    digest = review.cards[0]["pair_digest"]
+    if where == "decisions":
+        review.decisions.write_text(
+            f'{{"snapshot_sha256": "{review.sha}", "decisions": {{'
+            f'"{card}": {{"mark": "reject", "pair_digest": "{digest}"}}, '
+            f'"{card}": {{"mark": "approve", "pair_digest": "{digest}"}}}}}}', encoding="utf-8")
+    else:
+        lines = review.snapshot.read_text(encoding="utf-8").splitlines()
+        lines[0] = lines[0][:-1] + ', "section": "summary"}'
+        review.snapshot.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        review.sha = hashlib.sha256(review.snapshot.read_bytes()).hexdigest()
+        review.save(json.loads(review.decisions.read_text())["decisions"])
+    before = review.files()
+    with pytest.raises(approve.ApproveError, match="repeats the key"):
+        review.plan()
+    assert review.files() == before
+
+
 def test_the_review_command_is_a_dry_run_until_apply(tmp_path, capsys, monkeypatch) -> None:
     review = Review(tmp_path, MARKS)
     monkeypatch.setattr(approve, "_database_keys", lambda url, as_of: review.keys)

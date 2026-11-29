@@ -17,6 +17,7 @@ import dataclasses
 import datetime
 import hashlib
 import json
+import sqlite3
 import sys
 import uuid
 from pathlib import Path
@@ -321,9 +322,30 @@ def approved_as(row: SummaryRow, **lines: str | None) -> SummaryRow:
         changed.line1, changed.line2, changed.line3))  # fmt: skip
 
 
-def write_approved(path: Path, summaries) -> Path:
-    """``summaries`` as an approved.jsonl, for ``verify --release --approved`` (D118)."""
-    rows = [json.dumps(dataclasses.asdict(s), ensure_ascii=False) for s in summaries]
+def write_approved(path: Path, data: BuildInput, bundle: Path) -> Path:
+    """``data``'s summaries as an approved.jsonl, for ``verify --release --approved`` (D118).
+    Each row records the versions the summary build records: the template's for a templated
+    event, else the model and prompt version ``bundle`` was built with, and the lexicon's."""
+    from app.build.summaries import prompt_version
+    from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION, event_template
+    from app.llm.neutrality_guard import load_lexicon
+
+    with sqlite3.connect(bundle) as connection:
+        model, annual_prompt = connection.execute(
+            "SELECT llm_model, prompt_version FROM build_meta").fetchone()  # fmt: skip
+    templated = {f"{e.regulator.lower()}:{e.filing_key}" for e in data.events
+                 if event_template(e) is not None}  # fmt: skip
+    rows = []
+    for s in data.summaries:
+        if s.filing_id in templated:
+            versions = (TEMPLATE_MODEL, TEMPLATE_VERSION)
+        elif s.section == "summary":
+            versions = (model, prompt_version(s.section))
+        else:
+            versions = (model, annual_prompt)
+        record = {**dataclasses.asdict(s), "model": versions[0], "prompt_version": versions[1],
+                  "lexicon_version": load_lexicon().version}  # fmt: skip
+        rows.append(json.dumps(record, ensure_ascii=False))
     path.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
     return path
 

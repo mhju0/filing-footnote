@@ -108,7 +108,9 @@ owner has approved what it contains. The gates, in order:
    re-check glossary rows (D81). It also reads the faithfulness report: every summary line
    needs a current record, and with the default policy an unsupported line blocks unless the
    owner accepted it (D97). It reads `approved.jsonl` too: every summary in the file must
-   match the lines of an owner-approved row (D118).
+   match the input key and lines of its one approved row, and that row must record the
+   current model, prompt version and lexicon version (D118). The file holds no full source
+   text, so a change in a filing's source text is caught by gate 1 only.
 3. The Xcode build phase fails a Release build with no bundle or with a development bundle,
    and with a preview bundle unless the build setting `FOOTNOTE_CHANNEL` is `testflight`
    (set by `ios/scripts/testflight.sh`, D115).
