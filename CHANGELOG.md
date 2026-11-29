@@ -24,6 +24,9 @@ the release bundle is not built and the walkthrough is not recorded.
 - A tracked list of filings the owner excluded, left out of every bundle with the
   reason in the build output; `dart:20261030800867` is its first entry (D109).
 - Five event filings whose summaries the guard withheld on every retry join that list (D113).
+- A tracked list of annual-report sections the owner excluded: each ships without its
+  summary while the filing and its figures stay in the bundle; five sections of four
+  reports are its first entries (D114).
 - Typed questions on iPad and Mac: Apple's on-device model maps a typed question to
   one of the six fixed questions or none, with a labelled eval set and runner (D108).
 - The filing page shows the verbatim source sentence behind each summary line on
