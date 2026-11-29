@@ -207,7 +207,11 @@ struct HowWrittenNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionNote(text: PageCopy.howWritten(language))
+            HeldTailText(text: PageCopy.howWritten(language))
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                // A Mac list cuts a section footer to one line unless told otherwise.
+                .lineLimit(nil)
             if let about {
                 Button { about.open() } label: {
                     Text(words: AboutCopy.howWrittenLink(language))
@@ -227,7 +231,7 @@ struct HowWrittenNote: View {
 /// line ends with one or two words alone (`답하지` / `않았어요.`). When the held words are
 /// wider than the line, at the largest text sizes, it wraps as usual. VoiceOver reads the
 /// plain sentence.
-private struct HeldTailText: View {
+struct HeldTailText: View {
     let text: String
 
     var body: some View {
@@ -247,5 +251,6 @@ private struct HeldTailText: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text.spokenSeparators))
+        .accessibilityAddTraits(.isStaticText)
     }
 }
