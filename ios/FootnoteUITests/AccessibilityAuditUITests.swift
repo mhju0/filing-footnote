@@ -121,6 +121,23 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor func testAuditKoreanDark() throws { try auditAll(language: "ko", dark: true) }
     @MainActor func testAuditEnglishDark() throws { try auditAll(language: "en", dark: true) }
 
+    @MainActor func testAboutFooterIsReachableAtAccessibilitySize() throws {
+        AuditFixture.prepareDevice(for: self)
+        let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
+        let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
+        let footer = try XCTUnwrap(Self.screens.first { $0.name == "about-bottom" })
+        for language in ["ko", "en"] {
+            let app = about.launch(language: language, size: Self.accessibilityXL, bundle: bundle)
+            defer { app.terminate() }
+            XCTAssertTrue(about.waitUntilReady(in: app), language)
+            let reopen = app.buttons["guide-reopen"]
+            for _ in 0..<about.swipes where !reopen.isHittable {
+                dragUp(in: app.windows.firstMatch)
+            }
+            XCTAssertTrue(footer.waitUntilReady(in: app), "About footer is off screen in \(language)")
+        }
+    }
+
     /// What the Dynamic Type audit could not show for SwiftUI text: section headers, body
     /// text, link rows, buttons and filing rows are taller at an accessibility size.
     @MainActor func testTextGrowsAtAccessibilitySizes() throws {
@@ -210,7 +227,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             // timeout fails that screen and the other screens are still audited.
             for attempt in 1...2 {
                 do {
-                    try auditScreen(screen, config, language: language, size: size, bundle: bundle)
+                    try auditScreen(screen, config, language: language, size: size, bundle: bundle, attempt: attempt)
                     break
                 } catch let error as NSError where error.code == Self.auditTimedOut {
                     print("AUDIT-TIMEOUT|\(config): attempt \(attempt)")
@@ -221,7 +238,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor private func auditScreen(_ screen: Screen, _ config: String, language: String, size: String?,
-                                        bundle: String) throws {
+                                        bundle: String, attempt: Int) throws {
         let app = screen.launch(language: language, size: size, bundle: bundle)
         defer { app.terminate() }
         guard screen.waitUntilReady(in: app) else {
@@ -255,7 +272,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             if let guideScroll, let guideTail {
                 foundGuideTail = try guideTailIsVisible(guideTail, language: language, in: app, scroll: guideScroll)
             }
-            try audit(app, config, pass: pass, usesLegacyFilters: usesLegacyFilters,
+            try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
         }
         sleep(1)
@@ -333,10 +350,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         print("AUDIT-MOVING|the screen was still changing after ten seconds")
     }
 
-    @MainActor private func audit(_ app: XCUIApplication, _ config: String, pass: Int, usesLegacyFilters: Bool,
+    @MainActor private func audit(_ app: XCUIApplication, _ config: String, pass: Int, attempt: Int,
+                                  usesLegacyFilters: Bool,
                                   usesTypedQuestionTopEdgeFilter: Bool) throws {
         if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] {
-            let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass).png"
+            let suffix = attempt == 1 ? "" : "-retry"
+            let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass)\(suffix).png"
             try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
         }
         let allBars = (app.navigationBars.allElementsBoundByIndex + app.tabBars.allElementsBoundByIndex
@@ -357,7 +376,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let start = Date()
             defer { print("AUDIT-TIME|\(config) #\(pass) \(type.name): \(Date().timeIntervalSince(start))") }
             try app.performAccessibilityAudit(for: type) { issue in
-                self.handle(issue, config, pass: pass, bars: bars, sidebar: sidebar, window: window,
+                self.handle(issue, config, pass: pass, attempt: attempt, bars: bars, sidebar: sidebar, window: window,
                             investorEvent: investorEvent, usesLegacyFilters: usesLegacyFilters,
                             usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter)
             }
@@ -373,7 +392,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         .contrast, .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait,
     ]
 
-    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, _ config: String, pass: Int, bars: [CGRect],
+    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, _ config: String, pass: Int, attempt: Int,
+                                   bars: [CGRect],
                                    sidebar: CGRect?, window: CGRect, investorEvent: CGRect?,
                                    usesLegacyFilters: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> Bool {
         let element = issue.element
@@ -384,14 +404,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         let showsCompanyPreview = config.hasPrefix("guide-page-1 ") && !config.hasSuffix(" AX")
         let aboutScrollEdge = config.hasPrefix("about ") && pass > 0
         if element == nil, issue.auditType == .textClipped, showsCompanyPreview || aboutScrollEdge {
-            let viewport = "\(config) #\(pass)"
+            let viewport = "\(config) #\(pass), attempt \(attempt)"
             if attachedClippingViewports.insert(viewport).inserted {
                 let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 attachment.name = viewport
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            print("AUDIT-MANUAL|viewport-clipping|" + where_)
+            print("AUDIT-MANUAL|viewport-clipping|attempt=\(attempt)|" + where_)
             return true
         }
         if let reason = Self.falsePositive(issue, bars: bars, sidebar: sidebar, window: window,
