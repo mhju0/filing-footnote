@@ -3,6 +3,9 @@ import SwiftUI
 
 struct CompaniesView: View {
     @Environment(\.language) private var language
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
     @State private var market: Regulator = .dart
     @State private var sort: CompanySort = .latest
     @State private var query = LaunchRoute.searchQuery ?? ""
@@ -16,6 +19,7 @@ struct CompaniesView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+                .secondaryCaption()
                 .headerRow()
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier("app-intro")
@@ -30,11 +34,21 @@ struct CompaniesView: View {
         .scrollDismissesKeyboard(.interactively)
         .groupedScreen()
         .navigationTitle(language("기업", "Companies"))
+        #if os(iOS)
+        // A large title, as on 소식 and 용어; the sort is an icon menu at the trailing edge,
+        // beside the language button, so the title keeps the bar to itself (UX-07). At
+        // accessibility sizes a large title beside the two buttons is clipped on a narrow
+        // phone, so the bar's own inline title takes its place.
+        .toolbarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .inlineLarge)
+        // The inline large title leaves the list's top margin for a title it no longer
+        // draws there; the intro line sits under the search field as before.
+        .contentMargins(.top, 0, for: .scrollContent)
+        #endif
         .companySearch($query, placement: phoneSearchPlacement)
         .toolbar {
             if !CompanySearch(query).isActive {
                 #if os(iOS)
-                ToolbarItem(placement: .topBarLeading) { CompanySortMenu(sort: $sort) }
+                ToolbarItem(placement: .topBarTrailing) { CompanySortMenu(sort: $sort, iconOnly: true) }
                 #else
                 ToolbarItem { CompanySortMenu(sort: $sort) }
                 #endif
@@ -104,29 +118,35 @@ private struct CompanyDirectory<Row: View>: View {
             }
         }
 
-        Section {
-            if search.isActive && companies.isEmpty {
-                ContentUnavailableView {
-                    Label(language("찾는 기업이 없어요", "No matching companies"), systemImage: "magnifyingglass")
-                } description: {
-                    Text(words: language("다른 기업명이나 종목 코드로 검색해 보세요.", "Try another company name or ticker."))
+        // A search that finds filings or terms but no company leaves the company section
+        // out; the empty state shows only when nothing at all matches (UX-03).
+        let matches = search.isActive ? store.directoryMatches(query, language: language) : nil
+        let findsOthers = matches.map { !$0.filings.isEmpty || !$0.terms.isEmpty } ?? false
+        if !(search.isActive && companies.isEmpty && findsOthers) {
+            Section {
+                if search.isActive && companies.isEmpty {
+                    ContentUnavailableView {
+                        Label(language("찾는 기업이 없어요", "No matching companies"), systemImage: "magnifyingglass")
+                    } description: {
+                        Text(words: language("다른 기업명이나 종목 코드로 검색해 보세요.", "Try another company name or ticker."))
+                    }
+                    .listRowBackground(Theme.surface)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("company-search-empty")
                 }
-                .listRowBackground(Theme.surface)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("company-search-empty")
-            }
-            ForEach(companies, content: row)
-        } header: {
-            if search.isActive {
-                SectionTitle(language("한국·미국 전체", "Across both markets"))
-            }
-        } footer: {
-            if showsDataFooter {
-                DataFooter(meta: store.meta)
+                ForEach(companies, content: row)
+            } header: {
+                if search.isActive {
+                    SectionTitle(language("한국·미국 전체", "Across both markets"))
+                }
+            } footer: {
+                if showsDataFooter {
+                    DataFooter(meta: store.meta)
+                }
             }
         }
-        if search.isActive {
-            DirectoryMatchSections(store: store, query: query, open: open)
+        if let matches {
+            DirectoryMatchSections(store: store, matches: matches, open: open)
         }
     }
 }
@@ -157,11 +177,10 @@ private struct CompanySearch {
 private struct DirectoryMatchSections: View {
     @Environment(\.language) private var language
     let store: BundleStore
-    let query: String
+    let matches: DirectoryMatches
     let open: ((Route) -> Void)?
 
     var body: some View {
-        let matches = store.directoryMatches(query, language: language)
         if !matches.filings.isEmpty {
             Section {
                 ForEach(matches.filings) { filing in
@@ -384,11 +403,15 @@ private struct CompanyMarketPicker: View {
     }
 }
 
-/// The sort as a toolbar menu showing the current order (2026-11-26 review, issues 5 and 7):
-/// a native toolbar control, so it reads in light and dark and in an inactive Mac window.
+/// The sort as a toolbar menu (2026-11-26 review, issues 5 and 7): a native toolbar control,
+/// so it reads in light and dark and in an inactive Mac window. It shows the current order
+/// beside the symbol on the Mac and the symbol alone on iPhone (UX-07, D124).
 private struct CompanySortMenu: View {
     @Environment(\.language) private var language
     @Binding var sort: CompanySort
+    /// The iPhone's Companies bar shows the symbol only (UX-07); the menu marks the current
+    /// order, and VoiceOver reads it as the value.
+    var iconOnly = false
 
     var body: some View {
         Menu {
@@ -404,7 +427,9 @@ private struct CompanySortMenu: View {
             HStack(spacing: 4) {
                 Image(systemName: "arrow.up.arrow.down")
                     .accessibilityHidden(true)
-                Text(words: sort.title(language))
+                if !iconOnly {
+                    Text(words: sort.title(language))
+                }
             }
             .fixedSize()
             #if os(iOS)
@@ -463,6 +488,7 @@ struct DataFooter: View {
         .font(.footnote)
         .foregroundStyle(Theme.muted)
         .fixedSize(horizontal: false, vertical: true)
+        .secondaryCaption()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -487,6 +513,7 @@ struct CompanyRow: View {
                     .monospacedDigit()
                     .foregroundStyle(onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted))
                     .fixedSize(horizontal: false, vertical: true)
+                    .secondaryCaption()
             }
         }
         .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
