@@ -84,7 +84,7 @@ struct PhraseLines: View {
 /// wraps as usual, so it keeps its text size. VoiceOver reads it as one text, as it read the
 /// single `Text` this replaces. The caller sets the font. Each token but the last is
 /// followed by a space in the same font, so the gap is the font's own word space at every
-/// size and on the Mac, not a fixed width (UX-18). The space is laid out but never drawn,
+/// size and on the Mac, not a fixed width (D124). The space is laid out but never drawn,
 /// so a token's drawn text is the word alone for the accessibility audit's contrast check.
 struct UnbrokenNumbers: View {
     let text: String

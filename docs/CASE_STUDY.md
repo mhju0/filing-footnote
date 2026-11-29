@@ -36,6 +36,7 @@ record from 2026-11-20.
   for this update.
 - Correction. [One native SwiftUI app](#one-native-swiftui-app-with-a-tested-core) below says
   the gate pins XcodeGen 2.47.0. Since commit `56cde05` (#67) it pins 2.48.0.
+- Correction, 2026-11-29, after #100. The gate now pins XcodeGen 2.49.0, not 2.48.0.
 
 ### Where this could go
 
