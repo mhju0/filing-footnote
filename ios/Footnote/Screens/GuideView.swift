@@ -132,18 +132,18 @@ private struct GuidePage: View {
             }
             ScrollView {
                 VStack(spacing: 10) {
-                    Text(words: GuideCopy.wrapping(page.title(language)))
+                    Text(words: wrapping(page.title(language)))
                         .font(.title2.bold())
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text(words: GuideCopy.wrapping(page.body(language)))
+                    Text(words: wrapping(page.body(language)))
                         .font(.body)
                         .foregroundStyle(Theme.muted)
                     if page.art == .companyPage {
-                        Text(words: GuideCopy.wrapping(GuideCopy.scope(companies: store.companies.count, language)))
+                        Text(words: wrapping(GuideCopy.scope(companies: store.companies.count, language)))
                             .font(.footnote)
                             .foregroundStyle(Theme.muted)
-                            .padding(.top, 4)
+                                .padding(.top, 4)
                             .accessibilityIdentifier("guide-scope")
                     }
                 }
@@ -159,6 +159,10 @@ private struct GuidePage: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.top, 8)
+    }
+
+    private func wrapping(_ text: String) -> String {
+        typeSize.isAccessibilitySize ? text : GuideCopy.wrapping(text)
     }
 }
 

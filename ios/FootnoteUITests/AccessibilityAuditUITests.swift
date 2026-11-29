@@ -1,4 +1,5 @@
 import SQLite3
+import Vision
 import XCTest
 
 /// Roadmap Q1: Apple's accessibility audit (contrast, element descriptions, hit regions,
@@ -224,7 +225,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         let refusals = checksRefusals ? try AuditFixture.approvedRefusals() : [:]
         var unseenRefusals = Set(refusals.keys)
         let usesLegacyFilters = screen.readyButton == nil
-        let guideCopy = try screen.guidePage.map { try self.guideCopy(in: app, page: $0, language: language) }
+        let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
+        let guideTail = language == "en" && size != nil
+            ? screen.guidePage.map { $0 == 1 ? "offline" : "advice" }
+            : nil
+        var foundGuideTail = false
 
         func auditPass(_ pass: Int) throws {
             waitForStillScreen(app)
@@ -237,17 +242,20 @@ final class AccessibilityAuditUITests: XCTestCase {
                 XCTAssertTrue(label.contains(expected.plain), "\(config): explanation for \(key): \(label)")
                 return false
             }
+            if let guideScroll, let guideTail {
+                foundGuideTail = try guideTailIsVisible(guideTail, in: app, scroll: guideScroll)
+            }
             try audit(app, config, pass: pass, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
         }
         sleep(1)
         try auditPass(0)
-        let swipes = guideCopy == nil ? screen.swipes : 5
+        let swipes = guideTail != nil ? 5 : (guideScroll != nil && size != nil ? 2 : screen.swipes)
         for pass in 1..<(swipes + 1) {
             if checksRefusals && unseenRefusals.isEmpty { break }
-            if let guideCopy {
-                if guideEndIsVisible(guideCopy) { break }
-                dragUp(in: guideCopy.scroll)
+            if let guideScroll {
+                if foundGuideTail { break }
+                dragUp(in: guideScroll)
             } else if checksRefusals {
                 dragUp(in: app.windows.firstMatch)
             } else {
@@ -258,8 +266,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             try auditPass(pass)
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
-        if let guideCopy {
-            XCTAssertTrue(guideEndIsVisible(guideCopy), "\(config): did not reach the end of the guide copy")
+        if let guideTail {
+            XCTAssertTrue(foundGuideTail, "\(config): missing the last word of the guide copy: \(guideTail)")
         }
     }
 
@@ -269,24 +277,34 @@ final class AccessibilityAuditUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
-    private typealias GuideCopyElements = (scroll: XCUIElement, tail: XCUIElement)
-
-    @MainActor private func guideCopy(in app: XCUIApplication, page: Int, language: String) throws -> GuideCopyElements {
+    @MainActor private func guideScroll(in app: XCUIApplication, page: Int, language: String) throws -> XCUIElement {
         let predicate = page == 1
             ? NSPredicate(format: "identifier == %@", "guide-scope")
             : NSPredicate(format: "label BEGINSWITH %@", language == "ko" ? "모든" : "Figures come")
         let tail = app.staticTexts.matching(predicate).firstMatch
         XCTAssertTrue(tail.waitForExistence(timeout: 10))
-        let scroll = try XCTUnwrap(app.scrollViews.containing(predicate).allElementsBoundByIndex.min {
+        return try XCTUnwrap(app.scrollViews.containing(predicate).allElementsBoundByIndex.min {
             $0.frame.height < $1.frame.height
         }, "Guide page \(page) text scroll view")
-        return (scroll, tail)
     }
 
-    @MainActor private func guideEndIsVisible(_ copy: GuideCopyElements) -> Bool {
-        let bottom = copy.tail.frame.maxY
-        let viewport = copy.scroll.frame
-        return bottom > viewport.minY && bottom < viewport.maxY
+    /// The accessibility frames stay at their initial positions as the guide scrolls.
+    @MainActor private func guideTailIsVisible(_ word: String, in app: XCUIApplication,
+                                              scroll: XCUIElement) throws -> Bool {
+        let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
+        let window = app.frame
+        let region = scroll.frame.intersection(window)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLanguages = ["en-US"]
+        request.regionOfInterest = CGRect(
+            x: (region.minX - window.minX) / window.width,
+            y: (window.maxY - region.maxY) / window.height,
+            width: region.width / window.width,
+            height: region.height / window.height)
+        try VNImageRequestHandler(cgImage: pixels).perform([request])
+        return (request.results ?? []).contains { observation in
+            observation.topCandidates(1).contains { $0.string.localizedCaseInsensitiveContains(word) }
+        }
     }
 
     /// Waits, up to ten seconds, until two screenshots half a second apart match. Under load
