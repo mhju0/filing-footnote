@@ -8,6 +8,17 @@ struct FilingPageView: View {
     let store: BundleStore
     let page: FilingPage
     let labels: FactLabels
+    /// The summary lines whose source sentence is open (D122).
+    @State private var openSources: Set<Int>
+
+    init(store: BundleStore, page: FilingPage, labels: FactLabels) {
+        self.store = store
+        self.page = page
+        self.labels = labels
+        _openSources = State(initialValue: Language.allCases.reduce(into: []) {
+            $0.formUnion(SourcedSentenceRows.initiallyExpanded(page.sourcedSummaryLines($1).map(\.source)))
+        })
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -79,14 +90,15 @@ struct FilingPageView: View {
 
     @ViewBuilder private var sentences: some View {
         let lines = page.summaryLines(language)
+        let sourced = page.sourcedSummaryLines(language)
         Section {
             if lines.isEmpty {
                 InReviewRow()
             } else {
-                SourcedSentenceRows(lines: page.sourcedSummaryLines(language), filing: page.filing)
+                SourcedSentenceRows(lines: sourced, filing: page.filing, expanded: $openSources)
             }
         } header: {
-            SectionTitle(PageCopy.sentences(language))
+            SourcedSentencesHeader(title: PageCopy.sentences(language), lines: sourced, expanded: $openSources)
         } footer: {
             if !lines.isEmpty { SectionNote(text: PageCopy.howWritten(language)) }
         }

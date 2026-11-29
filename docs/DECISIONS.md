@@ -2626,3 +2626,22 @@ version or approved line changes, and no input key changes.
   filing block or pose as summary lines. The reviewer's system prompt does not change. Only
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
+
+## D122 · Lighter source rows: the sentence opens its source · 2026-11-29 (`PROPOSED`)
+
+From the 2026-11-29 UX audit (UX-11), awaiting the owner's approval. Changes how D101's
+source sentence is opened; what it shows when open is the same. The D-number is provisional
+and may be renumbered at merge.
+
+- Each summary line with a source is one button: the sentence, then a small Muted "출처 /
+  Source" mark and a `chevron.down` at its trailing edge that turns over when open. The
+  separate full-width "출처 문장 / Source sentence" row under every line is gone, so a
+  three-line card is about a third shorter. VoiceOver reads the sentence, then "출처 문장,
+  접힘 / Source sentence, Collapsed".
+- With two or more sourced lines, the "공시 내용 / What the filing says" header has one Pine
+  control, "출처 모두 보기 / Show all sources", which reads "출처 모두 접기 / Hide all
+  sources" once every source is open.
+- Audit check: the old chevron already rotated (right to down), the native iOS list
+  disclosure, so UX-11's "pushes a screen" reading is only half right. The weight problem
+  was real; `chevron.down` is used because the row now looks like text, not a navigation
+  row.

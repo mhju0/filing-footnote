@@ -18,4 +18,21 @@ struct SourceCopyTests {
             #expect(!hasDigit)
         }
     }
+
+    /// D122: the trailing mark on a sourced line and the header's one control for all lines.
+    @Test func lighterSourceRows() {
+        #expect(SourceCopy.mark(.ko) == "출처")
+        #expect(SourceCopy.mark(.en) == "Source")
+        #expect(SourceCopy.toggleAll(open: false, .ko) == "출처 모두 보기")
+        #expect(SourceCopy.toggleAll(open: true, .ko) == "출처 모두 접기")
+        #expect(SourceCopy.toggleAll(open: false, .en) == "Show all sources")
+        #expect(SourceCopy.toggleAll(open: true, .en) == "Hide all sources")
+    }
+
+    /// The lines "show all" opens are exactly the lines with a source.
+    @Test func showAllOpensTheSourcedLinesOnly() {
+        let sources: [LineSource?] = [.template, nil, .excerpts(["원문"], language: .ko)]
+        #expect(SourcedSentenceRows.sourcedIndices(sources) == [0, 2])
+        #expect(SourcedSentenceRows.initiallyExpanded(sources).isEmpty)
+    }
 }
