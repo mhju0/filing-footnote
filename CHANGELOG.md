@@ -12,6 +12,9 @@ the release bundle is not built and the walkthrough is not recorded.
 - README, AGENTS.md and DESIGN.md describe Filing Footnote. The Ledger visual
   system is replaced by the Pine, Saffron and Ink palette.
 - The macOS iOS job in CI runs only on manual dispatch.
+- CI builds the Mac app and runs FootnoteKit and FootnoteTests on pull requests that
+  touch `ios/` or `contracts/`; the backend job no longer runs again on `main` after a
+  merge, and skips its steps on documentation-only pull requests (D116).
 - README, `docs/ARCHITECTURE.md` and `docs/DEVELOPMENT.md` rewritten for
   Footnote; the Filing Digest versions moved to `docs/history/`.
 - Summaries run on Groq's free tier instead of Gemini (D68), with a source
