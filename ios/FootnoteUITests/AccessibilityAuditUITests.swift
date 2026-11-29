@@ -125,6 +125,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         AuditFixture.prepareDevice(for: self)
         let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
         let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
+        func recordFailure(_ message: String) {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = message
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTFail(message)
+        }
         for language in ["ko", "en"] {
             let app = about.launch(language: language, size: Self.accessibilityXL, bundle: bundle)
             defer { app.terminate() }
@@ -136,15 +143,13 @@ final class AccessibilityAuditUITests: XCTestCase {
                 app.swipeUp(velocity: .fast)
             }
             guard reopen.isHittable else {
-                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-                attachment.name = "About footer off screen in \(language)"
-                attachment.lifetime = .keepAlways
-                add(attachment)
-                XCTFail("About footer is off screen in \(language)")
+                recordFailure("About footer is off screen in \(language)")
                 continue
             }
             reopen.tap()
-            XCTAssertTrue(app.buttons["guide-next"].waitForExistence(timeout: 5), language)
+            if !app.buttons["guide-next"].waitForExistence(timeout: 5) {
+                recordFailure("The Guide did not open from About in \(language)")
+            }
         }
     }
 
