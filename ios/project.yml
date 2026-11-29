@@ -26,6 +26,8 @@ targets:
     platform: auto
     supportedDestinations: [iOS, macOS]
     sources:
+      # Includes Footnote/PrivacyInfo.xcprivacy, which XcodeGen puts in the Resources phase:
+      # the app's privacy manifest (no tracking, no collected data, UserDefaults reason CA92.1).
       - path: Footnote
         excludes:
           # A development bundle copied here by hand; the build phase below copies it.
@@ -55,12 +57,20 @@ targets:
             echo "note: no data bundle at ios/Footnote/Resources/footnote.sqlite; using the FootnoteKit test fixture"
           fi
           if [ "${CONFIGURATION}" = "Release" ]; then
-            unapproved="$(/usr/bin/sqlite3 -readonly "$source" 'SELECT allow_unapproved FROM build_meta' 2>&1)" || {
-              echo "error: cannot read build_meta from $source: $unapproved"
+            meta="$(/usr/bin/sqlite3 -readonly -separator ' ' "$source" 'SELECT allow_unapproved, preview FROM build_meta' 2>&1)" || {
+              echo "error: cannot read build_meta from $source: $meta"
               exit 1
             }
+            read -r unapproved preview <<< "$meta"
             if [ "$unapproved" != "0" ]; then
               echo "error: $source is a development bundle (allow_unapproved=$unapproved); a Release build ships only owner-approved summaries"
+              exit 1
+            fi
+            # A preview leaves out filings without approved summaries (D90); only an internal
+            # TestFlight build (FOOTNOTE_CHANNEL=testflight, set by ios/scripts/testflight.sh)
+            # may carry one.
+            if [ "$preview" != "0" ] && [ "${FOOTNOTE_CHANNEL}" != "testflight" ]; then
+              echo "error: $source is a preview bundle (preview=$preview); only FOOTNOTE_CHANNEL=testflight accepts one, this build is ${FOOTNOTE_CHANNEL}"
               exit 1
             fi
           fi
@@ -70,6 +80,10 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Footnote
+        # appstore or testflight. Only testflight accepts a preview bundle, in the copy phase
+        # above and at launch (FOOTNOTE_CHANNEL_testflight, BundleStore.requireRelease).
+        FOOTNOTE_CHANNEL: appstore
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOOTNOTE_CHANNEL_$(FOOTNOTE_CHANNEL)
         PRODUCT_BUNDLE_IDENTIFIER: com.filingfootnote.footnote
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Footnote

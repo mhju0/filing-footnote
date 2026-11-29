@@ -39,6 +39,23 @@ struct AppBundleTests {
         }
     }
 
+    /// A release gate refuses a preview bundle unless the build is for TestFlight
+    /// (`FOOTNOTE_CHANNEL=testflight`); this test build is the default appstore channel.
+    @Test func releaseGateRefusesAPreviewBundleOutsideTestFlight() throws {
+        #expect(!Library.allowsPreview)
+        let preview = try FilingPageTests.edited("UPDATE build_meta SET allow_unapproved = 0, preview = 1;")
+        guard case .failed(let error) = Library.load(url: preview, labels: .bundled, requireRelease: true) else {
+            Issue.record("a preview bundle passed the appstore release gate")
+            return
+        }
+        #expect(error == .previewBundle)
+        guard case .ready = Library.load(url: preview, labels: .bundled, requireRelease: true,
+                                         allowingPreview: true) else {
+            Issue.record("a TestFlight build refused a preview bundle")
+            return
+        }
+    }
+
     /// Every fact key in the bundled file has a Korean and an English name from the contract.
     @Test func everyFactHasALabel() throws {
         let labels = FactLabels.bundled

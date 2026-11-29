@@ -134,13 +134,25 @@ struct BundleStoreTests {
         #expect(throws: Never.self) { try release.requireRelease() }
     }
 
-    /// D90: a preview has allow_unapproved = 0 and preview = 1, so a release app build opens it.
-    @Test func aPreviewBundleIsReadAndPassesTheReleaseGate() throws {
+    /// D90: a preview has allow_unapproved = 0 and preview = 1. It opens, but the release gate
+    /// passes it only for an internal TestFlight build (ENG-05).
+    @Test func aPreviewBundlePassesTheReleaseGateOnlyForTestFlight() throws {
         let url = try Self.editedCopy("UPDATE build_meta SET allow_unapproved = 0, preview = 1")
         let preview = try BundleStore(contentsOf: url)
         #expect(preview.meta.preview)
         #expect(!preview.meta.allowUnapproved)
-        #expect(throws: Never.self) { try preview.requireRelease() }
+        #expect(throws: BundleError.previewBundle) { try preview.requireRelease() }
+        #expect(throws: BundleError.previewBundle) { try preview.requireRelease(allowingPreview: false) }
+        #expect(throws: Never.self) { try preview.requireRelease(allowingPreview: true) }
+    }
+
+    /// TestFlight still refuses a development bundle, and a release bundle passes either way.
+    @Test func allowingPreviewStillRefusesADevelopmentBundle() throws {
+        #expect(throws: BundleError.developmentBundle) { try store.requireRelease(allowingPreview: true) }
+        let url = try Self.editedCopy("UPDATE build_meta SET allow_unapproved = 0, preview = 0")
+        let release = try BundleStore(contentsOf: url)
+        #expect(throws: Never.self) { try release.requireRelease(allowingPreview: false) }
+        #expect(throws: Never.self) { try release.requireRelease(allowingPreview: true) }
     }
 
     /// A preview leaves unapproved glossary entries out; every glossary lookup is optional.

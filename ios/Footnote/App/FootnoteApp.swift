@@ -75,10 +75,22 @@ enum Library: Sendable {
         !isDebugBuild || arguments.contains("-FootnoteRequireRelease")
     }
 
-    static func load(url: URL, labels: FactLabels, requireRelease: Bool) -> Library {
+    /// True only in a build made with `FOOTNOTE_CHANNEL=testflight` (ios/scripts/testflight.sh):
+    /// the one channel whose release gate accepts a preview bundle (D90).
+    static let allowsPreview: Bool = {
+        #if FOOTNOTE_CHANNEL_testflight
+        true
+        #else
+        false
+        #endif
+    }()
+
+    static func load(
+        url: URL, labels: FactLabels, requireRelease: Bool, allowingPreview: Bool = allowsPreview
+    ) -> Library {
         do {
             let store = try BundleStore(contentsOf: url)
-            if requireRelease { try store.requireRelease() }
+            if requireRelease { try store.requireRelease(allowingPreview: allowingPreview) }
             return .ready(store, labels)
         } catch {
             return .failed(error)

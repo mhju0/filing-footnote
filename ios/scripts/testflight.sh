@@ -5,11 +5,13 @@
 #   FOOTNOTE_TEAM=<team id> ios/scripts/testflight.sh <path/to/footnote.sqlite>
 #
 # The bundle must be a release or preview bundle (`make data` / `make data-preview`); the
-# Release build phase refuses a development bundle. Signing is automatic: Xcode must be signed
-# in to the team's Apple ID (Settings > Accounts), and -allowProvisioningUpdates lets it create
-# the distribution certificate and profile. The App Store Connect app record for
-# com.filingfootnote.footnote must exist before the first upload. The team id is passed in,
-# not committed. The build number is the UTC time, so every upload is new.
+# Release build phase refuses a development bundle. FOOTNOTE_CHANNEL=testflight is what lets
+# this build carry a preview bundle; any other Release build refuses one. Signing is
+# automatic: Xcode must be signed in to the team's Apple ID (Settings > Accounts), and
+# -allowProvisioningUpdates lets it create the distribution certificate and profile. The App
+# Store Connect app record for com.filingfootnote.footnote must exist before the first
+# upload. The team id is passed in, not committed. The build number is the UTC time, so every
+# upload is new.
 set -euo pipefail
 
 team="${FOOTNOTE_TEAM:?set FOOTNOTE_TEAM to the Apple developer team id}"
@@ -41,7 +43,7 @@ xcodebuild archive \
   -destination 'generic/platform=iOS' -archivePath "$work/Footnote.xcarchive" \
   -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic \
-  CURRENT_PROJECT_VERSION="$build_number" FOOTNOTE_BUNDLE="$bundle"
+  CURRENT_PROJECT_VERSION="$build_number" FOOTNOTE_BUNDLE="$bundle" FOOTNOTE_CHANNEL=testflight
 
 xcodebuild -exportArchive \
   -archivePath "$work/Footnote.xcarchive" -exportPath "$work/export" \

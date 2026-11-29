@@ -97,8 +97,9 @@ owner has approved what it contains. The gates, in order:
    fails the guard. Without `--allow-unapproved` (a release, the default) it also refuses
    when a filing in scope lacks approved summaries in both languages, when an approval's
    input hash no longer matches its source text, prompt, model and lexicon, when any glossary
-   entry is unapproved, when either prompt version is `none`, or when a prior-year figure
-   cannot be checked against its own year's report (`restatement_unchecked`). A development
+   entry is unapproved, when either prompt version is `none`, when a prior-year figure
+   cannot be checked against its own year's report (`restatement_unchecked`), or when
+   tracked files differ from HEAD (a `-dirty` source revision, D115). A development
    build skips stale approvals and lists them in its report.
 2. `python -m app.build.verify <file> --pinned <dir> --release` checks a finished file on its
    own: it recomputes the fingerprint, re-reads every figure and fact, runs the guard on every
@@ -106,9 +107,12 @@ owner has approved what it contains. The gates, in order:
    re-check glossary rows (D81). It also reads the faithfulness report: every summary line
    needs a current record, and with the default policy an unsupported line blocks unless the
    owner accepted it (D97).
-3. The Xcode build phase fails a Release build with no bundle or with a development bundle.
-4. At launch a release build calls `BundleStore.requireRelease()`, which throws for a
-   development bundle; the app then shows an error screen instead of the data.
+3. The Xcode build phase fails a Release build with no bundle or with a development bundle,
+   and with a preview bundle unless the build setting `FOOTNOTE_CHANNEL` is `testflight`
+   (set by `ios/scripts/testflight.sh`, D115).
+4. At launch a release build calls `BundleStore.requireRelease(allowingPreview:)`, which
+   throws for a development bundle, and for a preview outside a testflight build; the app
+   then shows an error screen instead of the data.
 
 ## Tests
 

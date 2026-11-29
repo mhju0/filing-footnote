@@ -1519,6 +1519,7 @@ Roadmap I11 (board 15; in v0.1 since D88). Decided by the lead under the owner's
   export refuses it until then.
 
 ## D90 · Preview bundle for internal TestFlight, and the bundle's schema 4 · 2026-11-20 (`PROPOSED`)
+*Partly superseded by D115 (a Release app build opens a preview only on the testflight channel).*
 
 Decided by the lead under the owner's delegation. The owner on 2026-11-20: "add preview bundle".
 
@@ -2463,3 +2464,33 @@ stay in the release.
 - **Result** (as-of 2026-11-19, the build database). A release refused for the four annual
   reports above before this decision. With the list it builds and passes `verify --release`,
   with no filing lacking approved summaries; the four reports ship with all their figures.
+
+## D115 · Release safety: privacy manifest, TestFlight-only previews, clean-tree releases, pinned prompts · 2026-11-29
+
+Fixes from the 2026-11-29 engineering audit (ENG-01, ENG-05, ENG-15, ENG-11), made by the
+lead under the owner's delegation. No summary, prompt, word list or approved row changes.
+
+- **Privacy manifest (ENG-01).** `ios/Footnote/PrivacyInfo.xcprivacy` declares no tracking,
+  no tracking domains, no collected data, and one required-reason API: `UserDefaults` with
+  reason `CA92.1` (the app reads and writes its own settings: language, the guide and the
+  tips). XcodeGen puts it in the app's Resources phase through the `Footnote` source path.
+- **Previews only on TestFlight (ENG-05; partly supersedes D90).** D90 left
+  `BundleStore.requireRelease()` unchanged, so any Release build opened a preview bundle.
+  The app target now has a build setting `FOOTNOTE_CHANNEL`, `appstore` by default.
+  `ios/scripts/testflight.sh` sets `testflight`. The Release copy phase refuses a bundle with
+  `build_meta.preview = 1` unless the channel is `testflight`, and the app is compiled with
+  `FOOTNOTE_CHANNEL_<channel>`, so `requireRelease(allowingPreview:)` passes a preview only
+  in a testflight build. A development bundle is refused on every channel, as before. A
+  refused preview shows the existing development-bundle error text; no new wording.
+- **Clean tree for a release (ENG-15).** `export` without `--source-revision` records
+  `git rev-parse HEAD` plus `-dirty` when a tracked file differs from HEAD, staged or not;
+  untracked files do not count. A release build refuses a `-dirty` revision before it reads
+  the database. A development build or a preview records it and goes on.
+  `--source-revision` still overrides the revision (the tests use it); a value ending in
+  `-dirty` is refused for a release in the same way.
+- **Pinned prompts (ENG-11).** The cache key hashes the version labels, not the prompt
+  text. `backend/tests/test_prompt_pins.py` pins the SHA-256 of every rendered system prompt
+  (the general event prompt, each event category with its own guidance, each annual
+  section), every response schema and the source message layout, next to `PROMPT_VERSION`,
+  `EVENT_PROMPT_VERSION` and the lexicon version. Any change to those texts fails the test
+  until a version is bumped and the pins are updated. It passes on today's prompts unchanged.
