@@ -97,7 +97,7 @@ Details:
   half-year and quarterly reports never carry it, and the Companies list shows no tag (D98).
 - Notices row: "안내 공시 N건 / N notices", counting notices filed in the same span as
   the listed filings; hidden when there are none.
-- Filing page order is fixed for every type: sentences, then numbers, then the original. The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
+- Filing page order: sentences, then numbers, then the original. Results, dividend and buyback filings put the numbers first, above the sentences (D126). The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
 - Source sentence (D101, D122): the summary line itself opens its source sentence; a small
   Muted "출처 / Source" mark and a `chevron.down` that turns over sit at its trailing edge,
   closed by default. With two or more sourced lines, the section header has one Pine
@@ -168,16 +168,20 @@ Details:
 Owner picks of 2026-11-26 (first-run guide and tips study: q1 A, style D, reopen A,
 tips E, timing B). The copy is the owner's and is not reworded.
 
-- Guide: four pages, shown once on the very first launch, over 기업 / Companies. A
-  full-screen cover on iPhone, a form sheet on iPad, a 520 × 620 sheet on Mac. Pages 1, 2
-  and 4 are an SF Symbol in a Tint square, a title and a body; page 3 shows the real
-  company page, drawn by the app's own views at a fixed text size and scaled down, so it
-  follows the language, the appearance and the data. Every page has the globe language
+- Guide: two pages since D128 (four before), shown once on the very first launch, over
+  기업 / Companies. A full-screen cover on iPhone, a form sheet on iPad, a 520 × 620 sheet
+  on Mac. Page one shows the real company page and page two a figure with the filing it
+  came from, both drawn by the app's own views at a fixed text size from the bundle, so
+  they follow the language, the appearance and the data. The art is pinned at the top;
+  the title and body sit under it, and page one adds a line on what the app covers ("한국과
+  미국 기업 N곳의 공시를 인터넷 없이 읽을 수 있어요."). The copy reuses the approved pages: page
+  one is p1's title over p3's body, page two is p2. Every page has the globe language
   button at the top leading edge (D124) and 건너뛰기 / Skip at the top trailing edge (Esc on a keyboard), page dots (one adjustable VoiceOver element,
-  "페이지 2/4"), and a full-width Pine button: 다음 / Next, then 시작하기 / Get started.
+  "페이지 1/2"), and a full-width Pine button: 다음 / Next, then 시작하기 / Get started.
   iPhone and iPad swipe between pages; ← and → work with a keyboard. Pages slide; with
-  Reduce Motion, Next, the dots and the arrow keys change pages without animation. At accessibility sizes
-  the page scrolls and the button stays pinned.
+  Reduce Motion, Next, the dots and the arrow keys change pages without animation. At
+  accessibility sizes the art is left out, the text scrolls with its scroll bar shown and
+  flashed when the page appears, and the button stays pinned.
 - Skip, Get started and closing the sheet mark the guide seen; quitting the app mid-guide
   does not. It reopens from "Footnote 안내 다시 보기 / Show the Footnote guide again", the
   last row of 용어 / Glossary, and from Help ▸ Footnote 안내 / Footnote Guide.

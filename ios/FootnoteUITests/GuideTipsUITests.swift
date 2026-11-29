@@ -33,7 +33,8 @@ final class GuideTipsUITests: XCTestCase {
         XCTAssertTrue(guide.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["guide-skip"].exists)
         XCTAssertTrue(text("공시를 쉬운 말로", in: app).exists)
-        XCTAssertEqual(identified("guide-dots", in: app).label, "페이지 1/4")
+        XCTAssertEqual(identified("guide-dots", in: app).label, "페이지 1/2")
+        XCTAssertTrue(identified("guide-scope", in: app).exists)
 
         // Skip ends it and lands on the app.
         app.buttons["guide-skip"].tap()
@@ -51,12 +52,10 @@ final class GuideTipsUITests: XCTestCase {
         if !row.isHittable { app.swipeUp() }
         row.tap()
         XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 5))
-        for page in 2...4 {
-            app.buttons["guide-next"].tap()
-            XCTAssertTrue(app.buttons["guide-skip"].exists)
-            XCTAssertTrue(identified("guide-dots", in: app).waitForLabel("페이지 \(page)/4"))
-        }
-        XCTAssertTrue(text("소식과 용어", in: app).exists)
+        app.buttons["guide-next"].tap()
+        XCTAssertTrue(app.buttons["guide-skip"].exists)
+        XCTAssertTrue(identified("guide-dots", in: app).waitForLabel("페이지 2/2"))
+        XCTAssertTrue(text("숫자는 공시에서 그대로", in: app).exists)
         XCTAssertFalse(app.buttons["guide-next"].exists)
         app.buttons["guide-start"].tap()
         XCTAssertTrue(identified("guide", in: app).waitForNonExistence(timeout: 5))
