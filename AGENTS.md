@@ -1,6 +1,8 @@
 # filing-footnote
 Filing Footnote v0.1: neutral, figure-exact summaries of company filings. `PRODUCT.md` is product truth and outranks every other document. The code is still Filing Digest's backend and iPhone app until Footnote replaces it piece by piece.
 
+Execution: LOCAL
+
 ## Layout
 - `backend/`: Python 3.11 backend (`app/`, `db/init.sql`, `db/migrations/`, `tests/`)
 - `ios/`: `Footnote.xcodeproj` (generated from `ios/project.yml`), `FootnoteKit` Swift package
