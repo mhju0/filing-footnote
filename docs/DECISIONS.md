@@ -2626,3 +2626,23 @@ version or approved line changes, and no input key changes.
   filing block or pose as summary lines. The reviewer's system prompt does not change. Only
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
+
+## D120 · A two-page first-run guide · 2026-11-29 (`PROPOSED`)
+
+Design direction from the 2026-11-29 UX review (UX-09), awaiting the owner. It changes D104's
+four pages; owner pick d8 C (intro pages on first launch, dismissible tips) stands.
+
+- **Two pages.** Page one shows the live company page, scaled down; page two shows one
+  figure as the figure screen states it, with the filing it came from ("출처: … · … 공시").
+  Both are drawn by the app's own views from the bundle. The news and glossary page goes:
+  those tabs are on screen, and the news tip covers the filter.
+- **Copy.** No approved sentence is reworded: page one is p1's title "공시를 쉬운 말로 /
+  Company filings in plain words" over p3's body, page two is p2 as approved. p1's body and
+  p4 are dropped. One new line under page one's body, proposed: "한국과 미국 기업 N곳의 공시를
+  인터넷 없이 읽을 수 있어요. / Filings from N companies in Korea and the US, readable
+  offline." N is the bundle's company count.
+- **Layout.** The art is pinned at the top instead of centred with the text. The title and
+  body scroll under it; at accessibility sizes the scroll bar is shown and flashes when a
+  page appears, so the cut-off text reads as more to scroll.
+- The D-number is provisional: other open pull requests may take it first.
+

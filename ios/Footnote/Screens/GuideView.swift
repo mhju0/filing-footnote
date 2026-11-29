@@ -1,9 +1,9 @@
 import FootnoteKit
 import SwiftUI
 
-/// The first-run guide (owner picks q1 A and D): four pages, text with an SF Symbol in a
-/// Tint square, and page 3 shows the real company page scaled down. Skip on every page,
-/// page dots, Next, and 시작하기 / Get started on the last page. A full-screen cover on
+/// The first-run guide (owner picks q1 A and D; two pages since D120): the real company page
+/// scaled down, then a figure with its source, each over its title and body. Skip on every
+/// page, page dots, Next, and 시작하기 / Get started on the last page. A full-screen cover on
 /// iPhone, a fixed-size sheet on iPad and Mac (`GuidePresentation`).
 struct GuideView: View {
     @Environment(\.language) private var language
@@ -74,7 +74,7 @@ struct GuideView: View {
     }
 
     /// One dot per page; a dot jumps to its page. VoiceOver reads the dots as one adjustable
-    /// element: "페이지 2/4".
+    /// element: "페이지 1/2".
     private var dots: some View {
         HStack(spacing: 0) {
             ForEach(pages.indices, id: \.self) { index in
@@ -108,50 +108,110 @@ struct GuideView: View {
     }
 }
 
-/// One page: the symbol or the company page preview, the title, the body. At large text
-/// sizes the page scrolls and Next stays pinned below it.
+/// One page: the art pinned at the top, then the title and the body (D120). At large text
+/// sizes the text scrolls under the art, its scroll bar shown and flashed when the page
+/// appears, and Next stays pinned below it.
 private struct GuidePage: View {
     @Environment(\.language) private var language
     let store: BundleStore
     let page: GuideCopy.Page
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(spacing: 20) {
-                    if let symbol = page.symbol {
-                        Image(systemName: symbol)
-                            .font(.system(size: 34, weight: .regular))
-                            .foregroundStyle(Theme.pine)
-                            .frame(width: 72, height: 72)
-                            .background(Theme.tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .accessibilityHidden(true)
-                    } else {
-                        CompanyPreview(store: store)
-                    }
-                    VStack(spacing: 10) {
-                        Text(words: GuideCopy.wrapping(page.title(language)))
-                            .font(.title2.bold())
-                            .foregroundStyle(Theme.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(words: GuideCopy.wrapping(page.body(language)))
-                            .font(.body)
-                            .foregroundStyle(Theme.muted)
-                    }
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 440)
-                }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+        VStack(spacing: 16) {
+            switch page.art {
+            case .companyPage: CompanyPreview(store: store)
+            case .figureSource: FigureSourcePreview(store: store)
             }
+            ScrollView {
+                VStack(spacing: 10) {
+                    Text(words: GuideCopy.wrapping(page.title(language)))
+                        .font(.title2.bold())
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(words: GuideCopy.wrapping(page.body(language)))
+                        .font(.body)
+                        .foregroundStyle(Theme.muted)
+                    if page.art == .companyPage {
+                        Text(words: GuideCopy.wrapping(GuideCopy.scope(companies: store.companies.count, language)))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.muted)
+                            .padding(.top, 4)
+                            .accessibilityIdentifier("guide-scope")
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 440)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.visible)
+            .scrollIndicatorsFlash(onAppear: true)
             .scrollBounceBehavior(.basedOnSize)
         }
+        .padding(.top, 8)
     }
 }
 
-/// Page 3: the real company page, drawn by the app's own views at a fixed text size and
+/// Page two: one figure, as the figure screen shows it, with the filing it came from. Drawn
+/// by the app's own parts at a fixed text size from the first company with a yearly figure,
+/// so it follows the language, the appearance and the data. A picture: VoiceOver reads the page's
+/// text instead.
+private struct FigureSourcePreview: View {
+    @Environment(\.language) private var language
+    let store: BundleStore
+
+    /// The newest revenue (else the first metric with a figure) of the first such company.
+    private var figure: (page: FigurePage, current: Figure, source: Filing)? {
+        for company in store.companies {
+            let figures = store.figures.filter { $0.companyID == company.id }
+            for metric in [ReportedMetric.revenue] + ReportedMetric.allCases {
+                guard let year = figures.filter({ $0.metric == metric }).map(\.fiscalYear).max(),
+                      let page = FigurePage(store: store, companyID: company.id, metric: metric, fiscalYear: year),
+                      let current = page.current, let source = page.source(of: current)
+                else { continue }
+                return (page, current, source)
+            }
+        }
+        return nil
+    }
+
+    var body: some View {
+        if let figure {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(words: PageCopy.figureContext(
+                    figure.page.company, basis: figure.page.basis, fiscalYear: figure.page.fiscalYear, language))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                Text(words: figure.page.metric.name(language))
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.ink)
+                BigValue(text: PageCopy.headline(figure.current, language))
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 6)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "doc.text")
+                        .foregroundStyle(Theme.pine)
+                    Text(words: PageCopy.source(figure.source, language))
+                        .foregroundStyle(Theme.ink)
+                }
+                .font(.footnote)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
+            .frame(width: 300, alignment: .leading)
+            .background(Theme.surface, in: shape)
+            .overlay { shape.strokeBorder(Theme.line) }
+            .dynamicTypeSize(.large)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+}
+
+/// Page one: the real company page, drawn by the app's own views at a fixed text size and
 /// scaled down, so it always matches the language, the appearance and the data. It is a
 /// picture: no taps, no tips, and VoiceOver reads the page's text instead.
 private struct CompanyPreview: View {
