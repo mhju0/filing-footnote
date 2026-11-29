@@ -29,7 +29,7 @@ struct SourcedSentenceRows: View {
 
     /// The lines open at launch. Debug builds only: `-FootnoteSources open` starts every
     /// disclosure open, so the screenshot script can capture the excerpts.
-    static func initiallyExpanded(_ sources: [LineSource?]) -> Set<Int> {
+    nonisolated static func initiallyExpanded(_ sources: [LineSource?]) -> Set<Int> {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-FootnoteSources"), index + 1 < arguments.count,
@@ -42,7 +42,7 @@ struct SourcedSentenceRows: View {
     }
 
     /// The indices of the lines that have a source, given each line's source.
-    static func sourcedIndices(_ sources: [LineSource?]) -> Set<Int> {
+    nonisolated static func sourcedIndices(_ sources: [LineSource?]) -> Set<Int> {
         Set(sources.indices.filter { sources[$0] != nil })
     }
 }
