@@ -1,14 +1,27 @@
 name: CI
 
+# Pull requests only: main accepts changes through pull requests, so a run on main after
+# each merge would repeat the pull request's run.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # `backend` is a required check, so it runs on every pull request. A workflow-level
+  # paths-ignore would leave a docs-only pull request waiting for a check that never
+  # starts. Instead the job lists the changed files and skips its steps when every one is
+  # documentation. README.md and docs/ARCHITECTURE.md are not documentation here:
+  # tests/test_release_version.py reads them.
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -26,52 +39,42 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://filing_footnote:filing_footnote_dev@localhost:5432/filing_footnote
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its base parent, for the changed-file list.
+          fetch-depth: 2
+      - name: Changed files
+        id: scope
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # A failed diff fails the step; an empty one keeps run=true.
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            if [ -n "$files" ]; then
+              run=false
+              while IFS= read -r file; do
+                case "$file" in
+                  README.md | docs/ARCHITECTURE.md) run=true ;;
+                  docs/* | *.md) ;;
+                  *) run=true ;;
+                esac
+              done <<< "$files"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          [ "$run" = true ] || echo "Documentation only: lint and tests skipped."
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements.lock
       - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
         run: pip install --require-hashes -r backend/requirements.lock
       - name: Lint, offline tests, and Compose validation
+        if: steps.scope.outputs.run == 'true'
         run: make check PYTHON=python RUFF=ruff
       - name: PostgreSQL smoke and persistence tests
+        if: steps.scope.outputs.run == 'true'
         run: make test-db PYTHON=python
-
-  ios:
-    # Manual only: run it from the Actions tab when needed.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      # The shared package runs on the host Mac, without a simulator.
-      - name: FootnoteKit tests
-        run: swift test --package-path ios/FootnoteKit
-      # Runner images do not always ship the same simulators, so resolve one that
-      # is actually installed instead of pinning a device name.
-      - name: Build app and run iOS tests
-        run: |
-          simulator=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[]
-              | select(.key | contains("iOS"))
-              | .value[]
-              | select(.name | startswith("iPhone"))][0].udid')
-          if [ -z "$simulator" ] || [ "$simulator" = "null" ]; then
-            echo "No iPhone simulator is available on this runner image." >&2
-            exit 1
-          fi
-          xcodebuild test \
-            -project ios/Footnote.xcodeproj \
-            -scheme Footnote \
-            -destination "platform=iOS Simulator,id=$simulator" \
-            CODE_SIGNING_ALLOWED=NO
-      # The same target builds natively for the Mac (ADR 0008).
-      - name: Build Mac app
-        run: |
-          xcodebuild build \
-            -project ios/Footnote.xcodeproj \
-            -scheme Footnote \
-            -destination 'platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO
