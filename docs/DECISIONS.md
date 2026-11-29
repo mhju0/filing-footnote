@@ -2627,7 +2627,7 @@ version or approved line changes, and no input key changes.
   the reviewer reads this message: the generator's message and every input key are the same,
   and reviewer flags were never part of an approval.
 
-## D119 · iPhone and iPad layout fixes from the 2026-11-29 UX audit · 2026-11-29 (`PROPOSED`)
+## D124 · iPhone and iPad layout fixes from the 2026-11-29 UX audit · 2026-11-29 (`PROPOSED`)
 
 Layout fixes for findings UX-01, UX-03, UX-04, UX-07, UX-08 and UX-18 of the 2026-11-29
 consultant review. No new wording: every label shown already existed in the app.

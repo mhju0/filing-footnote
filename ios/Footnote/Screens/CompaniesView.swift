@@ -405,7 +405,7 @@ private struct CompanyMarketPicker: View {
 
 /// The sort as a toolbar menu (2026-11-26 review, issues 5 and 7): a native toolbar control,
 /// so it reads in light and dark and in an inactive Mac window. It shows the current order
-/// beside the symbol on the Mac and the symbol alone on iPhone (UX-07, D119).
+/// beside the symbol on the Mac and the symbol alone on iPhone (UX-07, D124).
 private struct CompanySortMenu: View {
     @Environment(\.language) private var language
     @Binding var sort: CompanySort
