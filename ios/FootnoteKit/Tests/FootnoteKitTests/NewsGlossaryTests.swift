@@ -174,7 +174,7 @@ struct LatestFilingTests {
 }
 
 /// 2026-11-26 review, issue 12: key terms first, then the dictionary. The refusal reasons
-/// moved to the About screen (D119).
+/// moved to the About screen (D130).
 @Suite("Glossary groups")
 struct GlossaryGroupTests {
     private static let rows = """
@@ -202,7 +202,7 @@ struct GlossaryGroupTests {
         #expect(keys.count == store.glossary(language: .ko).filter { !Glossary.isRefusal($0.termKey) }.count)
     }
 
-    /// D119: the refusal reasons are the About screen's, in `RefusalReason` order, and
+    /// D130: the refusal reasons are the About screen's, in `RefusalReason` order, and
     /// neither the glossary nor the Companies search finds them.
     @Test func refusalReasonsAreForTheAboutScreen() throws {
         let store = try Support.editedFixture(Self.rows)

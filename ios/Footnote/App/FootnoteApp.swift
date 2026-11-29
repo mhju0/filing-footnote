@@ -44,7 +44,7 @@ enum LanguageSeed {
 
 /// Help ▸ Footnote 안내 / Footnote Guide reopens the guide (owner pick q1 reopen A), in
 /// place of the system's empty Help item. The app menu's About item opens the About screen
-/// (D119) in place of the system's standard About panel.
+/// (D130) in place of the system's standard About panel.
 struct GuideCommands: Commands {
     let guide: GuideModel
     let about: AboutModel

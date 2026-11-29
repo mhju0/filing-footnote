@@ -80,7 +80,7 @@ final class FilingPagesUITests: XCTestCase {
         XCTAssertFalse(element("요약을 확인하고 있어요", in: app).exists)
         XCTAssertTrue(app.staticTexts["공시를 바탕으로 쓰고, 규칙과 원문으로 확인한 뒤 운영자가 승인한 문장이에요."].exists)
 
-        // D119: the link after the note opens 앱 정보 at its four steps.
+        // D130: the link after the note opens 앱 정보 at its four steps.
         let link = app.buttons["how-written-link"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         reveal(link, in: app)

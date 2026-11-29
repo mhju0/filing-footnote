@@ -47,7 +47,7 @@ final class GuideTipsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertFalse(identified("guide", in: app).exists)
 
-        // The glossary's last row opens 앱 정보, whose last row reopens it (D119); Next walks
+        // The glossary's last row opens 앱 정보, whose last row reopens it (D130); Next walks
         // the pages, Skip stays on each one, and the last page ends with 시작하기.
         if !row.isHittable { app.swipeUp() }
         row.tap()

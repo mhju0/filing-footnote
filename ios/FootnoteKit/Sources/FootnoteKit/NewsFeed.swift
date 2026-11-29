@@ -101,7 +101,7 @@ public enum Glossary {
 
     /// The reasons a comparison is refused (`refusal_<reason>`). They are app states, not
     /// terms, so the glossary and search leave them out and the About screen explains them
-    /// (D119, UX-14).
+    /// (D130, UX-14).
     public static func isRefusal(_ termKey: String) -> Bool { termKey.hasPrefix("refusal_") }
 
     /// The heading a term is filed under: its first Hangul consonant (`매출액` -> `ㅁ`), its
@@ -174,7 +174,7 @@ extension BundleStore {
     }
 
     /// The reasons a comparison is refused, in `RefusalReason` order, for the About screen
-    /// (D119). A reason the bundle has no entry for is left out.
+    /// (D130). A reason the bundle has no entry for is left out.
     public func refusalExplanations(language: Language) -> [GlossaryEntry] {
         RefusalReason.allCases.compactMap { reason in
             glossaryEntry(termKey: "refusal_" + reason.rawValue, language: language)

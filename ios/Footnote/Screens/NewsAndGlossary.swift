@@ -231,7 +231,7 @@ struct GlossaryView: View {
                     #endif
                 }
                 // The About screen opens from the end of the glossary, where the guide row was
-                // (owner pick q1 reopen A); the guide row is on that screen now (D119).
+                // (owner pick q1 reopen A); the guide row is on that screen now (D130).
                 if let about, !isSearching {
                     Section {
                         LinkRow(title: AboutCopy.openRow(language)) { about.open() }

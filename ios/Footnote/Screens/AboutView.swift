@@ -1,7 +1,7 @@
 import FootnoteKit
 import SwiftUI
 
-/// 앱 정보 / About (D119, UX-05, UX-14, UX-19): how a summary is made, the data and its
+/// 앱 정보 / About (D130, UX-05, UX-14, UX-19): how a summary is made, the data and its
 /// build, what the app does not do, the refusal reasons, and the guide again.
 struct AboutView: View {
     @Environment(\.language) private var language
@@ -68,7 +68,7 @@ struct AboutView: View {
                         }
                     }
                     // Owner pick q1 reopen A put this row at the end of the glossary; it moves here
-                    // with the rest of the app's own information (D119).
+                    // with the rest of the app's own information (D130).
                     Section {
                         LinkRow(title: GuideCopy.reopenRow(language)) { about.showGuide() }
                             .accessibilityIdentifier("guide-reopen")
@@ -201,7 +201,7 @@ struct AboutPresentation: ViewModifier {
     }
 }
 
-/// The muted line under a summary, then a link to the About screen (D119).
+/// The muted line under a summary, then a link to the About screen (D130).
 struct HowWrittenNote: View {
     @Environment(\.language) private var language
     @Environment(AboutModel.self) private var about: AboutModel?

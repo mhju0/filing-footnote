@@ -36,7 +36,7 @@ enum PageCopy {
         language("작년 숫자가 0 이하라 증가율을 계산하지 않아요", "Last year was zero or below, so there is no growth rate")
     }
 
-    /// D88, D119: how the sentences were written, naming the checks of the About screen. The
+    /// D88, D130: how the sentences were written, naming the checks of the About screen. The
     /// bundle does not say whether a sentence came from a template or a model, so the note
     /// covers both.
     static func howWritten(_ language: Language) -> String {

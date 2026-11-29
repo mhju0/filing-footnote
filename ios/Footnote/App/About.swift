@@ -1,7 +1,7 @@
 import FootnoteKit
 import SwiftUI
 
-/// The About screen's presentation (D119, UX-05). It opens as a sheet from the last row of
+/// The About screen's presentation (D130, UX-05). It opens as a sheet from the last row of
 /// 용어 / Glossary, from the link under every summary and, on the Mac, from the app menu.
 /// "Show the guide again" closes it first, then opens the guide once the sheet is gone.
 @MainActor @Observable final class AboutModel {
@@ -27,7 +27,7 @@ import SwiftUI
     }
 }
 
-/// The About screen's copy, proposed for the owner's approval (D119). No digit appears in
+/// The About screen's copy, approved by the owner on 2026-11-30 (D130). No digit appears in
 /// the fixed text; the date and the version come from the bundle and the app.
 enum AboutCopy {
     static func title(_ language: Language) -> String { language("앱 정보", "About") }

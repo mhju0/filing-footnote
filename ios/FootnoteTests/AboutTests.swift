@@ -2,7 +2,7 @@ import FootnoteKit
 import Testing
 @testable import Footnote
 
-/// 앱 정보 / About (D119).
+/// 앱 정보 / About (D130).
 @MainActor
 @Suite("About screen")
 struct AboutTests {
