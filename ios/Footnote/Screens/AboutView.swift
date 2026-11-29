@@ -120,7 +120,8 @@ struct AboutView: View {
     nonisolated static func phrases(_ line: String) -> [String] {
         let parts = line.components(separatedBy: Titles.separator)
         guard parts.count == 2 else { return [line] }
-        return [parts[0] + Titles.separator.trimmingCharacters(in: .whitespaces), parts[1]]
+        // Drop only the trailing space: the no-break space before the dot stays.
+        return [parts[0] + Titles.separator.dropLast(), parts[1]]
     }
 
     /// `0.5.2 (1)`: the marketing version and the build number from the app's Info.plist.
