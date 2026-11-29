@@ -2102,6 +2102,7 @@ and the same fixed sentences.
   (dark), and are now filtered as `summary-card-word`.
 
 ## D109 · Owner-excluded filings, and `dart:20261030800867` left out · 2026-11-27
+*Partly superseded by D113 (the list gains five event filings decided 2026-11-29).*
 
 The owner decided on 2026-11-26 (D100) that `dart:20261030800867`, Hyundai Motor's
 clarification filing (풍문또는보도에대한해명), gets no summary and no more regeneration tries.
@@ -2386,3 +2387,36 @@ entry adds to it.
   cache key changes. All 438 approved rows and the nine round-3 cards give the same result
   under the old and the new guard, with no source and with a source that holds every label
   in their lines. No approved line contains a digit, so no label opens `dated_future` for them.
+
+## D113 · Round-4 approvals, and five event filings left out of the release · 2026-11-29 (`ACCEPTED`)
+
+The owner decided on 2026-11-29, through the Orca coordinator, after three days of withheld
+retries (2026-11-27 to 2026-11-29, `generate --retry-withheld` at as-of 2026-11-19).
+
+- **Approved.** All six round-4 cards (review snapshot `b4f7df20…e6b2`): NVIDIA
+  `sec:0001045810-26-000069`, Walmart `sec:0001193125-26-194086` and
+  `sec:0001193125-26-429539`, Samsung SDI `dart:20260310002954` (changes), Alphabet
+  `sec:0001652044-26-000018` (business), Samsung Biologics `dart:20261105800618`. Recorded with
+  the review's `record.py`, bound to each row's hash and current input key; `approved.jsonl`
+  gains twelve rows and no existing row changes.
+- **Left out (D109 list).** The filings whose summaries the guard withheld on every retry get no
+  summary and no more regeneration tries, the way `dart:20261030800867` was left out under D109.
+  Five of them are event filings and join `excluded_filings.jsonl`, decided 2026-11-29, each
+  with the rule that withheld it:
+  - Samsung Electronics `dart:20260821800763`: N3 and N1 (계획 / plans to, a digit);
+  - LG Chem `dart:20260824800208`: N1 and N3 (a digit, 재공시할 계획);
+  - SK hynix `dart:20260918800583`: N3 (an attributed prediction in English);
+  - Walmart `sec:0000104169-26-000028`: N6 (Korean line 1 is one character over);
+  - Alphabet `sec:0001193125-26-267578`: N3 (the phrase "plan to" in "stock plan to increase").
+- **Not left out: four annual reports.** Walmart `sec:0000104169-26-000055` (business and
+  risks), Costco `sec:0000909832-26-000093` (business), Microsoft `sec:0001193125-26-323660`
+  (changes) and Tesla `sec:0001628280-26-003952` (business) are annual reports. D109 lists only
+  event filings, and leaving out an annual report would also take that company's figures out of
+  the bundle. They stay out of the list, and a release still refuses while they lack approved
+  sections.
+- **Unchanged.** No guard rule, word list, prompt or approved text changes. LG Electronics
+  `dart:20260907800165`, approved in round 3, stays approved; a later "change" mark saved on the
+  round-3 page is not acted on.
+- **Result** (as-of 2026-11-19, the build database). A release refused for fifteen filings
+  lacking approved summaries before this decision, nine after the approvals, and four with the
+  five exclusions: the four annual reports above.
