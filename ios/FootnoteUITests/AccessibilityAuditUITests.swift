@@ -104,8 +104,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             defer { app.terminate() }
             let element = probe.find(app)
             var tries = 0
+            // Slow swipes: a fast one flings a tall row from under the tab bar past the top
+            // in one go, so whether a probe is found would hang on where the row starts.
             while !(element.exists && element.isHittable) && tries < 10 {
-                app.swipeUp()
+                app.swipeUp(velocity: .slow)
                 tries += 1
             }
             XCTAssertTrue(element.exists, "\(probe.route): \(element)")

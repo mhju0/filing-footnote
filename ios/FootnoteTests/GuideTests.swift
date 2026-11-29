@@ -159,4 +159,28 @@ struct GuideTests {
             #expect(tip.ko.message.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) })
         }
     }
+
+    /// UX-01: the first launch follows the device's first preferred language, Korean for
+    /// any Korean locale and English otherwise; a language already saved is kept.
+    @Test func firstLaunchLanguageFollowsTheDevice() {
+        #expect(LanguageSeed.language(preferred: ["ko-KR", "en-US"]) == .ko)
+        #expect(LanguageSeed.language(preferred: ["ko"]) == .ko)
+        #expect(LanguageSeed.language(preferred: ["en-KR", "ko-KR"]) == .en)
+        #expect(LanguageSeed.language(preferred: ["ja-JP"]) == .en)
+        #expect(LanguageSeed.language(preferred: []) == .en)
+
+        let english = Defaults()
+        LanguageSeed.seed(english.store, preferred: ["en-US"])
+        #expect(english.store.string(forKey: LanguageSeed.key) == "en")
+
+        let korean = Defaults()
+        LanguageSeed.seed(korean.store, preferred: ["ko-KR"])
+        #expect(korean.store.string(forKey: LanguageSeed.key) == "ko")
+
+        // A saved choice wins over the device on every later launch.
+        let chosen = Defaults()
+        chosen.store.set("ko", forKey: LanguageSeed.key)
+        LanguageSeed.seed(chosen.store, preferred: ["en-US"])
+        #expect(chosen.store.string(forKey: LanguageSeed.key) == "ko")
+    }
 }
