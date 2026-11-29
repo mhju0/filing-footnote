@@ -62,7 +62,9 @@ figures left out so one year has one basis, and each company and metric without 
 
 Output depends only on the database contents and the arguments: ``--as-of`` replaces the
 clock, ``--source-revision`` (default ``git rev-parse HEAD``) names the pipeline, rows are
-inserted in primary-key order and every collection is sorted before use.
+inserted in primary-key order and every collection is sorted before use. The default revision
+ends in ``-dirty`` when a tracked file differs from HEAD, and a release build refuses such a
+revision: a release bundle names a commit that holds everything it was built from.
 """
 
 from __future__ import annotations
@@ -1470,11 +1472,20 @@ def write_bundle(bundle: Bundle, out: Path, report_path: Path | None = None) -> 
 # -- command line --------------------------------------------------------------------------------
 
 
-def _git_revision() -> str:
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=BACKEND_DIR, capture_output=True, text=True, check=True
-    )
-    return result.stdout.strip()
+DIRTY_SUFFIX = "-dirty"
+
+
+def _git_revision(cwd: Path = BACKEND_DIR) -> str:
+    """``git rev-parse HEAD``, plus ``-dirty`` when a tracked file differs from HEAD (staged or
+    not). Untracked files do not count."""
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=cwd, capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    return head + DIRTY_SUFFIX if status.strip() else head
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -1492,7 +1503,11 @@ def _parser() -> argparse.ArgumentParser:
         action="append",
         help=f"directory of pinned regulator responses, repeatable (default {DEFAULT_PINNED_DIR})",
     )
-    parser.add_argument("--source-revision", help="default: git rev-parse HEAD")
+    parser.add_argument(
+        "--source-revision",
+        help="default: git rev-parse HEAD, with -dirty when tracked files have changes; a "
+        "release refuses a -dirty revision",
+    )
     parser.add_argument(
         "--approved",
         type=Path,
@@ -1566,6 +1581,11 @@ def run(
             revision = args.source_revision or _git_revision()
         except (OSError, subprocess.CalledProcessError) as exc:
             raise BuildError([f"cannot read the git revision: {exc}"]) from exc
+        if revision.endswith(DIRTY_SUFFIX) and not (args.allow_unapproved or args.preview):
+            raise BuildError([
+                f"release build refused: source revision {revision}: tracked files differ "
+                "from HEAD; commit them first"
+            ])  # fmt: skip
         options = BuildOptions(
             as_of=args.as_of,
             source_revision=revision,

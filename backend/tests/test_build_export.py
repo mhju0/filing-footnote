@@ -245,6 +245,61 @@ def test_export_writes_section_four_file_and_report(data, tmp_path, capsys) -> N
     )
 
 
+def _git(repo: Path, *args: str) -> str:
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                          check=True).stdout.strip()  # fmt: skip
+
+
+def test_git_revision_marks_a_tree_with_tracked_changes_dirty(tmp_path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "tracked.txt").write_text("one\n")
+    _git(repo, "add", "tracked.txt")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x")
+    head = _git(repo, "rev-parse", "HEAD")
+    assert export._git_revision(repo) == head
+    (repo / "untracked.txt").write_text("new\n")  # untracked files do not count
+    assert export._git_revision(repo) == head
+    (repo / "tracked.txt").write_text("two\n")
+    assert export._git_revision(repo) == f"{head}-dirty"
+    _git(repo, "add", "tracked.txt")  # staged but not committed is still dirty
+    assert export._git_revision(repo) == f"{head}-dirty"
+
+
+def _args_without_revision(out: Path, *extra: str) -> list[str]:
+    argv = _args(out, *extra)
+    at = argv.index("--source-revision")
+    return argv[:at] + argv[at + 2:]
+
+
+def test_release_export_refuses_a_dirty_tree(data, tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(export, "_git_revision", lambda: "abc123-dirty")
+    out = tmp_path / "dist" / "footnote.sqlite"
+
+    def no_load(_args):
+        raise AssertionError("a dirty release must be refused before the database is read")
+
+    assert run(_args_without_revision(out, *RELEASE), load=no_load) == 1
+    assert "release build refused: source revision abc123-dirty" in capsys.readouterr().err
+    assert not out.exists()
+    # An explicit -dirty revision is refused the same way.
+    assert run([*_args_without_revision(out, *RELEASE), "--source-revision", "abc-dirty"],
+               load=no_load) == 1  # fmt: skip
+
+
+def test_development_export_records_a_dirty_revision(data, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(export, "_git_revision", lambda: "abc123-dirty")
+    out = tmp_path / "dist" / "footnote.sqlite"
+    report = _REPORT_DIR / "dirty.jsonl"
+    faithfulness.write_records(report, supported_records(data.summaries))
+    argv = _args_without_revision(out, "--allow-unapproved", "--faithfulness", str(report))
+    assert run(argv, load=lambda _args: data) == 0
+    assert _rows(out, "SELECT source_revision FROM build_meta") == [("abc123-dirty",)]
+
+
 def test_two_exports_print_the_same_fingerprint(data, tmp_path, capsys) -> None:
     a, b = tmp_path / "a.sqlite", tmp_path / "b.sqlite"
     assert _export(data, a, "--allow-unapproved") == 0

@@ -33,6 +33,11 @@ the release bundle is not built and the walkthrough is not recorded.
 - A tracked list of annual-report sections the owner excluded: each ships without its
   summary while the filing and its figures stay in the bundle; five sections of four
   reports are its first entries (D114).
+- A privacy manifest for the app: no tracking, no collected data, and the `UserDefaults`
+  reason `CA92.1` (D115).
+- A Release app build refuses a preview bundle unless it is built for internal TestFlight
+  (`FOOTNOTE_CHANNEL=testflight`); a release export refuses a working tree with uncommitted
+  changes and records `-dirty` otherwise; a test pins every summary prompt to its version (D115).
 - Typed questions on iPad and Mac: Apple's on-device model maps a typed question to
   one of the six fixed questions or none, with a labelled eval set and runner (D108).
 - The filing page shows the verbatim source sentence behind each summary line on

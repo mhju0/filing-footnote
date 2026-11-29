@@ -440,7 +440,7 @@ struct BundleErrorView: View {
 
     private var message: String {
         switch error {
-        case .developmentBundle:
+        case .developmentBundle, .previewBundle:
             language(
                 "이 빌드에는 개발용 데이터 파일이 들어 있어요. 출시용 빌드는 승인된 요약만 담은 데이터 파일이 필요해요.",
                 "This build holds a development data file. A release build needs a data file with approved summaries only.")
