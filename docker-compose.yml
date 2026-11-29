@@ -1,15 +1,19 @@
-# filing-footnote 로컬 빌드 데이터베이스 (Compose Spec v2 스타일 - 최상위 `version:` 키는 사용하지 않음)
+# filing-footnote local build database (Compose Spec v2 style: no top-level `version:` key).
 #
-# 실행: `docker compose up -d db`. 수집(app.ingest)과 빌드(app.build)는 호스트에서 실행한다.
-# 포트: postgres 5433(host) -> 5432(내부)
+# Run: `docker compose up -d db`. Ingest (app.ingest) and build (app.build) run on the host.
+# Port: postgres 5433 (host) -> 5432 (container).
 
 services:
   db:
-    image: pgvector/pgvector:pg16
+    # Stock PostgreSQL 16 on Debian bookworm, pinned by digest (D117). The schema needs no
+    # extensions. bookworm matches the old pgvector image, so existing volumes keep their
+    # collations.
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
     environment:
-      # 아래 기본값(filing_footnote / filing_footnote_dev / filing_footnote)은 "로컬 개발 전용" 기본값이며
-      # 운영(production) 비밀번호가 아니다. 운영 환경에서는 반드시 호스트 환경변수로 덮어쓸 것.
-      # 이미 초기화된 볼륨에서는 PostgreSQL이 이 값을 읽지 않는다 (기존 역할과 데이터는 그대로).
+      # The defaults below (filing_footnote / filing_footnote_dev / filing_footnote) are for
+      # local development only and are not production passwords. Override them with host
+      # environment variables anywhere else. PostgreSQL reads them only when the volume is
+      # first created; an initialised volume keeps its existing roles and data.
       POSTGRES_USER: ${POSTGRES_USER:-filing_footnote}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-filing_footnote_dev}
       POSTGRES_DB: ${POSTGRES_DB:-filing_footnote}
@@ -17,10 +21,11 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # 최초 기동 시(빈 데이터 디렉토리일 때만) 스키마 초기화. Alembic 미사용 - docs/ARCHITECTURE.md 참고.
+      # Applies the schema on first start only (empty data directory). No Alembic: existing
+      # databases change through backend/db/migrations/ (docs/ARCHITECTURE.md).
       - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      # $$ 는 compose 치환을 피하고 컨테이너 내부 셸에서 환경변수를 읽기 위한 이스케이프.
+      # $$ escapes Compose interpolation so the container's shell reads the variables.
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s

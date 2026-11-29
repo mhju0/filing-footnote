@@ -1,22 +1,17 @@
 """SQLAlchemy 2.0 ORM models (Mapped[] style).
 
-Must stay in exact sync with backend/db/init.sql (DB SCHEMA v0.3).
+Must stay in exact sync with backend/db/init.sql (DB SCHEMA v0.4).
 Schema is applied via init.sql (docker-entrypoint-initdb.d) -- no Alembic.
 
 Notes:
 - filing_chunks column is named "meta" because 'metadata' is a reserved
   attribute name on SQLAlchemy Declarative models.
-- embedding vector(1024) is [Verified]: KURE-v1 (nlpai-lab/KURE-v1) dense
-  dimension (HuggingFace config.json hidden_size=1024).
-- filing_chunks.embedding carries an hnsw index over cosine distance
-  (vector_cosine_ops), mirroring init.sql (decision D8 resolved).
 """
 
 import datetime
 import decimal
 import uuid
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -33,9 +28,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-
-# Matches vector(1024) in init.sql. [Verified] -- see module docstring.
-EMBEDDING_DIM = 1024
 
 
 class Base(DeclarativeBase):
@@ -105,13 +97,6 @@ class FilingChunk(Base):
         UniqueConstraint(
             "filing_id", "chunk_index", name="filing_chunks_filing_id_chunk_index_key"
         ),
-        # Mirrors init.sql: hnsw over cosine (<=>), vector_cosine_ops (D8).
-        Index(
-            "idx_filing_chunks_embedding",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -126,8 +111,6 @@ class FilingChunk(Base):
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    # [Verified] 1024 dims -- KURE-v1 dense dimension (see module docstring).
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
     # Named "meta": 'metadata' is reserved on Declarative models.
     meta: Mapped[dict] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'")

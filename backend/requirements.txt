@@ -10,6 +10,5 @@ pydantic-settings>=2.3,<3.0
 sqlalchemy>=2.0,<3.0
 greenlet>=3.0,<4.0  # required by SQLAlchemy's async engine (create_async_engine)
 psycopg[binary]>=3.3.4,<4.0
-pgvector>=0.2.5,<1.0
 pytest>=9.0.3,<10.0
 ruff==0.15.21  # lint; scripts/check.sh expects this exact version
