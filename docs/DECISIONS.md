@@ -2648,3 +2648,38 @@ four pages; owner pick d8 C (intro pages on first launch, dismissible tips) stan
   left the body about one line.
 - The D-number is provisional: other open pull requests may take it first.
 
+## D124 · iPhone and iPad layout fixes from the 2026-11-29 UX audit · 2026-11-29 (`PROPOSED`)
+
+Layout fixes for findings UX-01, UX-03, UX-04, UX-07, UX-08 and UX-18 of the 2026-11-29
+consultant review. No new wording: every label shown already existed in the app.
+
+- **First launch follows the device (UX-01).** When the app has never saved a language, it
+  saves Korean if the device's first preferred language starts with `ko`, otherwise
+  English. A saved choice is never changed. Before, the app always opened in Korean. The
+  guide gains the same globe button as the navigation bar, at its top leading edge, so it
+  can be read in either language before the app opens. The walkthrough UI test now sets a
+  Korean device so it stays Korean first (PRODUCT.md).
+- **Search empty state (UX-03).** "찾는 기업이 없어요 / No matching companies" shows only
+  when nothing matches at all. A search that finds filings or terms but no company leaves
+  the company section out.
+- **iPad and Mac detail column (UX-04).** With nothing chosen, the detail column opens on
+  the newest event filing of the company, or of 소식 / News, instead of the "공시를 고르면
+  여기에 보여 줘요" placeholder that filled about two-thirds of a portrait iPad. Event filings
+  only, so the figure-source tip is not ended by a report the reader did not open. A filing
+  opened from search or a launch route still wins.
+- **Companies bar on iPhone (UX-07).** 기업 / Companies is an inline large title, as on 소식
+  and 용어. The sort menu moves to the trailing edge beside the language button and shows its
+  symbol alone; the menu marks the current order and VoiceOver reads it as the value. The
+  Mac and the iPad sidebar keep the order's name beside the symbol. This narrows the
+  "toolbar menu showing the current order" line of the 2026-11-26 review. At accessibility
+  text sizes the title is a plain inline title, because the large title is clipped there.
+- **Captions at accessibility sizes (UX-08).** Secondary captions stop growing at the first
+  accessibility size: the Companies intro line, a company row's second line, the data
+  footer, the company page's subtitle, the summary card's context, exact-amount, quarter and
+  source lines. Titles, headline figures and change lines keep growing.
+- **Exact-amount spacing (UX-18).** The pieces of an exact amount ("186조 2,544억 7,200만원")
+  are now joined by the font's own word space instead of a fixed layout gap, so the gaps
+  match a word space on every platform. The space is laid out but not drawn, so the
+  accessibility audit measures each word on its own. D87's rule that a number never breaks
+  inside its digits is unchanged.
+- **Unchanged.** No guard rule, word list, prompt, approved summary or bundle changes.

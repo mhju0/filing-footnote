@@ -20,6 +20,10 @@ struct GuideView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
+                // The same globe button as the navigation bar's, so the guide can be read
+                // in either language before the app opens (UX-01).
+                LanguageButton()
+                    .accessibilityIdentifier("guide-language")
                 Spacer()
                 Button(GuideCopy.skip(language), action: finish)
                     .font(.body)
