@@ -17,6 +17,9 @@ line fails the neutrality guard, and when ``--prompt-version`` is ``none``.
 ``--allow-unapproved`` is for development builds only and is recorded in
 ``build_meta.allow_unapproved``; ``python -m app.build.verify --release`` refuses such a file.
 Summaries not yet approved are never written, because ``review_state`` must be ``approved``.
+Nor is an approved row whose lines do not give its ``approved_sha256``
+(:func:`app.build.model.approval_sha256`, D118): the lines are not the ones the owner approved.
+A release and a preview refuse such a row; a development build leaves it out and lists it.
 Glossary entries (``contracts/glossary.json``, D81) follow the same split: a release build
 refuses while any entry is unapproved and every build runs the neutrality guard on them; a
 development build writes the unapproved entries too, since ``allow_unapproved`` marks the file.
@@ -111,6 +114,7 @@ from app.build.model import (
     FinancialRow,
     annual_sections,
     annual_source_text,
+    approval_sha256,
     canonical_decimal,
     event_source_text,
     latest_annual_ids,
@@ -1182,6 +1186,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     approved: set[tuple[str, str, str]] = set()
     not_approved = 0
     stale: list[str] = []
+    unbound: list[str] = []
     for summary in sorted(
         build.data.summaries, key=lambda s: (s.filing_id, s.lang, s.section, s.review_state)
     ):
@@ -1201,6 +1206,13 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
                                                         summary.section):  # fmt: skip
             # Approved for other source text, prompt, model or word lists: never shipped.
             stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
+            continue
+        if summary.approved_sha256 != approval_sha256(
+            summary.input_sha256, summary.lang, summary.section,
+            summary.line1, summary.line2, summary.line3,
+        ):  # fmt: skip
+            # Not the lines the owner approved, or no approval hash at all: never shipped.
+            unbound.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
             continue
         if key in approved:
             build.problems.append(f"{summary.filing_id}: duplicate summary {key[1]}/{key[2]}")
@@ -1247,6 +1259,11 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             f"release build refused: {len(stale)} approved summaries do not match the current "
             f"source text, prompt version, model or word lists ({', '.join(stale)})"
         )
+    if unbound and not build.options.allow_unapproved:
+        build.problems.append(
+            f"build refused: {len(unbound)} approved summaries do not match the lines "
+            f"their approved_sha256 was recorded for ({', '.join(unbound)})"
+        )
     missing = sorted(
         fid
         for fid, pairs in required.items()
@@ -1263,6 +1280,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
         "approved_rows": len(rows),
         "not_approved_rows_skipped": not_approved,
         "stale_approved_rows_skipped": stale,
+        "unbound_approved_rows_skipped": unbound,
         "filings_needing_summaries": len(required),
         "filings_without_approved_summaries": missing,
     }

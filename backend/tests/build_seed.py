@@ -13,6 +13,7 @@ without a database; :func:`seed` writes it into a ``*_test`` database.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -34,6 +35,8 @@ from app.build.model import (
     CompanyRow,
     EventFactRow,
     FinancialRow,
+    SummaryRow,
+    approval_sha256,
 )
 from app.build.source import event_rows
 from app.clients.dart import DartClient, _filing_item_from_row
@@ -308,6 +311,21 @@ if __name__ == "__main__":
         drop(sys.argv[2])
     else:
         raise SystemExit("usage: python -m tests.build_seed create | drop URL")
+
+
+def approved_as(row: SummaryRow, **lines: str | None) -> SummaryRow:
+    """``row`` with ``lines`` replaced, as if the owner approved the new lines (D118)."""
+    changed = dataclasses.replace(row, **lines)
+    return dataclasses.replace(changed, approved_sha256=approval_sha256(
+        changed.input_sha256, changed.lang, changed.section,
+        changed.line1, changed.line2, changed.line3))  # fmt: skip
+
+
+def write_approved(path: Path, summaries) -> Path:
+    """``summaries`` as an approved.jsonl, for ``verify --release --approved`` (D118)."""
+    rows = [json.dumps(dataclasses.asdict(s), ensure_ascii=False) for s in summaries]
+    path.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
+    return path
 
 
 def supported_records(summaries) -> list[dict]:

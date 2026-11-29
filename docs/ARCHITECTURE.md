@@ -98,14 +98,16 @@ owner has approved what it contains. The gates, in order:
    when a filing in scope lacks approved summaries in both languages, when an approval's
    input hash no longer matches its source text, prompt, model and lexicon, when any glossary
    entry is unapproved, when either prompt version is `none`, or when a prior-year figure
-   cannot be checked against its own year's report (`restatement_unchecked`). A development
-   build skips stale approvals and lists them in its report.
+   cannot be checked against its own year's report (`restatement_unchecked`). A release or a
+   preview also refuses an approved row whose lines do not give its `approved_sha256` (D118).
+   A development build skips stale and unbound approvals and lists them in its report.
 2. `python -m app.build.verify <file> --pinned <dir> --release` checks a finished file on its
    own: it recomputes the fingerprint, re-reads every figure and fact, runs the guard on every
    summary line, checks summary coverage and refuses `allow_unapproved = 1`. It does not
    re-check glossary rows (D81). It also reads the faithfulness report: every summary line
    needs a current record, and with the default policy an unsupported line blocks unless the
-   owner accepted it (D97).
+   owner accepted it (D97). It reads `approved.jsonl` too: every summary in the file must
+   match the lines of an owner-approved row (D118).
 3. The Xcode build phase fails a Release build with no bundle or with a development bundle.
 4. At launch a release build calls `BundleStore.requireRelease()`, which throws for a
    development bundle; the app then shows an error screen instead of the data.

@@ -29,6 +29,11 @@ preview bundle (``build_meta.preview``).
 ``--preview`` runs every release check except that summary coverage, and refuses a development
 build.
 
+A release also reads ``approved.jsonl`` (``--approved``, D118): every summary in the bundle needs
+an approved row with the same filing, language, section and input key whose
+``approved_sha256`` the bundle's lines give (:func:`app.build.model.approval_sha256`), so a
+line that differs from the one the owner approved fails.
+
 A release also reads the faithfulness report of :mod:`app.build.faithfulness` (D97): every
 summary line needs a record from the current aligner for that exact line and approval, and
 ``--faithfulness-policy`` decides which verdicts block. The default, ``unsupported``, blocks
@@ -64,6 +69,7 @@ from app.build.bundle import BUILD_META_COLUMNS, TABLES, content_sha256
 from app.build.model import (
     DECIMAL_VALUE_KINDS,
     THREE_LINE_SECTIONS,
+    approval_sha256,
     canonical_decimal,
     require_canonical,
     required_summaries,
@@ -686,10 +692,14 @@ def check_bundle(
     preview: bool = False,
     faithfulness_gate: faithfulness.ReleaseGate | None = None,
     excluded_sections: Collection[tuple[str, str]] = (),
+    approvals: Collection[tuple[str, str, str, str, str]] | None = None,
 ) -> list[str]:
     """Problems with a finished bundle; an empty list means it passes. With ``release`` and a
     ``faithfulness_gate``, every summary line is also held to that gate (D97). A release does
-    not ask for the ``(filing id, section)`` pairs in ``excluded_sections`` (D114)."""
+    not ask for the ``(filing id, section)`` pairs in ``excluded_sections`` (D114). With
+    ``release`` and ``approvals`` (``(filing id, lang, section, input_sha256,
+    approved_sha256)`` of each approved row, :func:`read_approvals`), every summary must match
+    one of them (D118)."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         meta_rows = connection.execute(
@@ -764,6 +774,8 @@ def check_bundle(
                 problems.append(f"{filing_id}: no approved summary {', '.join(missing)}")
         if faithfulness_gate is not None:
             problems += faithfulness_gate.problems(summaries)
+        if approvals is not None:
+            problems += approval_problems(summaries, approvals)
     if meta["aligner_version"] != faithfulness.ALIGNER_VERSION:
         problems.append(f"aligner_version {meta['aligner_version']!r} is not "
                         f"{faithfulness.ALIGNER_VERSION!r}")  # fmt: skip
@@ -778,6 +790,31 @@ def check_bundle(
     problems += faithfulness.bundle_source_problems(
         summaries, sources, regulators, release=release, index=index, compare=compare
     )
+    return problems
+
+
+def read_approvals(path: Path) -> set[tuple[str, str, str, str, str]]:
+    """``(filing id, lang, section, input_sha256, approved_sha256)`` of each approved row."""
+    from app.build.summaries import read_jsonl
+
+    return {
+        (r["filing_id"], r["lang"], r["section"], r["input_sha256"], r.get("approved_sha256"))
+        for r in read_jsonl(path)
+        if r.get("review_state") == "approved"
+    }
+
+
+def approval_problems(
+    summaries: Sequence[dict[str, Any]], approvals: Collection[tuple[str, str, str, str, str]]
+) -> list[str]:
+    """Each bundle summary whose lines are not the ones an approved row was approved for."""
+    problems = []
+    for s in summaries:
+        lines = (s["line1"], s["line2"], s["line3"])
+        bound = approval_sha256(s["input_sha256"], s["lang"], s["section"], *lines)
+        if (s["filing_id"], s["lang"], s["section"], s["input_sha256"], bound) not in approvals:
+            problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} does not match "
+                            "the lines of an owner-approved row (approved_sha256)")  # fmt: skip
     return problems
 
 
@@ -980,15 +1017,24 @@ def main(argv: list[str] | None = None) -> int:
         help="the owner's excluded annual-report sections read by --release (default "
         "data/summaries/excluded_sections.jsonl, D114)",
     )
+    parser.add_argument(
+        "--approved",
+        type=Path,
+        help="approved summaries read by --release (default "
+        "data/summaries/approved.jsonl, D118)",
+    )
     args = parser.parse_args(argv)
     gate = None
     excluded: set[tuple[str, str]] = set()
+    approvals = None
     if args.release:
         from app.build.source import read_excluded_sections
+        from app.build.summaries import APPROVED_PATH
 
         gate = faithfulness.load_gate(args.faithfulness_policy, args.faithfulness)
         excluded = {(e.filing_id, e.section)
                     for e in read_excluded_sections(args.excluded_sections)}  # fmt: skip
+        approvals = read_approvals(args.approved or APPROVED_PATH)
     problems = check_bundle(
         args.bundle,
         release=args.release,
@@ -996,6 +1042,7 @@ def main(argv: list[str] | None = None) -> int:
         pinned_dirs=args.pinned or [DEFAULT_PINNED_DIR],
         faithfulness_gate=gate,
         excluded_sections=excluded,
+        approvals=approvals,
     )
     for note in gate.notes if gate else ():
         print(note)

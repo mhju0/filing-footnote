@@ -110,7 +110,8 @@ def test_a_bundle_from_an_approved_file_passes_release_verify(tmp_path, capsys) 
     assert (
         verify.main(
             [str(out), "--release", *[a for d in PINNED_DIRS for a in ("--pinned", str(d))],
-             "--faithfulness", str(report_path), "--faithfulness-policy", "warn"]
+             "--faithfulness", str(report_path), "--faithfulness-policy", "warn",
+             "--approved", str(path)]
         )
         == 0
     )  # fmt: skip
