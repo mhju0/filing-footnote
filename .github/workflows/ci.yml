@@ -71,9 +71,7 @@ jobs:
           cache-dependency-path: backend/requirements.lock
       - name: Install dependencies
         if: steps.scope.outputs.run == 'true'
-        run: |
-          pip install -r backend/requirements.lock
-          pip install ruff==0.15.21
+        run: pip install --require-hashes -r backend/requirements.lock
       - name: Lint, offline tests, and Compose validation
         if: steps.scope.outputs.run == 'true'
         run: make check PYTHON=python RUFF=ruff
