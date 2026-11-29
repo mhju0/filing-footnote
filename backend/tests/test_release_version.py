@@ -24,10 +24,9 @@ def test_product_release_version_is_consistent() -> None:
         f"SEC_USER_AGENT=filing-footnote/{release_version} your-contact@example.com"
         in (BACKEND_ROOT / ".env.example").read_text()
     )
-    assert (
-        f"**Status:** v{release_version}"
-        in (REPOSITORY_ROOT / "README.md").read_text()
-    )
+    readme = (REPOSITORY_ROOT / "README.md").read_text()
+    status = next(line for line in readme.splitlines() if line.startswith("**Status:**"))
+    assert f"version number, {release_version}," in status
     assert (
         f"v{release_version} portfolio architecture"
         in (REPOSITORY_ROOT / "docs" / "ARCHITECTURE.md").read_text()

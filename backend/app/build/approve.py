@@ -13,7 +13,7 @@ section and the exact lines approved), ``approved_at`` (UTC) and ``approved_via`
 ``review:<snapshot sha256>``), D118. The exporter and ``verify --release`` refuse a row whose
 lines no longer give its ``approved_sha256``. Nothing is approved unless the owner runs this
 command or marks Approve on the review page; agents and the model reviewer never approve
-(ENG-03 removed ``--all-reviewed``). A ``withheld`` row is never approved, and a row that holds
+(D118 removed ``--all-reviewed``). A ``withheld`` row is never approved, and a row that holds
 guard violations is refused.
 
 The exporter ships a filing only when both languages of every required section are approved
