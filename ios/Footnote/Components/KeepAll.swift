@@ -82,9 +82,10 @@ struct PhraseLines: View {
 /// wraps only at its spaces, never inside a number; a number wider than the whole line
 /// shrinks to fit instead. A word without digits wider than the line (a long DART form name)
 /// wraps as usual, so it keeps its text size. VoiceOver reads it as one text, as it read the
-/// single `Text` this replaces. The caller sets the font. Each token but the last carries
-/// its space, so the gap is the font's own word space at every size and on the Mac, not a
-/// fixed width (UX-18).
+/// single `Text` this replaces. The caller sets the font. Each token but the last is
+/// followed by a space in the same font, so the gap is the font's own word space at every
+/// size and on the Mac, not a fixed width (UX-18). The space is laid out but never drawn,
+/// so a token's drawn text is the word alone for the accessibility audit's contrast check.
 struct UnbrokenNumbers: View {
     let text: String
 
@@ -92,13 +93,17 @@ struct UnbrokenNumbers: View {
         let tokens = text.split(separator: " ").map(String.init)
         FlowLayout(spacing: 0, lineSpacing: 2) {
             ForEach(Array(tokens.enumerated()), id: \.offset) { index, token in
-                let spaced = index < tokens.count - 1 ? token + " " : token
-                if token.contains(where: \.isNumber) {
-                    Text(verbatim: spaced)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                } else {
-                    Text(words: spaced).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 0) {
+                    if token.contains(where: \.isNumber) {
+                        Text(verbatim: token)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                    } else {
+                        Text(words: token).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if index < tokens.count - 1 {
+                        Text(verbatim: " ").hidden()
+                    }
                 }
             }
         }
