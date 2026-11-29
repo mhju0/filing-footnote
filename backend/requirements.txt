@@ -1,5 +1,8 @@
 # Python 3.11 (requires-python == 3.11.*)
-# Dependency intent; install requirements.lock for the qualified environment.
+# Dependency intent; install requirements.lock for the qualified environment. Regenerate it
+# with `uv pip compile backend/requirements.txt --universal --python-version 3.11
+# --generate-hashes --no-header --no-annotate -o backend/requirements.lock` and install it
+# with `pip install --require-hashes -r backend/requirements.lock`.
 httpx>=0.28.1,<1.0
 defusedxml>=0.7,<1.0  # safe XML parsing for DART corpCode.xml (XXE/billion-laughs)
 pydantic>=2.7,<3.0
@@ -9,3 +12,4 @@ greenlet>=3.0,<4.0  # required by SQLAlchemy's async engine (create_async_engine
 psycopg[binary]>=3.3.4,<4.0
 pgvector>=0.2.5,<1.0
 pytest>=9.0.3,<10.0
+ruff==0.15.21  # lint; scripts/check.sh expects this exact version

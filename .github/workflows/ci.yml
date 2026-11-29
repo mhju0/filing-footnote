@@ -33,9 +33,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.lock
       - name: Install dependencies
-        run: |
-          pip install -r backend/requirements.lock
-          pip install ruff==0.15.21
+        run: pip install --require-hashes -r backend/requirements.lock
       - name: Lint, offline tests, and Compose validation
         run: make check PYTHON=python RUFF=ruff
       - name: PostgreSQL smoke and persistence tests
