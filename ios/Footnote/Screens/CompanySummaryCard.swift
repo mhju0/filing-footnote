@@ -188,6 +188,7 @@ private struct YearHero: View {
             PhraseFlow(phrases: SummarySource.phrases(contextParts))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
+                .secondaryCaption()
             if let current = row.current {
                 let headline = AskCopy.shortened(current, language)
                 let exact = AskCopy.exact(current, language)
@@ -197,6 +198,7 @@ private struct YearHero: View {
                         .font(.subheadline)
                         .monospacedDigit()
                         .foregroundStyle(Theme.muted)
+                        .secondaryCaption()
                 }
             }
             switch row.change {
@@ -248,6 +250,7 @@ private struct QuarterLines: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+                .secondaryCaption()
             if let statement = figures.statement {
                 Text(words: statement.text(language))
                     .font(.body)
@@ -360,6 +363,7 @@ struct SummarySource: View {
             .font(.footnote)
             .monospacedDigit()
             .foregroundStyle(Theme.muted)
+            .secondaryCaption()
     }
 
     private static func parts(_ filing: Filing, _ language: Language) -> [String] {

@@ -260,6 +260,14 @@ extension View {
         modifier(LanguageToolbar())
     }
 
+    /// A secondary caption (a data date, a source line, a row's metadata) grows with Dynamic
+    /// Type only up to the first accessibility size, so at the largest sizes it does not push
+    /// the content it describes off the screen. Headline figures and titles are never capped
+    /// (UX-08).
+    func secondaryCaption() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
     /// The grouped-list look of DESIGN.md: Background behind, Surface rows.
     func groupedScreen() -> some View {
         self

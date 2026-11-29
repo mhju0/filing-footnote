@@ -40,7 +40,9 @@ on Pine 8.74; Ink on Saffron 6.89. Every pair meets WCAG AA for body text.
 
 App icon: the bracketed F mark (`logos/`) in white on Pine, full bleed, no gradient.
 Platforms: iPhone tab bar; iPad and Mac sidebar, content and detail columns
-([ADR 0008](../adr/0008-native-multiplatform-app.md)).
+([ADR 0008](../adr/0008-native-multiplatform-app.md)). With nothing chosen, the detail
+column shows the newest event filing of the company or of 소식 / News, never a blank pane
+(D119).
 
 ## Rules
 
@@ -57,7 +59,10 @@ Platforms: iPhone tab bar; iPad and Mac sidebar, content and detail columns
   expanding rows take a quarter-second snappy spring with no bounce. With Reduce Motion
   on, nothing moves. A selection haptic marks only the market control and the sort menu.
 - Not used: cream backgrounds, pill buttons, italic accents, monospace labels.
-- Dynamic Type, VoiceOver labels on every figure and control, light and dark.
+- Dynamic Type, VoiceOver labels on every figure and control, light and dark. Secondary
+  captions (the intro line, a row's second line, source and context lines, the data footer)
+  stop growing at the first accessibility size; titles, headline figures and changes keep
+  growing (D119).
 
 ## Tabs
 
@@ -71,7 +76,7 @@ data is removed, never shown empty. Picks are from the design canvas: G1 boards 
 
 | Screen | Shows | One tap away | Never shown |
 |---|---|---|---|
-| Companies list | One line on what the app does, with the data date; the system search field (company or ticker, both markets; below the companies, up to 5 recent filings whose type or title matches and up to 5 glossary terms, D106); Korea / US browsing; sort as a toolbar menu showing the current order; company name, then its newest filing date and type (D98) | News | Newest event filings by date, with a filing-type filter; under a title, the first line of its approved summary when there is one (D106) | Filing page | Market commentary |
+| Companies list | One line on what the app does, with the data date; the system search field (company or ticker, both markets; below the companies, up to 5 recent filings whose type or title matches and up to 5 glossary terms, D106); Korea / US browsing; sort as a toolbar menu, the symbol alone beside the language button on iPhone under a large title and with the current order on the Mac (D119); company name, then its newest filing date and type (D98) | News | Newest event filings by date, with a filing-type filter; under a title, the first line of its approved summary when there is one (D106) | Filing page | Market commentary |
 | Glossary | Term search and letter or initial jump; definitions expand on iPhone | Definition on iPad and Mac | |
 | Company page | The summary card first (D106): the newest annual revenue rounded, the exact amount below, its change against the year before and its source; then the newest quarter's revenue, operating income and net income against the same quarter a year earlier, with one fixed sentence and its source. Six questions to ask (D99) directly under it as wrapping rounded-rectangle buttons, Pine on Surface with a Line border; on iPad and Mac where the on-device model runs, a question field above them (Surface, Line border, Pine while focused) with a Pine ask button, a line when no question fits, and a muted note (D108); up to 2 periodic reports with one figure each; up to 10 filings grouped by month (tag, date, title, and the approved summary's first line only where two titles repeat); notices row; insider row; data date | Annual figure, quarter report, notices sheet, insider screen, all filings on DART, an answer | Price, news, analyst views, scores, a summary line on a title that does not repeat |
 | Answer | Company and question; fixed sentences in a card; the company's business lines; the latest quarter's and year's figures against a year earlier, each block with its source filing; related questions after a deflection; how answers are made | Source filing, outlook filing, exact amounts on tap | Advice, estimates, judgement words, a figure for a future period |
@@ -164,8 +169,8 @@ tips E, timing B). The copy is the owner's and is not reworded.
   full-screen cover on iPhone, a form sheet on iPad, a 520 × 620 sheet on Mac. Pages 1, 2
   and 4 are an SF Symbol in a Tint square, a title and a body; page 3 shows the real
   company page, drawn by the app's own views at a fixed text size and scaled down, so it
-  follows the language, the appearance and the data. Every page has 건너뛰기 / Skip at the
-  top trailing edge (Esc on a keyboard), page dots (one adjustable VoiceOver element,
+  follows the language, the appearance and the data. Every page has the globe language
+  button at the top leading edge (D119) and 건너뛰기 / Skip at the top trailing edge (Esc on a keyboard), page dots (one adjustable VoiceOver element,
   "페이지 2/4"), and a full-width Pine button: 다음 / Next, then 시작하기 / Get started.
   iPhone and iPad swipe between pages; ← and → work with a keyboard. Pages slide; with
   Reduce Motion, Next, the dots and the arrow keys change pages without animation. At accessibility sizes

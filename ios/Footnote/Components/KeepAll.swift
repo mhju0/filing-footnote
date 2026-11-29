@@ -82,19 +82,23 @@ struct PhraseLines: View {
 /// wraps only at its spaces, never inside a number; a number wider than the whole line
 /// shrinks to fit instead. A word without digits wider than the line (a long DART form name)
 /// wraps as usual, so it keeps its text size. VoiceOver reads it as one text, as it read the
-/// single `Text` this replaces. The caller sets the font.
+/// single `Text` this replaces. The caller sets the font. Each token but the last carries
+/// its space, so the gap is the font's own word space at every size and on the Mac, not a
+/// fixed width (UX-18).
 struct UnbrokenNumbers: View {
     let text: String
 
     var body: some View {
-        FlowLayout(spacing: 5, lineSpacing: 2) {
-            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { _, token in
+        let tokens = text.split(separator: " ").map(String.init)
+        FlowLayout(spacing: 0, lineSpacing: 2) {
+            ForEach(Array(tokens.enumerated()), id: \.offset) { index, token in
+                let spaced = index < tokens.count - 1 ? token + " " : token
                 if token.contains(where: \.isNumber) {
-                    Text(verbatim: String(token))
+                    Text(verbatim: spaced)
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
                 } else {
-                    Text(words: String(token)).fixedSize(horizontal: false, vertical: true)
+                    Text(words: spaced).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
