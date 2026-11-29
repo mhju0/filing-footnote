@@ -33,6 +33,11 @@ the release bundle is not built and the walkthrough is not recorded.
 - A tracked list of annual-report sections the owner excluded: each ships without its
   summary while the filing and its figures stay in the bundle; five sections of four
   reports are its first entries (D114).
+- A privacy manifest for the app: no tracking, no collected data, and the `UserDefaults`
+  reason `CA92.1` (D115).
+- A Release app build refuses a preview bundle unless it is built for internal TestFlight
+  (`FOOTNOTE_CHANNEL=testflight`); a release export refuses a working tree with uncommitted
+  changes and records `-dirty` otherwise; a test pins every summary prompt to its version (D115).
 - Each approved summary records the hash of its exact lines; export and release verify
   refuse a line that differs from the one approved. `approve --from-review` records the
   review page's marks after checking them against the frozen snapshot, and

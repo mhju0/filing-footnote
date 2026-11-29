@@ -39,6 +39,7 @@
 		81CAD0ED4CF207C78847AC4B /* FigureCompareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54D2C9D9FA8B8C5FC1B1C2CE /* FigureCompareUITests.swift */; };
 		845DF390B5E0D3CFD0789B56 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC289A12582A8B34DF6AD1CD /* Theme.swift */; };
 		86CD4D1EB16C9CC2ECCAD48E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5158F1E7A83D45A03BF2540 /* Assets.xcassets */; };
+		8EA56E60C2F508A9E80741B8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1FA960AEEB54F76DE5FAC8E9 /* PrivacyInfo.xcprivacy */; };
 		99E50A35C2A82176E435F22A /* SummaryCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AF8594734ABB2BB355F404 /* SummaryCardTests.swift */; };
 		A650145FEDFAB26885379208 /* filing-facts.json in Resources */ = {isa = PBXBuildFile; fileRef = FE38B31209FBFAD5D8F880A1 /* filing-facts.json */; };
 		A6F115BDD483A134FE63EA0E /* FootnoteKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9F673E045A19D40A0571831C /* FootnoteKit */; };
@@ -89,6 +90,7 @@
 		0EB3E62CC85B78BC602E97B3 /* AnnualReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnualReportView.swift; sourceTree = "<group>"; };
 		1451043C5F97E78360D49B1A /* CompanyPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyPageView.swift; sourceTree = "<group>"; };
 		17DABD04C86B387AB9155CAA /* FactLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactLabels.swift; sourceTree = "<group>"; };
+		1FA960AEEB54F76DE5FAC8E9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		25277992F37EB499CCB294CB /* WalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughUITests.swift; sourceTree = "<group>"; };
 		27D5005BC7B8E88740C8D624 /* FootnoteKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FootnoteKit; path = FootnoteKit; sourceTree = SOURCE_ROOT; };
 		2AA3D2CAF2EFD0F2A4180B5B /* GuideTipsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideTipsUITests.swift; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 		6FBD892E9D199F54CF5E7516 /* Footnote */ = {
 			isa = PBXGroup;
 			children = (
+				1FA960AEEB54F76DE5FAC8E9 /* PrivacyInfo.xcprivacy */,
 				FC5E2FB9B288632A9A250237 /* App */,
 				27F5C325669AB3EDE4C30FF2 /* Components */,
 				5545F8B344221D4747BD0A89 /* Resources */,
@@ -435,6 +438,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				86CD4D1EB16C9CC2ECCAD48E /* Assets.xcassets in Resources */,
+				8EA56E60C2F508A9E80741B8 /* PrivacyInfo.xcprivacy in Resources */,
 				A650145FEDFAB26885379208 /* filing-facts.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -459,7 +463,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\n# FOOTNOTE_BUNDLE (a build setting) wins, then ios/Footnote/Resources/footnote.sqlite\n# (git-ignored), then, in debug builds only, the FootnoteKit test fixture so a clean\n# checkout builds.\nsource=\"${FOOTNOTE_BUNDLE:-${SRCROOT}/Footnote/Resources/footnote.sqlite}\"\nif [ ! -f \"$source\" ]; then\n  if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n    echo \"error: a Release build needs a release data bundle at $source\"\n    exit 1\n  fi\n  source=\"${SRCROOT}/FootnoteKit/Tests/FootnoteKitTests/Fixtures/footnote.sqlite\"\n  echo \"note: no data bundle at ios/Footnote/Resources/footnote.sqlite; using the FootnoteKit test fixture\"\nfi\nif [ \"${CONFIGURATION}\" = \"Release\" ]; then\n  unapproved=\"$(/usr/bin/sqlite3 -readonly \"$source\" 'SELECT allow_unapproved FROM build_meta' 2>&1)\" || {\n    echo \"error: cannot read build_meta from $source: $unapproved\"\n    exit 1\n  }\n  if [ \"$unapproved\" != \"0\" ]; then\n    echo \"error: $source is a development bundle (allow_unapproved=$unapproved); a Release build ships only owner-approved summaries\"\n    exit 1\n  fi\nfi\ndestination=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/footnote.sqlite\"\nmkdir -p \"$(dirname \"$destination\")\"\ncp \"$source\" \"$destination\"\n";
+			shellScript = "set -euo pipefail\n# FOOTNOTE_BUNDLE (a build setting) wins, then ios/Footnote/Resources/footnote.sqlite\n# (git-ignored), then, in debug builds only, the FootnoteKit test fixture so a clean\n# checkout builds.\nsource=\"${FOOTNOTE_BUNDLE:-${SRCROOT}/Footnote/Resources/footnote.sqlite}\"\nif [ ! -f \"$source\" ]; then\n  if [ \"${CONFIGURATION}\" = \"Release\" ]; then\n    echo \"error: a Release build needs a release data bundle at $source\"\n    exit 1\n  fi\n  source=\"${SRCROOT}/FootnoteKit/Tests/FootnoteKitTests/Fixtures/footnote.sqlite\"\n  echo \"note: no data bundle at ios/Footnote/Resources/footnote.sqlite; using the FootnoteKit test fixture\"\nfi\nif [ \"${CONFIGURATION}\" = \"Release\" ]; then\n  meta=\"$(/usr/bin/sqlite3 -readonly -separator ' ' \"$source\" 'SELECT allow_unapproved, preview FROM build_meta' 2>&1)\" || {\n    echo \"error: cannot read build_meta from $source: $meta\"\n    exit 1\n  }\n  read -r unapproved preview <<< \"$meta\"\n  if [ \"$unapproved\" != \"0\" ]; then\n    echo \"error: $source is a development bundle (allow_unapproved=$unapproved); a Release build ships only owner-approved summaries\"\n    exit 1\n  fi\n  # A preview leaves out filings without approved summaries (D90); only an internal\n  # TestFlight build (FOOTNOTE_CHANNEL=testflight, set by ios/scripts/testflight.sh)\n  # may carry one.\n  if [ \"$preview\" != \"0\" ] && [ \"${FOOTNOTE_CHANNEL}\" != \"testflight\" ]; then\n    echo \"error: $source is a preview bundle (preview=$preview); only FOOTNOTE_CHANNEL=testflight accepts one, this build is ${FOOTNOTE_CHANNEL}\"\n    exit 1\n  fi\nfi\ndestination=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/footnote.sqlite\"\nmkdir -p \"$(dirname \"$destination\")\"\ncp \"$source\" \"$destination\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -668,6 +672,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FOOTNOTE_CHANNEL = appstore;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Footnote;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -687,6 +692,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FOOTNOTE_CHANNEL_$(FOOTNOTE_CHANNEL)";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -702,6 +708,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FOOTNOTE_CHANNEL = appstore;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Footnote;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -721,6 +728,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FOOTNOTE_CHANNEL_$(FOOTNOTE_CHANNEL)";
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;

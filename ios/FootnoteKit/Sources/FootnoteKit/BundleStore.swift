@@ -12,6 +12,9 @@ public enum BundleError: Error, Equatable, Sendable {
     case invalidValue(table: String, column: String, value: String)
     /// A development bundle (`build_meta.allow_unapproved = 1`) where a release one is required.
     case developmentBundle
+    /// A preview bundle (`build_meta.preview = 1`, D90) where only an internal TestFlight
+    /// build may open one.
+    case previewBundle
 }
 
 /// Every row of a bundled `footnote.sqlite`, read once into value types.
@@ -209,10 +212,13 @@ public struct BundleStore: Sendable {
     /// 소식 / News for this bundle (D86).
     public var newsFeed: NewsFeed { builtNewsFeed ?? NewsFeed(store: self) }
 
-    /// Throws for a development bundle, which may hold summaries the owner has not approved.
-    /// A release build of the app calls this after opening its bundle.
-    public func requireRelease() throws(BundleError) {
+    /// Throws for a development bundle, which may hold summaries the owner has not approved,
+    /// and for a preview bundle, which leaves out filings without approved summaries (D90),
+    /// unless `allowingPreview` (an internal TestFlight build). A release build of the app
+    /// calls this after opening its bundle.
+    public func requireRelease(allowingPreview: Bool = false) throws(BundleError) {
         if meta.allowUnapproved { throw .developmentBundle }
+        if meta.preview && !allowingPreview { throw .previewBundle }
     }
 
     // MARK: - Queries the screens use
