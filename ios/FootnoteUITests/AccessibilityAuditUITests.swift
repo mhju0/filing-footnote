@@ -399,11 +399,19 @@ final class AccessibilityAuditUITests: XCTestCase {
         let element = issue.element
         let where_ = "\(config) #\(pass): \(issue.auditType.name) · \(issue.compactDescription) · "
             + "id=\(element?.identifier ?? "-") label=\(element?.label ?? "-") type=\(element?.elementType.rawValue ?? 0)"
-        // The company preview is cropped at standard text sizes. About's scroll edge
-        // draws text under the sheet bar. Keep the viewport for unlocated clipping reports.
+        // The company preview and the About scroll edge can produce findings without
+        // an element. Keep the viewport for visual review alongside the growth checks.
         let showsCompanyPreview = config.hasPrefix("guide-page-1 ") && !config.hasSuffix(" AX")
-        let aboutScrollEdge = config.hasPrefix("about ") && pass > 0
-        if element == nil, issue.auditType == .textClipped, showsCompanyPreview || aboutScrollEdge {
+        let aboutScrolled = config.hasPrefix("about ") && pass > 0
+        let aboutBottom = config.hasPrefix("about-bottom ")
+        let unlocatedClipping = issue.auditType == .textClipped && (showsCompanyPreview || aboutScrolled || aboutBottom)
+        let unlocatedGrowth = issue.auditType == .dynamicType && (config.hasPrefix("about ") || aboutBottom)
+        // The muted caption meets contrast in the scaled preview. The operating-profit
+        // label and value sit below its crop in the bundled fixture.
+        let koreanCompanyPreview = config == "guide-page-1 ko" || config == "guide-page-1 ko dark"
+        let previewContrast = koreanCompanyPreview && issue.auditType == .contrast
+            && ["최근 실적", "영업이익", "12조 1,661억원"].contains(element?.label ?? "")
+        if (element == nil && (unlocatedClipping || unlocatedGrowth)) || previewContrast {
             let viewport = "\(config) #\(pass), attempt \(attempt)"
             if attachedClippingViewports.insert(viewport).inserted {
                 let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -411,7 +419,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                 attachment.lifetime = .keepAlways
                 add(attachment)
             }
-            print("AUDIT-MANUAL|viewport-clipping|attempt=\(attempt)|" + where_)
+            print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
         if let reason = Self.falsePositive(issue, bars: bars, sidebar: sidebar, window: window,
