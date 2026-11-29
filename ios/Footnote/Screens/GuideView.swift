@@ -88,10 +88,11 @@ struct GuideView: View {
                     Circle()
                         .fill(index == page ? Theme.pine : Theme.muted.opacity(0.4))
                         .frame(width: 8, height: 8)
-                        .frame(width: 28, height: Theme.minTarget)
+                        .frame(width: Theme.minTarget, height: Theme.minTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(GuideCopy.position(index, of: pages.count, language))
             }
         }
         .accessibilityElement(children: .ignore)
