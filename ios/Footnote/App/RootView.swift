@@ -193,11 +193,24 @@ struct SplitShell: View {
         self.store = store
         self.labels = labels
         let launch = LaunchRoute.current
-        _sidebar = State(initialValue: launch?.sidebarItem
-            ?? store.companies.first.map { .company($0.id) })
-        _filingID = State(initialValue: launch?.filingID ?? launch?.figureFilingID(store))
+        let item = launch?.sidebarItem ?? store.companies.first.map { .company($0.id) }
+        let detailPath = launch?.detailPath ?? []
+        _sidebar = State(initialValue: item)
+        _filingID = State(initialValue: launch?.filingID ?? launch?.figureFilingID(store)
+            ?? (detailPath.isEmpty ? Self.newestFiling(item, store: store) : nil))
         _glossaryKey = State(initialValue: launch?.glossaryFocus)
-        _detailPath = State(initialValue: launch?.detailPath ?? [])
+        _detailPath = State(initialValue: detailPath)
+    }
+
+    /// The filing the detail column opens on when nothing is chosen, so it is never a blank
+    /// pane beside the list (UX-04): the newest event filing of the company or of 소식. Event
+    /// filings only, so opening one does not end the figure tip the way a report would.
+    static func newestFiling(_ item: SidebarView.Item?, store: BundleStore) -> String? {
+        switch item {
+        case .company(let id): CompanyPage(store: store, companyID: id)?.filings.first?.id
+        case .news: store.newsFeed.filings.first?.id
+        case .glossary, nil: nil
+        }
     }
 
     /// What the detail column shows; a new value starts a fresh detail stack.
@@ -244,10 +257,10 @@ struct SplitShell: View {
             .environment(\.showsLanguageButton, false)
             .environment(\.navigate, NavigateAction { detailPath.append($0) })
         }
-        // A new sidebar item clears the detail column; a new filing or term clears what was
-        // pushed over the old one.
+        // A new sidebar item starts the detail column over on its newest filing; a new filing
+        // or term clears what was pushed over the old one.
         .onChange(of: sidebar) {
-            filingID = pendingFilingID
+            filingID = pendingFilingID ?? Self.newestFiling(sidebar, store: store)
             glossaryKey = pendingTermKey
             pendingFilingID = nil
             pendingTermKey = nil
