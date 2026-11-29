@@ -56,6 +56,7 @@ struct CompanyPageView: View {
         .navigationSubtitle(Copy.companySubtitle(page.company, dataAsOf: page.dataAsOf, language))
         #endif
         .languageToolbar()
+        .accessibilityIdentifier("company-page")
         .countsTipEvent(FootnoteTips.companyPageOpened)
         .sheet(isPresented: $showsNotices) {
             NoticesSheet(page: page)
