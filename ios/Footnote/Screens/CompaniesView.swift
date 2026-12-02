@@ -84,7 +84,7 @@ private struct CompanySearchField: ViewModifier {
     func body(content: Content) -> some View {
         content.searchable(
             text: $query, placement: placement,
-            prompt: Text(verbatim: language("기업명 또는 종목 코드", "Company name or ticker")))
+            prompt: Text(verbatim: language("기업, 공시, 용어", "Companies, filings, terms")))
     }
 }
 
@@ -122,15 +122,15 @@ private struct CompanyDirectory<Row: View>: View {
         // A search that finds filings or terms but no company leaves the company section
         // out; the empty state shows only when nothing at all matches (D124).
         let matches = search.isActive ? store.directoryMatches(query, language: language) : nil
-        let findsOthers = matches.map { !$0.filings.isEmpty || !$0.terms.isEmpty } ?? false
+        let findsOthers = matches.map { !$0.isEmpty } ?? false
         if !(search.isActive && companies.isEmpty && findsOthers) {
             Section {
                 if search.isActive && companies.isEmpty {
                     ContentUnavailableView {
                         Label(language("찾는 결과가 없어요", "No matches"), systemImage: "magnifyingglass")
                     } description: {
-                        Text(words: language("기업명, 종목 코드, 공시 종류나 용어로 찾을 수 있어요.",
-                                              "Search by company name, ticker, filing type or term."))
+                        Text(words: language("기업명이나 종목 코드에 ‘배당’ 같은 공시 유형을 붙여 보세요.",
+                                              "Try a company name or ticker with a filing type, like “Samsung dividend”."))
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityElement(children: .combine)
@@ -138,17 +138,20 @@ private struct CompanyDirectory<Row: View>: View {
                 }
                 ForEach(companies, content: row)
             } header: {
-                if search.isActive {
+                if search.isActive && !companies.isEmpty {
                     SectionTitle(language("한국·미국 전체", "Across both markets"))
                 }
             } footer: {
-                if showsDataFooter {
+                if showsDataFooter && !search.isActive {
                     DataFooter(meta: store.meta)
                 }
             }
         }
         if let matches {
             DirectoryMatchSections(store: store, matches: matches, open: open)
+            if showsDataFooter {
+                Section {} footer: { DataFooter(meta: store.meta) }
+            }
         }
     }
 }
@@ -181,6 +184,7 @@ private struct DirectoryMatchSections: View {
     let store: BundleStore
     let matches: DirectoryMatches
     let open: ((Route) -> Void)?
+    @State private var selectedNotice: Notice?
 
     var body: some View {
         if !matches.filings.isEmpty {
@@ -201,6 +205,31 @@ private struct DirectoryMatchSections: View {
                     SectionNote(text: language(
                         "맞는 공시 \(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요.",
                         "The latest \(matches.filings.count) of \(matches.filingCount) matching filings."))
+                }
+            }
+        }
+        if let notice = matches.notice, let company = store.company(id: notice.companyID) {
+            Section {
+                Button { selectedNotice = notice } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(words: Titles.title(for: notice, language: language))
+                            .font(.body.weight(.semibold))
+                        Text(words: Titles.name(of: company, language: language) + Copy.dot
+                             + Formatting.fullDate(notice.filedOn, language: language))
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("search-notice-\(notice.id)")
+            } header: {
+                SectionTitle(language("안내 공시", "Notices"))
+            }
+            .sheet(item: $selectedNotice) { chosen in
+                if let page = CompanyPage(store: store, companyID: chosen.companyID) {
+                    NoticesSheet(page: page, matchingNotice: chosen)
                 }
             }
         }
@@ -501,6 +530,7 @@ struct DataFooter: View {
 struct CompanyRow: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(FollowedCompanies.self) private var following
     let company: Company
     let latest: LatestFiling?
     var revenue: RowRevenueChange?
@@ -512,9 +542,17 @@ struct CompanyRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                UnbrokenWords(text: Titles.name(of: company, language: language))
-                    .font(.body)
-                    .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    UnbrokenWords(text: Titles.name(of: company, language: language))
+                        .font(.body)
+                        .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                    if following.ids.contains(company.id) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.caption)
+                            .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.pine))
+                            .accessibilityHidden(true)
+                    }
+                }
                 if let latest {
                     Text(words: Copy.latestFiling(latest, language))
                         .font(.footnote)
@@ -551,6 +589,7 @@ struct CompanyRow: View {
 
     private var spoken: String {
         var parts = [Titles.name(of: company, language: language)]
+        if following.ids.contains(company.id) { parts.append(language("관심 기업", "Following")) }
         if let revenue {
             parts += [revenue.metric.name(language), PageCopy.fiscalYear(revenue.fiscalYear, language),
                       Formatting.percentChangeSpoken(revenue.percent, language: language)]

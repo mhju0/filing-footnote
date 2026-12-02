@@ -10,8 +10,14 @@ struct CompanyPageView: View {
     let store: BundleStore
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
+    @Environment(\.navigate) private var navigate
+    @Environment(FollowedCompanies.self) private var following
     @Environment(\.drawsTitleInList) private var drawsTitleInList
-    @State private var showsNotices: Bool
+    private struct NoticeList: Identifiable {
+        var notice: Notice?
+        var id: String { notice?.id ?? "recent" }
+    }
+    @State private var noticeList: NoticeList?
     /// t2 on the summary card's year figure, then t3 on the questions once t2 has ended
     /// (D104, D107).
     @State private var tips = TipGroup(.ordered) {
@@ -22,7 +28,7 @@ struct CompanyPageView: View {
     init(store: BundleStore, page: CompanyPage) {
         self.store = store
         self.page = page
-        _showsNotices = State(initialValue: LaunchRoute.current?.opensNotices(page.company) ?? false)
+        _noticeList = State(initialValue: LaunchRoute.current?.opensNotices(page.company) == true ? NoticeList() : nil)
     }
 
     private var name: String { Titles.name(of: page.company, language: language) }
@@ -58,8 +64,8 @@ struct CompanyPageView: View {
         .languageToolbar()
         .accessibilityIdentifier("company-page")
         .countsTipEvent(FootnoteTips.companyPageOpened)
-        .sheet(isPresented: $showsNotices) {
-            NoticesSheet(page: page)
+        .sheet(item: $noticeList) { list in
+            NoticesSheet(page: page, matchingNotice: list.notice)
         }
     }
 
@@ -67,6 +73,7 @@ struct CompanyPageView: View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
+            if !drawsTitleInList { readerActions }
             if let summary {
                 CompanySummaryCard(
                     summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
@@ -129,6 +136,60 @@ struct CompanyPageView: View {
         }
     }
 
+    private var readerActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { actionButtons }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) { actionButtons }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .headerRow()
+        .listRowSeparator(.hidden)
+    }
+
+    @ViewBuilder private var actionButtons: some View {
+        let isFollowing = following.ids.contains(page.company.id)
+        if let latest = store.latestFiling(companyID: page.company.id) {
+            switch latest.kind {
+            case .filing:
+                Button {
+                    if let selection { selection.wrappedValue = latest.id } else { navigate(.filing(latest.id)) }
+                } label: {
+                    actionLabel(language("최신 공시", "Latest filing"), symbol: "doc.text")
+                }
+                .accessibilityHint(Copy.latestFilingSpoken(latest, language))
+                .accessibilityIdentifier("company-latest")
+            case .notice:
+                if let notice = store.notices.first(where: { $0.id == latest.id }) {
+                    Button { noticeList = NoticeList(notice: notice) } label: {
+                        actionLabel(language("최근 안내 공시", "Latest notice"), symbol: "doc.text")
+                    }
+                    .accessibilityHint(Copy.latestFilingSpoken(latest, language))
+                    .accessibilityIdentifier("company-latest")
+                }
+            }
+        }
+        Button { following.toggle(page.company.id) } label: {
+            actionLabel(isFollowing ? language("관심 기업", "Following") : language("관심 기업 추가", "Follow"),
+                        symbol: isFollowing ? "bookmark.fill" : "bookmark")
+        }
+        .accessibilityLabel(isFollowing ? language("관심 기업에서 빼기", "Unfollow company")
+                                        : language("관심 기업에 추가", "Follow company"))
+        .accessibilityValue(name)
+        .accessibilityIdentifier("company-follow")
+    }
+
+    private func actionLabel(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(words: title).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Theme.pine)
+        .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
+        .contentShape(Rectangle())
+    }
+
     /// The ticker and data date under the large title. The Mac shows it as the toolbar's
     /// subtitle instead. In the guide's preview the title is drawn here too, above it.
     @ViewBuilder private var header: some View {
@@ -160,7 +221,7 @@ struct CompanyPageView: View {
 
     private var noticesRow: some View {
         Button {
-            showsNotices = true
+            noticeList = NoticeList()
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -192,17 +253,25 @@ struct NoticesSheet: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
     let page: CompanyPage
+    var matchingNotice: Notice?
+
+    private var intro: String {
+        if let matchingNotice {
+            let receipt = matchingNotice.id.split(separator: ":").last.map(String.init) ?? matchingNotice.id
+            return Titles.name(of: page.company, language: language) + Copy.dot + receipt
+        }
+        return Copy.noticesIntro(count: page.notices.count, since: page.noticesSince, dataAsOf: page.dataAsOf, language)
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(page.notices) { notice in
+                    ForEach(matchingNotice.map { [$0] } ?? page.notices) { notice in
                         NoticeRow(notice: notice, regulator: page.company.regulator)
                     }
                 } header: {
-                    SectionTitle(Copy.noticesIntro(
-                        count: page.notices.count, since: page.noticesSince, dataAsOf: page.dataAsOf, language))
+                    SectionTitle(intro)
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
                         .textCase(nil)

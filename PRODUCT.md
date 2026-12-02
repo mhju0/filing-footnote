@@ -67,6 +67,10 @@ guessing. It explains; it does not advise or trade.
   compare with last year or with another company → see the calculation → open the source
   filing. A glossary explains terms. (2026-11-18, owner: "they pick a company, and we list
   the recent filings and let them pick the filing and go from there")
+- A reader can follow companies on the device and scope News to their event filings.
+  A company shortcut opens its latest filing or the specific notice it names. Directory search accepts company
+  names or tickers with a filing topic, periodic report forms, and receipt numbers.
+  Readers can share a filing's title, issuer, filed date, regulator, receipt and official URL.
 - Comparisons: same company, metric, currency, basis and period end; no percentage when
   the baseline is zero or negative; cross-company comparisons use ratios and percentages
   only, never currency conversion, with a caveat about differing accounting standards

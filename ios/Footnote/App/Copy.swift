@@ -27,15 +27,31 @@ enum Copy {
     /// The shared separator (`Titles.separator`, D86).
     static let dot = Titles.separator
 
+    static func filingCitation(_ filing: Filing, company: Company, source: SourceDetails, url: URL,
+                               _ language: Language) -> String {
+        let name = Titles.name(of: company, language: language)
+        let title = Titles.title(for: filing, language: language)
+        let date = filedOn(source.filedOn, language).replacingOccurrences(of: noBreak, with: " ")
+        let regulator = source.regulator == .dart ? "DART" : "SEC"
+        return [name + dot + title, date + dot + regulator + " " + source.receiptNumber, url.absoluteString]
+            .joined(separator: "\n")
+    }
+
+    private static func wrappingDate(_ date: CivilDate, _ language: Language) -> String {
+        let day = unbroken(Formatting.fullDate(date, language: language))
+        guard language == .ko else { return day }
+        return day.replacingOccurrences(of: "년" + noBreak, with: "년 ")
+    }
+
     static func dataDate(_ date: CivilDate, _ language: Language) -> String {
-        let day = unbroken(Formatting.monthDay(date, language: language))
+        let day = wrappingDate(date, language)
         return language("\(day)까지 낸\(noBreak)공시", "Filings up to \(day)")
     }
 
     /// The line under the Companies title (2026-11-26 review, issue 7): what the app does and
     /// the data date. `회사가 낸 공시를 쉬운 말로 정리해요 · 11월 19일 기준`.
     static func appIntro(_ date: CivilDate, _ language: Language) -> String {
-        let day = unbroken(Formatting.monthDay(date, language: language))
+        let day = wrappingDate(date, language)
         return language("회사가 낸 공시를 쉬운 말로 정리해요", "We sum up companies’ official filings in plain words")
             + dot + language("\(day) 기준", "as of \(day)")
     }
@@ -152,9 +168,8 @@ enum Copy {
     /// `2026년` / `11월 16일 공시`. The month and day stay together. English already breaks
     /// only after `Filed`.
     static func wrappingFiledOn(_ date: CivilDate, _ language: Language) -> String {
-        let filed = filedOn(date, language)
-        guard language == .ko else { return filed }
-        return filed.replacingOccurrences(of: "\(date.year)년" + noBreak, with: "\(date.year)년 ")
+        let day = wrappingDate(date, language)
+        return language("\(day) 공시", "Filed \(day)")
     }
 
     static func market(_ regulator: Regulator, _ language: Language) -> String {

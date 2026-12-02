@@ -43,7 +43,9 @@ struct AppShell: View {
         } else {
             // Measured above the split view, so its first frame already has the portrait style.
             GeometryReader { window in
-                SplitShell(store: store, labels: labels, isPortrait: window.size.height > window.size.width)
+                if window.size.width > 0 && window.size.height > 0 {
+                    SplitShell(store: store, labels: labels, isPortrait: window.size.height > window.size.width)
+                }
             }
         }
         #else
@@ -142,6 +144,33 @@ private struct SplitStyle: ViewModifier {
         }
     }
 }
+
+/// A portrait iPad can apply SwiftUI's `.all` as a single overlay. Request the
+/// primary column once the supplementary column has finished appearing.
+private struct PortraitCompanyList: UIViewControllerRepresentable {
+    let didOpen: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.didOpen = didOpen
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        var didOpen: (() -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let split = splitViewController, let didOpen else { return }
+            self.didOpen = nil
+            split.preferredDisplayMode = .twoOverSecondary
+            split.show(.primary)
+            didOpen()
+        }
+    }
+}
 #endif
 
 struct PhoneTabs: View {
@@ -212,9 +241,7 @@ struct SplitShell: View {
     /// the newest filing, unless the launch opens a filing or term itself; picking a filing or
     /// a term closes them over it.
     @State private var columns: NavigationSplitViewVisibility
-    /// iPad portrait narrows a visibility the split view starts with, so the list opens once
-    /// the split view is on screen, as the sidebar button opens it.
-    private let opensListOnAppear: Bool
+    @State private var opensPortraitList: Bool
     /// A window taller than wide (iPad portrait). Three columns do not fit side by side there,
     /// so the leading two lie over the detail instead of hiding the company list.
     let isPortrait: Bool
@@ -232,8 +259,8 @@ struct SplitShell: View {
         _glossaryKey = State(initialValue: launch?.glossaryFocus)
         _detailPath = State(initialValue: detailPath)
         let opensDetail = launch.map { $0.filingID != nil || !detailPath.isEmpty || $0.glossaryFocus != nil } ?? false
-        opensListOnAppear = isPortrait && !opensDetail
-        _columns = State(initialValue: !isPortrait ? .all : opensDetail ? .detailOnly : .doubleColumn)
+        _opensPortraitList = State(initialValue: isPortrait && !opensDetail)
+        _columns = State(initialValue: isPortrait && opensDetail ? .detailOnly : .all)
     }
 
     /// The filing the detail column opens on when nothing is chosen, so it is never a blank
@@ -264,6 +291,7 @@ struct SplitShell: View {
             value.wrappedValue
         } set: {
             value.wrappedValue = $0
+            detailPath = []
             if isPortrait { columns = .detailOnly }
         }
     }
@@ -273,6 +301,15 @@ struct SplitShell: View {
             SidebarView(store: store, selection: $sidebar, open: open)
         } content: {
             content
+                #if os(iOS)
+                .background {
+                    if opensPortraitList {
+                        PortraitCompanyList { opensPortraitList = false }
+                            .frame(width: 0, height: 0)
+                            .accessibilityHidden(true)
+                    }
+                }
+                #endif
                 .environment(\.filingSelection, choosing($filingID))
                 // Wide enough for a company's large title on iPad ("Samsung Electronics").
                 .navigationSplitViewColumnWidth(min: 360, ideal: 420)
@@ -335,11 +372,9 @@ struct SplitShell: View {
         .modifier(SplitStyle(overlaysDetail: isPortrait))
         // Turned to landscape, every column shows again; turned to portrait, the detail shows
         // with the list a tap away.
-        .onChange(of: isPortrait) { columns = isPortrait ? .detailOnly : .all }
-        .task {
-            guard opensListOnAppear else { return }
-            try? await Task.sleep(for: .milliseconds(400))
-            columns = .all
+        .onChange(of: isPortrait) {
+            opensPortraitList = false
+            columns = isPortrait ? .detailOnly : .all
         }
         #endif
         .onChange(of: filingID) { detailPath = [] }
@@ -372,8 +407,10 @@ struct SplitShell: View {
                 sidebar = .glossary
             }
         default:
-            break
+            return
         }
+        detailPath = []
+        if isPortrait { columns = .detailOnly }
     }
 
     @ViewBuilder private var content: some View {
@@ -384,7 +421,8 @@ struct SplitShell: View {
                     .id(id)
             }
         case .news:
-            NewsView(store: store)
+            NewsView(store: store, updateDetail: { filingID = $0 },
+                     initialFilingID: LaunchRoute.current?.tab == .news ? LaunchRoute.current?.filingID : nil)
         case .glossary:
             GlossaryView(store: store)
                 .environment(\.glossarySelection, choosing($glossaryKey))

@@ -168,6 +168,7 @@ public struct LatestFiling: Sendable, Hashable {
         case notice(NoticeCategory)
     }
 
+    public let id: String
     public let filedOn: CivilDate
     public let kind: Kind
 
@@ -194,10 +195,10 @@ extension BundleStore {
         }
         if let filing, notice.map({ $0.filedOn <= filing.filedOn }) ?? true {
             return LatestFiling(
-                filedOn: filing.filedOn,
+                id: filing.id, filedOn: filing.filedOn,
                 kind: .filing(filing.category, halfYear: filing.form == "반기보고서"))
         }
-        return notice.map { LatestFiling(filedOn: $0.filedOn, kind: .notice($0.category)) }
+        return notice.map { LatestFiling(id: $0.id, filedOn: $0.filedOn, kind: .notice($0.category)) }
     }
 }
 

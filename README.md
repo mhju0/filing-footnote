@@ -14,6 +14,10 @@ The app runs offline from a bundled read-only database. It gives no investment a
 
 **Status:** the release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
 
+Follow a company to read its event filings in News. Search accepts a company and a subject such as
+`삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
+section can share a citation with its date, regulator identifier and official link.
+
 ## Screenshots
 
 Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved.
@@ -187,6 +191,7 @@ The decision log is long. These entries carry most of the design:
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, data build, tests |
 | [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Constraints, decisions, failures with real filings, summary quality |
 | [docs/design/DESIGN.md](docs/design/DESIGN.md) | Visual system and screens |
+| [Reader review](docs/research/2026-12-02-reader-review/index.html) and [competitor research](docs/research/2026-12-02-reader-review/competitors.md) | Six native before-and-after comparisons, a simpler company-page prototype, and findings from thirteen services |
 | [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/adr/](docs/adr/) | Decision ledger (the D numbers above) and architecture decisions |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 

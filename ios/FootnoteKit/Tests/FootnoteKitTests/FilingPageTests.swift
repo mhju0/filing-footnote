@@ -382,6 +382,24 @@ struct AnnualPageTests {
         let store = try BundleStore(contentsOf: Support.fixtureURL)
         #expect(AnnualPage(store: store, filingID: FilingPageTests.disposal) == nil)
     }
+
+    @Test func historicalReportDoesNotPromiseAnUpcomingSummary() throws {
+        let sql = """
+            INSERT INTO filings
+            SELECT 'dart:20261117000123', company_id, kind, category, form, sec_items, title_original,
+                   '2026-11-17', 'FY2024', source_url, 1, source_text_sha256
+              FROM filings WHERE id = '\(Self.samsungAnnual)';
+            DELETE FROM filing_summaries WHERE filing_id = '\(Self.samsungAnnual)' AND lang = 'ko';
+            """
+        let store = try Support.editedFixture(sql)
+        let older = try #require(AnnualPage(store: store, filingID: "dart:20261117000123"))
+        let current = try #require(AnnualPage(store: store, filingID: Self.samsungAnnual))
+        #expect(!older.summaryInReview(.en))
+        #expect(!older.rows.isEmpty)
+        #expect(current.summaryInReview(.ko))
+        #expect(store.annualFilings(forCompany: older.company.id).first?.id == current.filing.id)
+        #expect(store.latestFiling(companyID: older.company.id)?.id == older.filing.id)
+    }
 }
 
 @Suite("Filing formatting")

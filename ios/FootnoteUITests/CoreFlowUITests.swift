@@ -84,7 +84,32 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(element("Across both markets", in: app).exists)
     }
 
+    @MainActor func testNoticeReceiptOpensTheMatchingOriginalReference() throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
+        let app = AuditFixture.launch(nil, language: "en", bundle: fixture)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("20261113801115")
+        let notice = identified("search-notice-dart:20261113801115", in: app)
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        notice.tap()
+        XCTAssertTrue(app.navigationBars["Notices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("20261113801115", in: app).exists)
+    }
 
+    @MainActor func testLatestNoticeOpensOutsideTheRecentWindow() throws {
+        let fixture = try AuditFixture.edited(for: self, """
+            UPDATE build_meta SET data_as_of = '2030-01-01';
+            UPDATE notices SET filed_on = '2026-12-01' WHERE id = 'dart:20261113801115';
+            """)
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en", bundle: fixture)
+        let latest = app.buttons["company-latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.tap()
+        XCTAssertTrue(app.navigationBars["Notices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("20261113801115", in: app).exists)
+    }
 
     /// iPad portrait opens with the company list and the company page over the newest filing,
     /// not with the list hidden behind its button; choosing a filing closes them over it.
@@ -104,6 +129,19 @@ final class CoreFlowUITests: XCTestCase {
         annualRow.tap()
         XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(samsung.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor func testPortraitSearchOpensTheSelectedFiling() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("The split view is iPad only.") }
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self),
+                                      arguments: ["-FootnoteSearch", "삼성 배당"])
+        let result = identified("search-filing-\(Self.dividend)", in: app)
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.tap()
+        XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(result.waitForNonExistence(timeout: 5))
     }
 
     enum Lang { case ko, en }

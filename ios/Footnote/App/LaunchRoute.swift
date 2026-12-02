@@ -35,10 +35,10 @@ struct LaunchRoute: Sendable {
     }()
 
     init?(argument: String) {
-        let pieces = argument.split(separator: "=", maxSplits: 1).map(String.init)
-        guard let kind = Kind(rawValue: pieces[0]) else { return nil }
+        let pieces = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let name = pieces.first, let kind = Kind(rawValue: String(name)) else { return nil }
         self.kind = kind
-        id = pieces.count > 1 ? pieces[1] : nil
+        id = pieces.dropFirst().first.flatMap { $0.isEmpty ? nil : String($0) }
     }
 
     /// For a filing route: the company part of a filing id is not in the id, so the filing

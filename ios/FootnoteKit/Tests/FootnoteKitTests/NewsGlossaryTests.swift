@@ -60,6 +60,12 @@ struct NewsFeedTests {
         #expect(leadership.filings.allSatisfy { $0.category == .leadership })
         #expect(!leadership.isCapped)
         #expect(feed.filtered(to: .annual).isEmpty)
+        let followed = feed.followedCompanies(["sec:0000320193"])
+        #expect(followed.filings == feed.allFilings.filter { $0.companyID == "sec:0000320193" })
+        #expect(!followed.isCapped)
+        #expect(!followed.filtered(to: .meeting).isEmpty)
+        #expect(feed.followedCompanies([]).isEmpty)
+        #expect(feed.followedCompanies(["missing-company"]).isEmpty)
     }
 
     @Test func emptyWhenNoFilingIsInTheWindow() throws {

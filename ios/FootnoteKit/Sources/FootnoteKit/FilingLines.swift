@@ -30,6 +30,82 @@ public enum SearchText {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .filter { !$0.isWhitespace && $0 != "." && $0 != "-" }
     }
+
+    fileprivate static func words(_ text: String) -> [String] {
+        text.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "." && $0 != "/" }
+            .map { normalized(String($0)) }.filter { !$0.isEmpty }
+    }
+
+    /// Use the directory's substring match, including when a name spans several words.
+    fileprivate static func topics(in words: [String], companyNames: Set<String>, hasForm: Bool) -> [String]? {
+        guard !words.isEmpty, hasForm || words.count > 1 else { return nil }
+        var issuerWords = IndexSet()
+        for start in words.indices {
+            var name = ""
+            for end in start..<words.count {
+                name += words[end]
+                guard companyNames.contains(where: { $0.contains(name) }) else { break }
+                issuerWords.insert(integersIn: start..<(end + 1))
+            }
+        }
+        guard !issuerWords.isEmpty, hasForm || issuerWords.count < words.count else { return nil }
+        return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
+    }
+
+    /// Numbered SEC forms stay a single term even when the edition has no filing of that type.
+    private static func numberedForm(in words: [String], at start: Int) -> (end: Int, form: String)? {
+        guard start < words.endIndex else { return nil }
+        let pattern = #"^(?:[0-9]{1,3}[a-z]{1,3}|(?:s|f|sf|n|t|u)[0-9]{1,3})(?:/a)?$"#
+        var end = start
+        var form = words[start]
+        if form.range(of: pattern, options: .regularExpression) == nil {
+            end += 1
+            guard end < words.endIndex else { return nil }
+            form += words[end]
+            guard form.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        }
+        let tail = words.dropFirst(end + 1)
+        if !form.hasSuffix("/a") {
+            if tail.first == "/a" { return (end + 1, form + "/a") }
+            if tail.starts(with: ["/", "a"]) { return (end + 2, form + "/a") }
+        }
+        return (end, form)
+    }
+
+    /// Match both numbered forms and complete regulator form names present in the edition.
+    fileprivate static func filingQuery(_ words: [String], filings: [Filing]) -> (words: [String], forms: Set<String>) {
+        let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
+            let form = normalized(raw)
+            return [form, String(form.prefix { $0 != "/" })]
+        }
+        var result: [String] = []
+        var requestedForms: Set<String> = []
+        var start = words.startIndex
+        while start < words.endIndex {
+            let explicit = words[start] == "form" && start + 1 < words.endIndex
+            let first = explicit ? start + 1 : start
+            var candidate = ""
+            var match = numberedForm(in: words, at: first)
+            if explicit, match == nil { match = (first, words[first]) }
+            for index in first..<words.endIndex {
+                candidate += words[index]
+                guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
+                if index >= (match?.end ?? first), forms.contains(candidate) { match = (index, candidate) }
+            }
+            if let match {
+                if explicit || match.form.allSatisfy(\.isASCII) {
+                    requestedForms.insert(match.form)
+                } else {
+                    result.append(match.form)
+                }
+                start = match.end + 1
+            } else {
+                result.append(words[start])
+                start += 1
+            }
+        }
+        return (result, requestedForms)
+    }
 }
 
 /// What the Companies search finds besides companies: recent filings whose type or title
@@ -39,14 +115,16 @@ public struct DirectoryMatches: Sendable {
     public static let maxFilings = 5
     public static let maxTerms = 5
 
-    /// Newest first, from the filings the company pages list (`NewsFeed`).
+    /// Recent events and bundled periodic reports, newest first.
     public let filings: [Filing]
     /// How many filings matched, including those not shown.
     public let filingCount: Int
+    /// An administrative disclosure found by its exact receipt.
+    public let notice: Notice?
     /// In dictionary order for `language`.
     public let terms: [GlossaryEntry]
 
-    public var isEmpty: Bool { filings.isEmpty && terms.isEmpty }
+    public var isEmpty: Bool { filings.isEmpty && notice == nil && terms.isEmpty }
 }
 
 extension BundleStore {
@@ -54,16 +132,48 @@ extension BundleStore {
     /// nothing.
     public func directoryMatches(_ query: String, language: Language) -> DirectoryMatches {
         let needle = SearchText.normalized(query)
-        guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, terms: []) }
-        let matched = newsFeed.allFilings.filter { filing in
-            Language.allCases.contains { language in
-                SearchText.normalized(filing.category.label(language)).contains(needle)
-                    || SearchText.normalized(Titles.title(for: filing, language: language)).contains(needle)
+        guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
+        func matchesReceipt(_ id: String) -> Bool {
+            let receipt = id.split(separator: ":").last.map(String.init) ?? id
+            return SearchText.normalized(receipt) == needle || SearchText.normalized(id) == needle
+        }
+        if needle.first?.isNumber == true || needle.hasPrefix("dart:") || needle.hasPrefix("sec:") {
+            if let filing = filings.first(where: { matchesReceipt($0.id) }) {
+                return DirectoryMatches(filings: [filing], filingCount: 1, notice: nil, terms: [])
+            }
+            if let notice = notices.first(where: { matchesReceipt($0.id) }) {
+                return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
             }
         }
-        let terms = sortedGlossary(language: language, matching: query)
+        let tokens = SearchText.words(query)
+        let terms = Array(sortedGlossary(language: language, matching: query).prefix(DirectoryMatches.maxTerms))
+        guard !tokens.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: terms) }
+        let search = SearchText.filingQuery(tokens, filings: filings)
+        let hasForm = !search.forms.isEmpty
+        let titleQueries = Set([tokens.joined(), search.words.joined()]).filter { !$0.isEmpty }
+        let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
+            let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
+            let names = Set(aliases.map { SearchText.words($0).joined() })
+            return SearchText.topics(in: search.words, companyNames: names, hasForm: hasForm).map { (company.id, $0) }
+        })
+        let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
+        let matched = candidates.filter { filing in
+            if hasForm {
+                let actual = SearchText.normalized(filing.form)
+                guard search.forms.allSatisfy({ actual == $0 || actual == $0 + "/a" }) else { return false }
+                if search.words.isEmpty { return true }
+            }
+            let titles = (Language.allCases.flatMap { lang in
+                [filing.category.label(lang), Titles.title(for: filing, language: lang)]
+            } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map { SearchText.words($0).joined() }
+            if titleQueries.contains(where: { query in titles.contains { $0.contains(query) } }) { return true }
+            guard let topics = topicsByCompany[filing.companyID] else { return false }
+            return topics.allSatisfy { word in
+                titles.contains { $0.contains(word) }
+            }
+        }.sorted { $0.filedOn > $1.filedOn }
         return DirectoryMatches(
-            filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count,
-            terms: Array(terms.prefix(DirectoryMatches.maxTerms)))
+            filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count, notice: nil,
+            terms: terms)
     }
 }

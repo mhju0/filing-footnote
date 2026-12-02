@@ -8,34 +8,71 @@ import SwiftUI
 struct NewsView: View {
     @Environment(\.language) private var language
     @Environment(\.filingSelection) private var selection
+    @Environment(FollowedCompanies.self) private var following
     @State private var category: FilingCategory?
+    @State private var managesCompanies = false
     let store: BundleStore
+    var updateDetail: ((String?) -> Void)?
+    var initialFilingID: String?
+
+    private var followingOnly: Bool { following.newsFollowingOnly }
 
     var body: some View {
+        @Bindable var preferences = following
         let unfiltered = store.newsFeed
-        let feed = category.map { unfiltered.filtered(to: $0) } ?? unfiltered
+        let scoped = followingOnly ? unfiltered.followedCompanies(following.ids) : unfiltered
+        let feed = category.map { scoped.filtered(to: $0) } ?? scoped
+        let needsCompanies = followingOnly && !store.companies.contains { following.ids.contains($0.id) }
         ScrollViewReader { proxy in
             SelectionList(selection: selection) {
-                Text(words: Copy.dataDate(store.meta.dataAsOf, language))
+                Text(words: newsDate)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                     .id("news-top")
-                if !unfiltered.isEmpty {
-                    typeFilter(unfiltered.availableCategories)
+                if !store.companies.isEmpty {
+                    Picker(language("기업 범위", "Company filter"), selection: $preferences.newsFollowingOnly) {
+                        Text(language("전체 기업", "All companies")).tag(false)
+                        Text(language("관심 기업", "Following")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    #if os(iOS)
+                    .controlSize(.extraLarge)
+                    #endif
+                    .frame(minHeight: Theme.minTarget)
+                    .headerRow()
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("news-scope")
+                }
+                if !scoped.isEmpty && (category.map { scoped.availableCategories.contains($0) } ?? true) {
+                    typeFilter(scoped.availableCategories)
                         .footnoteTip(NewsFilterTip())
                 }
                 if feed.isEmpty {
                     Section {
                         ContentUnavailableView {
-                            Label(language("최근 공시가 없어요", "No recent filings"), systemImage: "magnifyingglass")
+                            Label(needsCompanies ? language("관심 기업을 골라 보세요", "Choose companies to follow")
+                                                 : language("최근 공시가 없어요", "No recent filings"),
+                                  systemImage: needsCompanies ? "bookmark" : "doc.text.magnifyingglass")
+                                .accessibilityIdentifier("news-empty")
                         } description: {
-                            Text(words: emptyMessage)
+                            Text(words: needsCompanies ? language("고른 기업의 공시를 여기에 모아 봐요.",
+                                                                  "Their filings will appear here.") : emptyMessage)
+                        } actions: {
+                            if needsCompanies {
+                                Button { managesCompanies = true } label: {
+                                    Text(words: language("기업 고르기", "Choose companies")).frame(minHeight: Theme.minTarget)
+                                }
+                                    .accessibilityIdentifier("choose-companies")
+                            } else if category != nil {
+                                Button { category = nil } label: {
+                                    Text(words: language("모든 유형 보기", "Show all filing types")).frame(minHeight: Theme.minTarget)
+                                }
+                                    .accessibilityIdentifier("clear-filing-type")
+                            }
                         }
                         .listRowBackground(Theme.surface)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("news-empty")
                     }
                 }
                 ForEach(feed.days) { day in
@@ -65,17 +102,37 @@ struct NewsView: View {
             .task { await scrollToSelection(selection?.wrappedValue, proxy) }
             .onChange(of: category) {
                 if category != nil { NewsFilterTip().invalidate(reason: .actionPerformed) }
-                if let selection, let selected = selection.wrappedValue,
-                   !feed.filings.contains(where: { $0.id == selected }) {
-                    selection.wrappedValue = nil
-                }
                 proxy.scrollTo("news-top", anchor: .top)
             }
+            .onChange(of: followingOnly) { proxy.scrollTo("news-top", anchor: .top) }
+            .onAppear {
+                if initialFilingID == nil || selection?.wrappedValue != initialFilingID {
+                    reconcileDetail(feed.filings.map(\.id))
+                }
+            }
+            .onChange(of: feed.filings.map(\.id)) { _, ids in reconcileDetail(ids) }
         }
         .groupedScreen()
         .navigationTitle(language("소식", "News"))
+        .toolbar {
+            if followingOnly && !needsCompanies {
+                ToolbarItem {
+                    Button { managesCompanies = true } label: {
+                        Label(language("관심 기업 편집", "Edit followed companies"), systemImage: "list.bullet")
+                            .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
+                    }
+                    .accessibilityIdentifier("edit-following")
+                }
+            }
+        }
+        .sheet(isPresented: $managesCompanies) { FollowedCompaniesSheet(companies: store.companies) }
         .languageToolbar()
         .accessibilityIdentifier("news-page")
+    }
+
+    private func reconcileDetail(_ visibleIDs: [String]) {
+        guard let selection, !visibleIDs.contains(selection.wrappedValue ?? "") else { return }
+        updateDetail?(visibleIDs.first)
     }
 
     /// `11월 17일`; the year is added for a day in an earlier year than the data date.
@@ -83,6 +140,11 @@ struct NewsView: View {
         date.year == dataAsOf.year
             ? Formatting.monthDay(date, language: language)
             : Formatting.fullDate(date, language: language)
+    }
+
+    private var newsDate: String {
+        let date = Formatting.fullDate(store.meta.dataAsOf, language: language)
+        return language("\(date)까지의 수시공시", "Event filings through \(date)")
     }
 
     private func typeFilter(_ available: [FilingCategory]) -> some View {
@@ -131,6 +193,10 @@ struct NewsView: View {
     }
 
     private var emptyMessage: String {
+        if followingOnly && category == nil {
+            return language("이 자료에 담긴 관심 기업의 최근 수시공시가 없어요.",
+                            "This edition has no recent event filings from your followed companies.")
+        }
         guard category != nil else {
             return Copy.endNote(listed: 0, capped: false, language)
         }
@@ -139,6 +205,13 @@ struct NewsView: View {
 
     private func endNote(for feed: NewsFeed) -> String {
         let count = feed.filings.count
+        if followingOnly {
+            return feed.isCapped
+                ? language("관심 기업의 검색 결과 가운데 최근 \(count)건이에요.",
+                           "Showing the \(count) newest matching filings from followed companies.")
+                : language("관심 기업의 최근 공시 중 \(count)건이 해당해요.",
+                           "Matching filings from followed companies: \(count).")
+        }
         guard category != nil else {
             return Copy.newsEndNote(listed: count, capped: feed.isCapped, language)
         }

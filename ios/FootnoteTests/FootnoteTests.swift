@@ -142,8 +142,39 @@ struct CopyTests {
 
     @Test func dataDate() throws {
         let date = try #require(CivilDate(iso: "2026-11-18"))
-        #expect(Copy.dataDate(date, .ko) == "11월\u{00A0}18일까지 낸\u{00A0}공시")
-        #expect(Copy.dataDate(date, .en) == "Filings up to Nov\u{00A0}18")
+        #expect(Copy.dataDate(date, .ko) == "2026년 11월\u{00A0}18일까지 낸\u{00A0}공시")
+        #expect(Copy.dataDate(date, .en) == "Filings up to Nov\u{00A0}18,\u{00A0}2026")
+    }
+
+    @Test @MainActor func followsPersistByCompanyID() throws {
+        let suite = "footnote-following-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let following = FollowedCompanies(defaults: defaults)
+        #expect(following.ids.isEmpty)
+        following.toggle("dart:00126380")
+        following.toggle("sec:0000320193")
+        #expect(FollowedCompanies(defaults: defaults).ids == ["dart:00126380", "sec:0000320193"])
+        following.toggle("dart:00126380")
+        #expect(FollowedCompanies(defaults: defaults).ids == ["sec:0000320193"])
+    }
+
+    @Test func citationsCarryTheSameFilingInBothLanguages() throws {
+        let store = try BundleStore(contentsOf: fixtureURL)
+        for id in ["dart:20261029800101", "sec:0000320193-26-000024"] {
+            let page = try #require(FilingPage(store: store, filingID: id))
+            let url = try #require(page.source.url)
+            for language in Language.allCases {
+                let lines = Copy.filingCitation(page.filing, company: page.company, source: page.source,
+                                                url: url, language).components(separatedBy: "\n")
+                #expect(lines.count == 3)
+                #expect(lines[0].contains(Titles.name(of: page.company, language: language)))
+                #expect(lines[0].contains(Titles.title(for: page.filing, language: language)))
+                #expect(lines[1].contains(Formatting.fullDate(page.filing.filedOn, language: language)))
+                #expect(lines[1].contains(page.source.receiptNumber))
+                #expect(lines[2] == page.filing.sourceURL)
+            }
+        }
     }
 
     /// Data date and preview copy approved in D91.
@@ -433,9 +464,9 @@ struct NewsGlossaryAppTests {
 struct ReviewCopyTests {
     @Test func companiesIntroAndLatestFiling() throws {
         let date = try #require(CivilDate(iso: "2026-11-19"))
-        #expect(Copy.appIntro(date, .ko) == "회사가 낸 공시를 쉬운 말로 정리해요\u{00A0}· 11월\u{00A0}19일 기준")
+        #expect(Copy.appIntro(date, .ko) == "회사가 낸 공시를 쉬운 말로 정리해요\u{00A0}· 2026년 11월\u{00A0}19일 기준")
         #expect(Copy.appIntro(date, .en)
-                == "We sum up companies’ official filings in plain words\u{00A0}· as of Nov\u{00A0}19")
+                == "We sum up companies’ official filings in plain words\u{00A0}· as of Nov\u{00A0}19,\u{00A0}2026")
         let store = try BundleStore(contentsOf: fixtureURL)
         let latest = try #require(store.latestFiling(companyID: "dart:00126380"))
         #expect(Copy.latestFiling(latest, .ko) == "11월\u{00A0}16일\u{00A0}· 분기 보고서")

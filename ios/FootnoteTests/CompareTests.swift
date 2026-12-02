@@ -25,6 +25,12 @@ private func withHynix(_ extra: String = "") throws -> BundleStore {
 
 @Suite("Compare launch routes")
 struct CompareLaunchRouteTests {
+    @Test func missingLaunchKindLeavesTheDirectoryOpen() {
+        #expect(LaunchRoute(argument: "") == nil)
+        #expect(LaunchRoute(argument: "=about") == nil)
+        #expect(LaunchRoute(argument: "news=")?.filingID == nil)
+    }
+
     @Test func figureAndCompareRoutesStackOverTheCompany() throws {
         let year = try #require(LaunchRoute(argument: "yearcalc=\(samsung)|revenue|2025"))
         #expect(year.companiesPath == [

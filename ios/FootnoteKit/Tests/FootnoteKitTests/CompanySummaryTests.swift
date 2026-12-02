@@ -140,12 +140,78 @@ struct CompanySummaryTests {
         #expect(all.filings == all.filings.sorted { $0.filedOn > $1.filedOn })
     }
 
-    @Test func aTermWordFindsTheGlossaryEntry() {
+    @Test func displayedFilingTitlesCanBePastedInEitherLanguage() {
+        let searchable = store.newsFeed.allFilings + store.filings.filter { $0.kind != .event }
+        for filing in searchable {
+            for language in Language.allCases {
+                let title = Titles.title(for: filing, language: language)
+                let matches = store.directoryMatches(title, language: language)
+                #expect(matches.filingCount > 0, "\(title)")
+                if matches.filingCount <= DirectoryMatches.maxFilings {
+                    #expect(matches.filings.contains { $0.id == filing.id }, "\(title)")
+                }
+            }
+        }
+    }
+
+    @Test func searchCombinesCompanyWithFilingAndFindsReceiptsAcrossLanguages() {
+        let dividend = "dart:20261029800101"
+        for query in ["Samsung dividend", "삼성 배당", "배당 삼성", "전자 배당", "배당 005930", "20261029800101", dividend] {
+            #expect(store.directoryMatches(query, language: .en).filings.map(\.id) == [dividend])
+        }
+        #expect(store.directoryMatches("삼성전자 annual", language: .ko).filings.contains { $0.id == Self.samsungAnnual })
+        #expect(store.directoryMatches("AAPL 10-K", language: .ko).filings.allSatisfy { $0.companyID == Self.apple })
+        #expect(!store.directoryMatches("AAPL 10-K", language: .ko).filings.isEmpty)
+        #expect(store.directoryMatches("apple 자사주", language: .ko).filings.isEmpty)
+        #expect(store.directoryMatches("Samsung Electronics", language: .en).filings.isEmpty)
+    }
+
+    @Test func formPrefixAndNoticeReceiptsFindTheSameDocument() throws {
+        let preview = try Support.editedFixture("""
+        UPDATE companies SET name_en = 'Meta Platforms, Inc.', name_ko = 'SK하이닉스', ticker = '051910'
+        WHERE ticker = '005930'
+        """)
+        let plain = preview.directoryMatches("8-K", language: .en)
+        #expect(plain.filingCount > 0)
+        #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
+        #expect(preview.directoryMatches("Form 8-K/A", language: .en).filings.map(\.form) == ["8-K/A"])
+        #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
+        let annual = preview.directoryMatches("10-K", language: .en).filings
+        #expect(!annual.isEmpty)
+        for query in ["10 K", "Form 10 K", "AAPL 10 K", "AAPL Form 10 K", "Form 10-K AAPL"] {
+            #expect(preview.directoryMatches(query, language: .en).filings == annual)
+        }
+        #expect(preview.directoryMatches("051910 10 K", language: .en).filings.isEmpty)
+        for query in ["20-F", "20 F", "Form 20 F", "AAPL 20 F", "20 F / A", "6 K", "F 1",
+                      "Form 3", "AAPL Form 3", "Form 10"] {
+            #expect(preview.directoryMatches(query, language: .en).filings.isEmpty)
+        }
+        let numeric = try Support.editedFixture("UPDATE filings SET form = '3/A' WHERE form = '8-K/A'")
+        for query in ["Form 3", "AAPL Form 3", "Form 3/A"] {
+            #expect(numeric.directoryMatches(query, language: .en).filings.map(\.form) == ["3/A"])
+        }
+        #expect(preview.directoryMatches("AAPL Form 8 K/A", language: .en).filings.map(\.form) == ["8-K/A"])
+        #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)
+            .filings.contains { $0.id == Self.samsungAnnual })
+        for query in ["SK하이닉스 분기보고서", "SK 하이닉스 분기보고서", "분기보고서 SK 하이닉스"] {
+            #expect(preview.directoryMatches(query, language: .ko).filings.contains { $0.kind == .quarterly })
+        }
+        #expect(store.directoryMatches("20260108800002", language: .ko).notice?.id == "dart:20260108800002")
+        for query in ["20261113801115", "dart:20261113801115"] {
+            let result = store.directoryMatches(query, language: .en)
+            #expect(result.notice?.id == "dart:20261113801115")
+            #expect(!result.isEmpty)
+        }
+    }
+
+    @Test func aTermWordFindsTheGlossaryEntry() throws {
         let matches = store.directoryMatches("영업이익률", language: .ko)
         #expect(matches.terms.map(\.termKey) == ["operating_margin"])
         // The glossary's own search: a term's definition counts too (operating margin names
         // revenue), in dictionary order.
         #expect(store.directoryMatches("Revenue", language: .en).terms.map(\.termKey) == ["operating_margin", "revenue"])
+        let symbol = try Support.editedFixture("UPDATE glossary SET term = '퍼센트포인트(%포인트)' WHERE term_key = 'revenue' AND lang = 'ko'")
+        #expect(symbol.directoryMatches("%", language: .ko).terms.map(\.termKey) == ["revenue"])
     }
 
     @Test func blankOrUnmatchedQueriesFindNothing() {

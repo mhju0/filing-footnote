@@ -246,7 +246,7 @@ private struct QuarterLines: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(words: AskCopy.quarterHeading(figures.period, language))
+            Text(words: AskCopy.quarterHeading(figures, language))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -271,7 +271,7 @@ private struct QuarterLines: View {
     }
 
     private var spoken: String {
-        var parts = [AskCopy.quarterHeading(figures.period, language).spokenSeparators]
+        var parts = [AskCopy.quarterHeading(figures, language).spokenSeparators]
         if let statement = figures.statement { parts.append(statement.text(language)) }
         parts += figures.rows.map { AskCopy.spoken($0, language) }
         parts.append(SummarySource.spoken(figures.filing, language))

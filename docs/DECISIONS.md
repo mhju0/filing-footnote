@@ -2824,3 +2824,12 @@ supplements D118; D118 is not edited, and `approved.jsonl` is not changed.
   shows the bundle's version.
 - **TestFlight: internal only.** The owner's answer reaffirms the 2026-11-26 choice: TestFlight
   builds go to internal testers only (as D90 and D115 assume).
+
+## D132 · Return to followed companies and reuse a filing source · 2026-12-02
+
+The reader review introduced one device-local followed list, a company shortcut to its newest
+filing or notices, and a News scope that intersects company membership with the existing type
+filter before limiting the results. Search accepts company and topic together, periodic report
+forms, and pasted receipts. The edition date includes its year, and a quarter heading includes
+the calendar period. The source section for a filing can share a document-level citation.
+These implementation choices and their tradeoffs are recorded in [ADR 0010](adr/0010-followed-companies-and-filing-citations.md).

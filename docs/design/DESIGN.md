@@ -198,3 +198,16 @@ tips E, timing B). The copy is the owner's and is not reworded.
 | 질문을 눌러 보세요 / Tap a question | The first question to ask | Third company page, after the figure tip ends | A question is tapped |
 | 작년과 비교해 보세요 / Compare with last year | 작년과 비교 on the figure screen | Second figure screen | Either comparison is opened |
 | 공시 종류로 골라 보기 / Filter by filing type | The News filter | Second visit to 소식 / News | A filing type is chosen |
+
+## Returning to a filing (D132)
+
+- The company page places Latest filing and Follow below its dated company header. They wrap
+  at large text sizes. If the newest disclosure is a notice, the shortcut opens that notice and its original. Followed directory rows
+  carry a bookmark and a spoken status.
+- In News, All companies and Following share the same dated event feed. The existing type
+  menu applies within the current scope. The empty Following view opens the company picker.
+  A checkmark in the picker takes effect immediately. Done returns to the previous context.
+- The full cutoff date is visible on Companies and News. Quarter headings in the summary and
+  answers include the period's year. Search accepts companies, topics, report forms and receipts.
+- Original filing includes Share filing citation alongside the existing web link. The shared
+  text identifies the document in the current language and preserves its official URL.

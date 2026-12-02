@@ -43,40 +43,7 @@ targets:
       - name: Copy data bundle
         basedOnDependencyAnalysis: false
         script: |
-          set -euo pipefail
-          # FOOTNOTE_BUNDLE (a build setting) wins, then ios/Footnote/Resources/footnote.sqlite
-          # (git-ignored), then, in debug builds only, the FootnoteKit test fixture so a clean
-          # checkout builds.
-          source="${FOOTNOTE_BUNDLE:-${SRCROOT}/Footnote/Resources/footnote.sqlite}"
-          if [ ! -f "$source" ]; then
-            if [ "${CONFIGURATION}" = "Release" ]; then
-              echo "error: a Release build needs a release data bundle at $source"
-              exit 1
-            fi
-            source="${SRCROOT}/FootnoteKit/Tests/FootnoteKitTests/Fixtures/footnote.sqlite"
-            echo "note: no data bundle at ios/Footnote/Resources/footnote.sqlite; using the FootnoteKit test fixture"
-          fi
-          if [ "${CONFIGURATION}" = "Release" ]; then
-            meta="$(/usr/bin/sqlite3 -readonly -separator ' ' "$source" 'SELECT allow_unapproved, preview FROM build_meta' 2>&1)" || {
-              echo "error: cannot read build_meta from $source: $meta"
-              exit 1
-            }
-            read -r unapproved preview <<< "$meta"
-            if [ "$unapproved" != "0" ]; then
-              echo "error: $source is a development bundle (allow_unapproved=$unapproved); a Release build ships only owner-approved summaries"
-              exit 1
-            fi
-            # A preview leaves out filings without approved summaries (D90); only an internal
-            # TestFlight build (FOOTNOTE_CHANNEL=testflight, set by ios/scripts/testflight.sh)
-            # may carry one.
-            if [ "$preview" != "0" ] && [ "${FOOTNOTE_CHANNEL}" != "testflight" ]; then
-              echo "error: $source is a preview bundle (preview=$preview); only FOOTNOTE_CHANNEL=testflight accepts one, this build is ${FOOTNOTE_CHANNEL}"
-              exit 1
-            fi
-          fi
-          destination="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/footnote.sqlite"
-          mkdir -p "$(dirname "$destination")"
-          cp "$source" "$destination"
+          /bin/bash "${SRCROOT}/scripts/copy-bundle.sh"
     settings:
       base:
         PRODUCT_NAME: Footnote

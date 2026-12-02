@@ -303,6 +303,8 @@ private struct InsetDisclosure: View {
 struct SourceSection: View {
     @Environment(\.language) private var language
     let source: SourceDetails
+    let filing: Filing
+    let company: Company
     var linkTitle: String?
 
     var body: some View {
@@ -315,6 +317,19 @@ struct SourceSection: View {
                     showsNetworkNote: true)
                     .listRowBackground(Theme.surface)
                     .accessibilityIdentifier("open-original")
+                ShareLink(item: Copy.filingCitation(filing, company: company, source: source, url: url, language)) {
+                    HStack(spacing: 12) {
+                        Text(words: language("공시 출처 공유", "Share filing citation"))
+                        Spacer()
+                        Image(systemName: "square.and.arrow.up").accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.pine)
+                    .frame(minHeight: Theme.minTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("share-citation")
             }
             DisclosureGroup {
                 FactRow(label: PageCopy.form(language), value: source.form)

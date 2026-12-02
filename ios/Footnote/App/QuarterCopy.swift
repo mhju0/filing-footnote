@@ -29,7 +29,7 @@ extension PageCopy {
     }
 
     /// Board 15: `2025년 7–9월` / `July–September 2025`. Other spans use both full dates (D91).
-    private static func quarterPeriod(start: CivilDate, end: CivilDate, _ language: Language) -> String {
+    static func quarterPeriod(start: CivilDate, end: CivilDate, _ language: Language) -> String {
         guard isWholeMonths(start, end) else { return Formatting.period(start, end, language: language) }
         return language(
             Formatting.period(start, end, language: .ko),

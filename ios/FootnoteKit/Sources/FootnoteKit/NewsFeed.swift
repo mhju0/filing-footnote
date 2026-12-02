@@ -49,6 +49,10 @@ public struct NewsFeed: Sendable {
         NewsFeed(dataAsOf: dataAsOf, eligible: eligible.filter { $0.category == category })
     }
 
+    public func followedCompanies(_ ids: Set<String>) -> NewsFeed {
+        NewsFeed(dataAsOf: dataAsOf, eligible: eligible.filter { ids.contains($0.companyID) })
+    }
+
     public var filings: [Filing] { days.flatMap(\.filings) }
 
     /// Every filing the company pages list, newest first, including those past the cap.

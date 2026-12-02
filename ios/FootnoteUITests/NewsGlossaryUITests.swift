@@ -9,11 +9,12 @@ final class NewsGlossaryUITests: XCTestCase {
     private static let dividend = "dart:20261029800101"
 
     @MainActor private func launch(
-        _ route: String, language: String = "ko", bundle: String? = nil
+        _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil
     ) throws -> XCUIApplication {
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment["FOOTNOTE_READER_TEST_SUITE"] = readingSuite ?? "footnote-reader-tests-" + UUID().uuidString
         app.launchArguments = ["-FootnoteBundle", bundle ?? fixture, "-FootnoteOpen", route, "-language", language,
                                "-FootnoteSkipGuideAndTips"]
         app.launch()
@@ -111,6 +112,67 @@ final class NewsGlossaryUITests: XCTestCase {
         app.buttons["All filings"].tap()
         XCTAssertTrue(earnings.waitForExistence(timeout: 5))
         XCTAssertEqual(filter.value as? String, "All filings")
+    }
+
+    @MainActor func testFollowCompanyAndReadItsFilingsAfterRelaunch() throws {
+        AuditFixture.prepareDevice(for: self)
+        let suite = "footnote-reader-tests-" + UUID().uuidString
+        let app = try launch("company=\(Self.samsung)", language: "en", readingSuite: suite)
+        let follow = app.buttons["company-follow"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 10))
+        XCTAssertEqual(follow.label, "Follow company")
+        XCTAssertGreaterThan(follow.frame.width, 55)
+        XCTAssertLessThan(follow.frame.height, 85)
+        follow.tap()
+        XCTAssertEqual(follow.label, "Unfollow company")
+        app.buttons["company-latest"].tap()
+        XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            identified("quarter-revenue", in: app).tap()
+            XCTAssertTrue(identified("quarter-figure-page", in: app).waitForExistence(timeout: 5))
+            app.buttons["company-latest"].tap()
+            XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        }
+
+        app.terminate()
+        let news = try launch("news", language: "en", readingSuite: suite)
+        news.buttons["Following"].tap()
+        let type = news.buttons["news-type"]
+        type.tap()
+        news.buttons["Dividend"].tap()
+        let dividend = identified(Self.dividend, in: news)
+        XCTAssertTrue(dividend.waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "Following on iPad"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        dividend.tap()
+        XCTAssertTrue(identified("filing-page", in: news).waitForExistence(timeout: 5))
+        let share = news.buttons["share-citation"]
+        reveal(share, in: news)
+        share.tap()
+        let copy = news.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Copy", "복사"]))
+        XCTAssertTrue(copy.firstMatch.waitForExistence(timeout: 8))
+        copy.firstMatch.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+
+        news.terminate()
+        let restored = try launch("news", language: "en", readingSuite: suite)
+        let edit = restored.buttons["edit-following"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let choice = restored.buttons["follow-choice-\(Self.samsung)"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        restored.buttons["following-done"].tap()
+        let choose = restored.buttons["choose-companies"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        restored.buttons["following-done"].tap()
+        restored.buttons["All companies"].tap()
     }
 
     /// The tab shows key terms first, then the rest by initial. A tap discloses the meaning and formal term.
