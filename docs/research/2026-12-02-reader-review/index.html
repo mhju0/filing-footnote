@@ -159,12 +159,12 @@
                     width="675"
                     height="1462"
                     src="images/after-launch.webp"
-                    alt="A compatible development fixture opens when the implicit local file cannot be read. An explicitly chosen bad file fails the build."
+                    alt="A compatible development fixture opens when the implicit local file cannot be read. An explicit file with an incompatible schema fails the build."
                 /></a>
               </div>
               <figcaption>
                 A compatible development fixture opens when the implicit local file cannot be read. An
-                explicitly chosen bad file fails the build.
+                explicit file with an incompatible schema fails the build.
               </figcaption>
             </figure>
           </div>
@@ -419,6 +419,7 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
           ><a href="images/citation-sheet.webp">Citation share sheet</a
           ><a href="images/company-ko-dark.webp">Korean company page in dark mode</a
           ><a href="images/news-en-ax.webp">News at accessibility text size</a
+          ><a href="images/company-ko-ax.webp">Korean company page at Accessibility XL on the test fixture</a
           ><a href="images/ipad-following.webp">iPad Following split view on the test fixture</a
           ><a href="images/ipad.webp">iPad News in the dated review edition</a>
         </p>
@@ -1101,8 +1102,8 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
               </td>
               <td>
                 Keep explanations reachable from the figure that introduces a term. An incompatible implicit
-                Debug file now falls back to the fixture. Explicit and Release inputs get build-time
-                validation.
+                Debug file now falls back to the fixture. The build checks the required tables and columns,
+                SQLite integrity and release flags. The app checks typed values when opening the file.
               </td>
             </tr>
             <tr>
@@ -1258,7 +1259,20 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             show News in the dated review edition and a selected dividend in the two-company fixture.
           </li>
           <li>
-            <strong>Repository gate.</strong> The full offline check passed with 1,959 backend tests passing,
+            <strong>Accessibility.</strong> Apple’s automated audits passed on the directory, company overview
+            and News at Accessibility XL in both languages and at standard size in Korean dark appearance.
+            Each screen was checked at the top and after scrolling, using the repository’s documented
+            exceptions for system controls and previously inspected findings. These runs used an iPhone
+            simulator.
+          </li>
+          <li>
+            <strong>Search in the review edition.</strong> Searching the eighteen-company edition with a
+            hyphen, a space or the word “Form” returned the same counts and visible filing IDs for 10-K, 10-Q
+            and 8-K. Korean partial names and the spaced spelling of SK hynix also opened the expected
+            results.
+          </li>
+          <li>
+            <strong>Repository gate.</strong> The full offline check passed with 1,963 backend tests passing,
             48 skipped and 202 FootnoteKit tests passing. It also checked the generated Xcode project against
             its specification.
           </li>
