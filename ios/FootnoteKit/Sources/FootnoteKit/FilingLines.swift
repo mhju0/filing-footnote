@@ -52,23 +52,32 @@ public enum SearchText {
         return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
     }
 
-    /// Treat "Form 10 K" as one form, including a base form when the edition holds only an amendment.
-    fileprivate static func combiningForm(in words: [String], filings: [Filing]) -> [String]? {
-        guard let prefix = words.firstIndex(of: "form") else { return nil }
+    /// Keep a form such as "10 K" together before matching a word against a company's ticker.
+    fileprivate static func combiningForms(in words: [String], filings: [Filing]) -> [String] {
+        guard words.count > 1 else { return words }
         let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
             let form = normalized(raw)
             return [form, String(form.prefix { $0 != "/" })]
         }
-        var candidate = ""
-        var match: (end: Int, form: String)?
-        for index in words.indices.dropFirst(prefix + 1) {
-            candidate += words[index]
-            guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
-            if forms.contains(candidate) { match = (index, candidate) }
+        var result: [String] = []
+        var start = words.startIndex
+        while start < words.endIndex {
+            let first = words[start] == "form" ? start + 1 : start
+            var candidate = ""
+            var match: (end: Int, form: String)?
+            for index in first..<words.endIndex {
+                candidate += words[index]
+                guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
+                if forms.contains(candidate) { match = (index, candidate) }
+            }
+            if let match {
+                result.append(match.form)
+                start = match.end + 1
+            } else {
+                result.append(words[start])
+                start += 1
+            }
         }
-        guard let match else { return nil }
-        var result = words
-        result.replaceSubrange(prefix...match.end, with: [match.form])
         return result
     }
 }
@@ -111,9 +120,8 @@ extension BundleStore {
             }
         }
         let tokens = SearchText.words(query)
-        let formWords = SearchText.combiningForm(in: tokens, filings: filings)
-        let words = formWords ?? tokens
-        let titleQuery = formWords?.joined() ?? needle
+        let words = SearchText.combiningForms(in: tokens, filings: filings)
+        let titleQuery = words == tokens ? needle : words.joined()
         let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
             let names = Set(aliases.map { SearchText.words($0).joined() })

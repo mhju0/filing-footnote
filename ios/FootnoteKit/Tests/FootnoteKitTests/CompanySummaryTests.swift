@@ -153,8 +153,10 @@ struct CompanySummaryTests {
     }
 
     @Test func formPrefixAndNoticeReceiptsFindTheSameDocument() throws {
-        let preview = try Support.editedFixture(
-            "UPDATE companies SET name_en = 'Meta Platforms, Inc.', name_ko = 'SK하이닉스' WHERE ticker = '005930'")
+        let preview = try Support.editedFixture("""
+        UPDATE companies SET name_en = 'Meta Platforms, Inc.', name_ko = 'SK하이닉스', ticker = '051910'
+        WHERE ticker = '005930'
+        """)
         let plain = preview.directoryMatches("8-K", language: .en)
         #expect(plain.filingCount > 0)
         #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
@@ -162,9 +164,10 @@ struct CompanySummaryTests {
         #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
         let annual = preview.directoryMatches("10-K", language: .en).filings
         #expect(!annual.isEmpty)
-        for query in ["Form 10 K", "AAPL Form 10 K", "Form 10-K AAPL"] {
+        for query in ["10 K", "Form 10 K", "AAPL 10 K", "AAPL Form 10 K", "Form 10-K AAPL"] {
             #expect(preview.directoryMatches(query, language: .en).filings == annual)
         }
+        #expect(preview.directoryMatches("051910 10 K", language: .en).filings.isEmpty)
         #expect(preview.directoryMatches("AAPL Form 8 K/A", language: .en).filings.map(\.form) == ["8-K/A"])
         #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)
             .filings.contains { $0.id == Self.samsungAnnual })
