@@ -146,9 +146,10 @@ extension BundleStore {
             }
         }
         let tokens = SearchText.words(query)
+        guard !tokens.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
         let search = SearchText.filingQuery(tokens, filings: filings)
         let hasForm = !search.forms.isEmpty
-        let titleQuery = search.words == tokens ? needle : search.words.joined()
+        let titleQueries = Set([tokens.joined(), search.words.joined()]).filter { !$0.isEmpty }
         let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
             let names = Set(aliases.map { SearchText.words($0).joined() })
@@ -163,8 +164,8 @@ extension BundleStore {
             }
             let titles = (Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
-            } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map(SearchText.normalized)
-            if titles.contains(where: { $0.contains(titleQuery) }) { return true }
+            } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map { SearchText.words($0).joined() }
+            if titleQueries.contains(where: { query in titles.contains { $0.contains(query) } }) { return true }
             guard let topics = topicsByCompany[filing.companyID] else { return false }
             return topics.allSatisfy { word in
                 titles.contains { $0.contains(word) }

@@ -140,6 +140,20 @@ struct CompanySummaryTests {
         #expect(all.filings == all.filings.sorted { $0.filedOn > $1.filedOn })
     }
 
+    @Test func displayedFilingTitlesCanBePastedInEitherLanguage() {
+        let searchable = store.newsFeed.allFilings + store.filings.filter { $0.kind != .event }
+        for filing in searchable {
+            for language in Language.allCases {
+                let title = Titles.title(for: filing, language: language)
+                let matches = store.directoryMatches(title, language: language)
+                #expect(matches.filingCount > 0, "\(title)")
+                if matches.filingCount <= DirectoryMatches.maxFilings {
+                    #expect(matches.filings.contains { $0.id == filing.id }, "\(title)")
+                }
+            }
+        }
+    }
+
     @Test func searchCombinesCompanyWithFilingAndFindsReceiptsAcrossLanguages() {
         let dividend = "dart:20261029800101"
         for query in ["Samsung dividend", "삼성 배당", "배당 삼성", "전자 배당", "배당 005930", "20261029800101", dividend] {
