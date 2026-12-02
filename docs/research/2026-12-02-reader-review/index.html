@@ -15,7 +15,7 @@
       <div class="topinner">
         <span class="wordmark"
           ><img src="images/footnote.png" width="35" height="35" alt="" />Filing Footnote</span
-        ><span class="date">December 2, 2026</span>
+        ><span class="date">December 2–3, 2026</span>
       </div>
     </header>
     <nav aria-label="Review sections">
@@ -253,13 +253,13 @@
                     width="675"
                     height="1462"
                     src="images/after-search.webp"
-                    alt="The same words find the dividend decision. A Korean topic can accompany a ticker, and reports can be found by form or receipt. Pasting an administrative notice’s receipt opens its own source reference."
+                    alt="The same words find the dividend decision. A Korean topic can accompany a ticker or a partial name such as “삼성 배당”. Spaced SEC forms such as “AAPL Form 10 K” and pasted receipts also work. Pasting an administrative notice’s receipt opens its own source reference."
                 /></a>
               </div>
               <figcaption>
-                The same words find the dividend decision. A Korean topic can accompany a ticker, and reports
-                can be found by form or receipt. Pasting an administrative notice’s receipt opens its own
-                source reference.
+                The same words find the dividend decision. A Korean topic can accompany a ticker or a partial
+                name such as “삼성 배당”. Spaced SEC forms such as “AAPL Form 10 K” and pasted receipts also
+                work. Pasting an administrative notice’s receipt opens its own source reference.
               </figcaption>
             </figure>
           </div>
@@ -419,15 +419,16 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
           ><a href="images/citation-sheet.webp">Citation share sheet</a
           ><a href="images/company-ko-dark.webp">Korean company page in dark mode</a
           ><a href="images/news-en-ax.webp">News at accessibility text size</a
-          ><a href="images/ipad-following.webp">iPad Following split view on the test fixture</a>
+          ><a href="images/ipad-following.webp">iPad Following split view on the test fixture</a
+          ><a href="images/ipad.webp">iPad News in the dated review edition</a>
         </p>
       </section>
       <section class="major" id="visuals">
         <h2>How simple should the company page be?</h2>
         <p class="intro">
           On the mini, a reader can scan the annual headline and open the latest filing from the same screen.
-          Follow adds one action row. The cost is visible on a small phone: someone looking for the list of
-          older filings still has to scroll past the quarterly result and questions.
+          Follow adds one action row. On a small phone, someone looking for older filings still has to scroll
+          past the quarterly result and questions.
         </p>
         <div class="concept-grid">
           <div class="concept">
@@ -616,8 +617,8 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
               <p>
                 <strong>Footnote decision.</strong> Accept an accession or DART receipt number pasted into the
                 ordinary search box, and accept a company plus a form such as <code>AAPL 10-K</code>. Keep the
-                original link for archive searches beyond the local edition. The local search indexes titles,
-                forms, periods and categories, rather than every word of the filing body.
+                original link for archive searches beyond the local edition. Local search covers titles,
+                forms, periods and categories. Searching the full text requires the regulator’s archive.
               </p>
             </div>
           </details>
@@ -760,10 +761,10 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
                 kinds of evidence in a service that promises official filings.
               </p>
               <p>
-                <strong>Footnote decision.</strong> Implement the smallest useful loop: follow a company, open
-                its event filings in News, and reach the cited filing. A future “since your last edition”
-                recap requires two verified editions and stable keys. A new calendar date alone does not
-                establish new content.
+                <strong>Footnote decision.</strong> Let readers follow a company, open its event filings in
+                News, and reach the cited document in one tap. A future “since your last edition” recap
+                requires two verified editions and stable keys. A new calendar date alone does not establish
+                new content.
               </p>
             </div>
           </details>
@@ -1037,9 +1038,9 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
                 source.
               </td>
               <td>
-                Keep the figure-to-definition path. Added citation sharing in Original filing. A longer
-                history could be useful after comparable fiscal dates, amendments and per-year sources are
-                available.
+                Added citation sharing in Original filing. The current annual summary follows the newest
+                fiscal year. An amendment for an older year remains searchable by its later filing date. A
+                longer history would also need comparable periods and a source for each year.
               </td>
             </tr>
             <tr>
@@ -1086,10 +1087,7 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             </tr>
             <tr>
               <td>Notices and corrections</td>
-              <td>
-                Administrative notices are grouped separately; the original, date and correction state matter
-                more than a summary.
-              </td>
+              <td>Group administrative notices together and show the original, date and correction state.</td>
               <td>
                 The latest notice shortcut opens its list. Prioritize a trustworthy correction trail with
                 linked versions before a free-text change explanation.
@@ -1253,9 +1251,11 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             the issuer, title, filed date, DART receipt and regulator URL.
           </li>
           <li>
-            <strong>iPad.</strong> The landscape English test followed a company page into its filing, figure
-            and comparison. The linked Following split-view example shows the selected dividend alongside its
-            source on the two-company regression fixture.
+            <strong>iPad.</strong> Four distinct iPad workflows passed. The landscape tests followed a company
+            into a filing, figure and comparison, then exercised the following list, relaunch, copy action and
+            empty-state recovery. The portrait tests opened the company directory, selected an annual report
+            and opened a Korean partial-name search result directly in the detail pane. The linked screenshots
+            show News in the dated review edition and a selected dividend in the two-company fixture.
           </li>
           <li>
             <strong>Repository gate.</strong> The full offline check passed with 1,959 backend tests passing,
@@ -1263,8 +1263,8 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             its specification.
           </li>
           <li>
-            <strong>Mac.</strong> Eighty-eight native app tests passed. The local Mac demo contains the
-            checked review edition and its embedded SQLite file matches that edition byte for byte.
+            <strong>Mac.</strong> Eighty-nine native app tests passed. The local Mac demo contains the checked
+            review edition and its embedded SQLite file matches that edition byte for byte.
           </li>
           <li>
             <strong>Report.</strong> Chrome exercised all six image pairs, thirteen competitor profiles, four
@@ -1281,15 +1281,68 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
         </ul>
         <h3>What would establish real usefulness</h3>
         <p>
-          Give five readers three tasks without instructions. Ask them to find a Samsung dividend in either
-          language, follow two companies and reopen the app, and cite a quarterly result with its period and
-          original filing. Record the path, incorrect period choices, whether they notice the cutoff and
-          whether they can recover from an empty filter.
+          Give five readers the reviewed November edition in their preferred language. Start at Companies with
+          an empty followed list. Read each prompt aloud, allow ordinary backtracking and wait until the
+          reader asks for help before giving a hint.
         </p>
+        <table class="screen-table">
+          <thead>
+            <tr>
+              <th scope="col">Prompt for the reader</th>
+              <th scope="col">What counts as success</th>
+              <th scope="col">What to observe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                “Someone says Samsung announced a dividend in October. Send me the official reference you
+                would use.”
+              </td>
+              <td>
+                They find the October 29 decision and can copy or share the original DART reference. Check the
+                date and receipt against the worked example above.
+              </td>
+              <td>
+                Record what they type, whether they distinguish the filing date from the edition date, and
+                where they first need help.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                “Samsung and Apple are the two companies I read about. Set this up for me, close the app, then
+                show me their disclosures again.”
+              </td>
+              <td>
+                Both choices survive a relaunch. They can recognize the selected companies, see which event
+                filings are included and return to the full feed.
+              </td>
+              <td>
+                Record whether they discover Following, expect it to update live, or lose their place while
+                changing the list.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                “Show me Samsung’s quarterly revenue for July through September. Which year and original
+                report would you write beside it?”
+              </td>
+              <td>
+                They give the amount, KRW unit, matching quarter in 2026 and the original quarterly document.
+                The compact layout and native screen should yield the same answer.
+              </td>
+              <td>
+                Alternate which layout readers see first. Record confusion between an annual result and a
+                quarter, plus any trouble reaching the source.
+              </td>
+            </tr>
+          </tbody>
+        </table>
         <p>
-          My proposed first bar is four of five completing each task without help. Then give them a new
-          edition and observe whether they voluntarily return. These are proposed criteria for a study.
-          Participant results and retention are still unknown.
+          My proposed first bar is four of five completing each task without help. Record the outcome and
+          first point of confusion per person instead of averaging away a wrong period or source. After a new
+          edition is available, observe whether they choose to return. Participant results, demand and
+          retention are still unknown.
         </p>
       </section>
     </main>

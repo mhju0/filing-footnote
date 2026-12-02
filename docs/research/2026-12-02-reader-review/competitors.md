@@ -30,7 +30,7 @@ The observations below come from first-party guides and public product pages. A 
 
 **Strength and cost.** The authoritative corpus and precise identifiers are valuable when someone already has an accession number. The full-text FAQ describes phrase and proximity search and says it does not support natural-language queries. Learning form names adds work for casual readers.
 
-**Footnote decision.** Accept an accession or DART receipt number pasted into the ordinary search box, and accept a company plus a form such as `AAPL 10-K`. Keep the original link for archive searches beyond the local edition. The local search indexes titles, forms, periods and categories, rather than every word of the filing body.
+**Footnote decision.** Accept an accession or DART receipt number pasted into the ordinary search box, and accept a company plus a form such as `AAPL 10-K`. Keep the original link for archive searches beyond the local edition. Local search covers titles, forms, periods and categories. Searching the full text requires the regulator’s archive.
 
 ## Consumer investing apps
 
@@ -74,7 +74,7 @@ The observations below come from first-party guides and public product pages. A 
 
 **Strength and cost.** It ties a return visit to identifiable company events. The breadth of calls, slides and transcripts is useful for IR research but would mix different kinds of evidence in a service that promises official filings.
 
-**Footnote decision.** Implement the smallest useful loop: follow a company, open its event filings in News, and reach the cited filing. A future “since your last edition” recap requires two verified editions and stable keys. A new calendar date alone does not establish new content.
+**Footnote decision.** Let readers follow a company, open its event filings in News, and reach the cited document in one tap. A future “since your last edition” recap requires two verified editions and stable keys. A new calendar date alone does not establish new content.
 
 ### TIKR
 

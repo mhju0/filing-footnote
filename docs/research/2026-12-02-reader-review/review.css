@@ -425,6 +425,9 @@ footer {
     font-weight: 650;
     color: var(--pine);
   }
+  #evidence .screen-table td:nth-child(3)::before {
+    content: "Observe · ";
+  }
   .comparison {
     gap: 0.55rem;
   }
