@@ -142,7 +142,7 @@ struct CopyTests {
 
     @Test func dataDate() throws {
         let date = try #require(CivilDate(iso: "2026-11-18"))
-        #expect(Copy.dataDate(date, .ko) == "2026년\u{00A0}11월\u{00A0}18일까지 낸\u{00A0}공시")
+        #expect(Copy.dataDate(date, .ko) == "2026년 11월\u{00A0}18일까지 낸\u{00A0}공시")
         #expect(Copy.dataDate(date, .en) == "Filings up to Nov\u{00A0}18,\u{00A0}2026")
     }
 
@@ -464,7 +464,7 @@ struct NewsGlossaryAppTests {
 struct ReviewCopyTests {
     @Test func companiesIntroAndLatestFiling() throws {
         let date = try #require(CivilDate(iso: "2026-11-19"))
-        #expect(Copy.appIntro(date, .ko) == "회사가 낸 공시를 쉬운 말로 정리해요\u{00A0}· 2026년\u{00A0}11월\u{00A0}19일 기준")
+        #expect(Copy.appIntro(date, .ko) == "회사가 낸 공시를 쉬운 말로 정리해요\u{00A0}· 2026년 11월\u{00A0}19일 기준")
         #expect(Copy.appIntro(date, .en)
                 == "We sum up companies’ official filings in plain words\u{00A0}· as of Nov\u{00A0}19,\u{00A0}2026")
         let store = try BundleStore(contentsOf: fixtureURL)
