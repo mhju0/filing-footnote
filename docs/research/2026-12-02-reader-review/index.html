@@ -995,9 +995,9 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
                 of filings.
               </td>
               <td>
-                Implemented Follow and Latest filing beside the header. A newest listed notice opens the
-                notices sheet. A filing opens in the phone stack or split detail. Keep annual and quarter
-                periods distinct.
+                Implemented Follow and Latest filing beside the header. A newest notice opens its own
+                reference, including older disclosures outside the recent list. A filing opens in the phone
+                stack or split detail. Keep annual and quarter periods distinct.
               </td>
             </tr>
             <tr>
@@ -1090,8 +1090,9 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
               <td>Notices and corrections</td>
               <td>Group administrative notices together and show the original, date and correction state.</td>
               <td>
-                The latest notice shortcut opens its list. Prioritize a trustworthy correction trail with
-                linked versions before a free-text change explanation.
+                Latest notice opens that document’s reference. The separate Notices row opens the list for the
+                recent period. Prioritize a trustworthy correction trail with linked versions before a
+                free-text change explanation.
               </td>
             </tr>
             <tr>
@@ -1245,11 +1246,12 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             original.
           </li>
           <li>
-            <strong>iPhone.</strong> Thirty-four distinct UI tests passed across the mini runs. They exercise
-            company discovery, form and receipt navigation, following and relaunch, empty recovery, the
-            glossary, Guide, original sources, question boundaries and annual and quarter comparisons. The
-            portrait split test is iPad-specific. For the Samsung citation, the system’s Copy result contained
-            the issuer, title, filed date, DART receipt and regulator URL.
+            <strong>iPhone.</strong> Thirty-five distinct UI tests passed across the mini runs. They exercise
+            company discovery, form and receipt navigation, an older notice outside the recent list, following
+            and relaunch, empty recovery, the glossary, Guide, original sources, question boundaries and
+            annual and quarter comparisons. The portrait split test is iPad-specific. For the Samsung
+            citation, the system’s Copy result contained the issuer, title, filed date, DART receipt and
+            regulator URL.
           </li>
           <li>
             <strong>iPad.</strong> Four distinct iPad workflows passed. The landscape tests followed a company
@@ -1269,11 +1271,12 @@ https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
             <strong>Search in the review edition.</strong> Searching the eighteen-company edition with a
             hyphen, a space or the word “Form” returned the same counts and visible filing IDs for 10-K, 10-Q
             and 8-K. Korean partial names and the spaced spelling of SK hynix also opened the expected
-            results.
+            results. All 416 Korean and English display titles on searchable filings returned matching results
+            when pasted into the directory.
           </li>
           <li>
             <strong>Repository gate.</strong> The full offline check passed with 1,963 backend tests passing,
-            48 skipped and 202 FootnoteKit tests passing. It also checked the generated Xcode project against
+            48 skipped and 203 FootnoteKit tests passing. It also checked the generated Xcode project against
             its specification.
           </li>
           <li>
