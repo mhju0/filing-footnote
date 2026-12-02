@@ -36,7 +36,7 @@ public enum SearchText {
             .map { normalized(String($0)) }.filter { !$0.isEmpty }
     }
 
-    /// Match a name across spaces as well as within a token, e.g. SK 하이닉스 and SK하이닉스.
+    /// Use the directory's substring match, including when a name spans several words.
     fileprivate static func topics(in words: [String], companyNames: Set<String>) -> [String]? {
         guard words.count > 1 else { return nil }
         var issuerWords = IndexSet()
@@ -44,12 +44,32 @@ public enum SearchText {
             var name = ""
             for end in start..<words.count {
                 name += words[end]
-                guard companyNames.contains(where: { $0.hasPrefix(name) }) else { break }
-                if companyNames.contains(name) { issuerWords.insert(integersIn: start..<(end + 1)) }
+                guard companyNames.contains(where: { $0.contains(name) }) else { break }
+                issuerWords.insert(integersIn: start..<(end + 1))
             }
         }
         guard !issuerWords.isEmpty && issuerWords.count < words.count else { return nil }
         return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
+    }
+
+    /// Treat "Form 10 K" as one form, including a base form when the edition holds only an amendment.
+    fileprivate static func combiningForm(in words: [String], filings: [Filing]) -> [String]? {
+        guard let prefix = words.firstIndex(of: "form") else { return nil }
+        let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
+            let form = normalized(raw)
+            return [form, String(form.prefix { $0 != "/" })]
+        }
+        var candidate = ""
+        var match: (end: Int, form: String)?
+        for index in words.indices.dropFirst(prefix + 1) {
+            candidate += words[index]
+            guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
+            if forms.contains(candidate) { match = (index, candidate) }
+        }
+        guard let match else { return nil }
+        var result = words
+        result.replaceSubrange(prefix...match.end, with: [match.form])
+        return result
     }
 }
 
@@ -90,20 +110,13 @@ extension BundleStore {
                 return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
             }
         }
-        var words = SearchText.words(query)
-        var titleQuery = needle
-        if let prefix = words.firstIndex(of: "form"), let next = words.dropFirst(prefix + 1).first,
-           filings.contains(where: {
-               let form = SearchText.normalized($0.form)
-               return next == form || next == form.split(separator: "/").first.map(String.init)
-           }) {
-            words.remove(at: prefix)
-            titleQuery = words.joined()
-        }
+        let tokens = SearchText.words(query)
+        let formWords = SearchText.combiningForm(in: tokens, filings: filings)
+        let words = formWords ?? tokens
+        let titleQuery = formWords?.joined() ?? needle
         let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
-            let tokens = aliases.flatMap(SearchText.words)
-            let names = Set(aliases.map(SearchText.normalized) + tokens)
+            let names = Set(aliases.map { SearchText.words($0).joined() })
             return SearchText.topics(in: words, companyNames: names).map { (company.id, $0) }
         })
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }

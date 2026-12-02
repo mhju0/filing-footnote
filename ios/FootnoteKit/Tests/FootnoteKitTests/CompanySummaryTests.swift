@@ -142,7 +142,7 @@ struct CompanySummaryTests {
 
     @Test func searchCombinesCompanyWithFilingAndFindsReceiptsAcrossLanguages() {
         let dividend = "dart:20261029800101"
-        for query in ["Samsung dividend", "배당 005930", "20261029800101", dividend] {
+        for query in ["Samsung dividend", "삼성 배당", "배당 삼성", "전자 배당", "배당 005930", "20261029800101", dividend] {
             #expect(store.directoryMatches(query, language: .en).filings.map(\.id) == [dividend])
         }
         #expect(store.directoryMatches("삼성전자 annual", language: .ko).filings.contains { $0.id == Self.samsungAnnual })
@@ -160,6 +160,12 @@ struct CompanySummaryTests {
         #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
         #expect(preview.directoryMatches("Form 8-K/A", language: .en).filings.map(\.form) == ["8-K/A"])
         #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
+        let annual = preview.directoryMatches("10-K", language: .en).filings
+        #expect(!annual.isEmpty)
+        for query in ["Form 10 K", "AAPL Form 10 K", "Form 10-K AAPL"] {
+            #expect(preview.directoryMatches(query, language: .en).filings == annual)
+        }
+        #expect(preview.directoryMatches("AAPL Form 8 K/A", language: .en).filings.map(\.form) == ["8-K/A"])
         #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)
             .filings.contains { $0.id == Self.samsungAnnual })
         for query in ["SK하이닉스 분기보고서", "SK 하이닉스 분기보고서", "분기보고서 SK 하이닉스"] {
