@@ -133,47 +133,56 @@ struct CompanyPageView: View {
     }
 
     private var readerActions: some View {
-        let isFollowing = following.ids.contains(page.company.id)
-        return FlowLayout(spacing: 20, lineSpacing: 0) {
-            if let latest = store.latestFiling(companyID: page.company.id) {
-                switch latest.kind {
-                case .filing:
-                    Button {
-                        if let selection { selection.wrappedValue = latest.id } else { navigate(.filing(latest.id)) }
-                    } label: {
-                        actionLabel(language("최신 공시", "Latest filing"), symbol: "doc.text")
-                    }
-                    .accessibilityHint(Copy.latestFilingSpoken(latest, language))
-                    .accessibilityIdentifier("company-latest")
-                case .notice where page.notices.contains(where: { $0.id == latest.id }):
-                    Button { showsNotices = true } label: {
-                        actionLabel(language("최근 안내 공시", "Latest notices"), symbol: "doc.text")
-                    }
-                    .accessibilityIdentifier("company-latest")
-                case .notice:
-                    EmptyView()
-                }
-            }
-            Button { following.toggle(page.company.id) } label: {
-                actionLabel(isFollowing ? language("관심 기업", "Following") : language("관심 기업 추가", "Follow"),
-                            symbol: isFollowing ? "bookmark.fill" : "bookmark")
-            }
-            .accessibilityLabel(isFollowing ? language("관심 기업에서 빼기", "Unfollow company")
-                                            : language("관심 기업에 추가", "Follow company"))
-            .accessibilityValue(name)
-            .accessibilityIdentifier("company-follow")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { actionButtons }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) { actionButtons }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(.plain)
         .headerRow()
         .listRowSeparator(.hidden)
     }
 
+    @ViewBuilder private var actionButtons: some View {
+        let isFollowing = following.ids.contains(page.company.id)
+        if let latest = store.latestFiling(companyID: page.company.id) {
+            switch latest.kind {
+            case .filing:
+                Button {
+                    if let selection { selection.wrappedValue = latest.id } else { navigate(.filing(latest.id)) }
+                } label: {
+                    actionLabel(language("최신 공시", "Latest filing"), symbol: "doc.text")
+                }
+                .accessibilityHint(Copy.latestFilingSpoken(latest, language))
+                .accessibilityIdentifier("company-latest")
+            case .notice where page.notices.contains(where: { $0.id == latest.id }):
+                Button { showsNotices = true } label: {
+                    actionLabel(language("최근 안내 공시", "Latest notices"), symbol: "doc.text")
+                }
+                .accessibilityIdentifier("company-latest")
+            case .notice:
+                EmptyView()
+            }
+        }
+        Button { following.toggle(page.company.id) } label: {
+            actionLabel(isFollowing ? language("관심 기업", "Following") : language("관심 기업 추가", "Follow"),
+                        symbol: isFollowing ? "bookmark.fill" : "bookmark")
+        }
+        .accessibilityLabel(isFollowing ? language("관심 기업에서 빼기", "Unfollow company")
+                                        : language("관심 기업에 추가", "Follow company"))
+        .accessibilityValue(name)
+        .accessibilityIdentifier("company-follow")
+    }
+
     private func actionLabel(_ title: String, symbol: String) -> some View {
-        Label { Text(words: title) } icon: { Image(systemName: symbol) }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.pine)
-            .frame(minHeight: Theme.minTarget)
-            .contentShape(Rectangle())
+        HStack(spacing: 7) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(words: title).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Theme.pine)
+        .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
+        .contentShape(Rectangle())
     }
 
     /// The ticker and data date under the large title. The Mac shows it as the toolbar's

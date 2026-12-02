@@ -158,6 +158,9 @@ struct CompanySummaryTests {
         #expect(plain.filingCount > 0)
         #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
         #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
+        #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)
+            .filings.contains { $0.id == Self.samsungAnnual })
+        #expect(store.directoryMatches("20260108800002", language: .ko).notice?.id == "dart:20260108800002")
         for query in ["20261113801115", "dart:20261113801115"] {
             let result = store.directoryMatches(query, language: .en)
             #expect(result.notice?.id == "dart:20261113801115")

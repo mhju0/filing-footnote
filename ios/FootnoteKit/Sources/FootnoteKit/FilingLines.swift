@@ -30,6 +30,11 @@ public enum SearchText {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .filter { !$0.isWhitespace && $0 != "." && $0 != "-" }
     }
+
+    fileprivate static func words(_ text: String) -> [String] {
+        text.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "." }
+            .map { normalized(String($0)) }.filter { !$0.isEmpty }
+    }
 }
 
 /// What the Companies search finds besides companies: recent filings whose type or title
@@ -65,18 +70,14 @@ extension BundleStore {
             if let filing = filings.first(where: { matchesReceipt($0.id) }) {
                 return DirectoryMatches(filings: [filing], filingCount: 1, notice: nil, terms: [])
             }
-            if let notice = notices.first(where: { matchesReceipt($0.id) }),
-               CompanyPage(store: self, companyID: notice.companyID)?.notices.contains(notice) == true {
+            if let notice = notices.first(where: { matchesReceipt($0.id) }) {
                 return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
             }
         }
-        let words = query.split(whereSeparator: \.isWhitespace).map { SearchText.normalized(String($0)) }
-            .filter { !$0.isEmpty }
+        let words = SearchText.words(query)
         let names = Dictionary(uniqueKeysWithValues: companies.map { company in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
-            let tokens = aliases.flatMap { alias in
-                alias.split { !$0.isLetter && !$0.isNumber }.map { SearchText.normalized(String($0)) }
-            }
+            let tokens = aliases.flatMap(SearchText.words)
             return (company.id, Set(aliases.map(SearchText.normalized) + tokens))
         })
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }

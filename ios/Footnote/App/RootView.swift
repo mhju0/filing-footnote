@@ -340,14 +340,15 @@ struct SplitShell: View {
         // Turned to landscape, every column shows again; turned to portrait, the detail shows
         // with the list a tap away.
         .task(id: isPortrait) {
-            if establishedOrientation {
+            if establishedOrientation || !isPortrait || opensDetailAtLaunch {
+                establishedOrientation = true
                 columns = isPortrait ? .detailOnly : .all
                 return
             }
             // Let the split controller finish presenting its initial columns on iPad.
             do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
             establishedOrientation = true
-            if isPortrait && !opensDetailAtLaunch { columns = .all }
+            columns = .all
         }
         #endif
         .onChange(of: filingID) { detailPath = [] }
