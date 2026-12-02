@@ -120,6 +120,19 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(samsung.waitForNonExistence(timeout: 5))
     }
 
+    @MainActor func testPortraitSearchOpensTheSelectedFiling() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("The split view is iPad only.") }
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self),
+                                      arguments: ["-FootnoteSearch", "삼성 배당"])
+        let result = identified("search-filing-\(Self.dividend)", in: app)
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.tap()
+        XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(result.waitForNonExistence(timeout: 5))
+    }
+
     enum Lang { case ko, en }
 
     @MainActor private func coreFlow(_ lang: Lang) throws {
