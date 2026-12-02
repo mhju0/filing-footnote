@@ -390,10 +390,29 @@ final class AccessibilityAuditUITests: XCTestCase {
         for type in Self.auditTypes {
             let start = Date()
             defer { print("AUDIT-TIME|\(config) #\(pass) \(type.name): \(Date().timeIntervalSince(start))") }
-            try app.performAccessibilityAudit(for: type) { issue in
-                self.handle(issue, config, pass: pass, attempt: attempt, bars: bars, sidebar: sidebar, window: window,
-                            investorEvent: investorEvent, usesLegacyFilters: usesLegacyFilters,
-                            usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter)
+            // A scrolled list can recycle a row between Apple's finding and our reading
+            // its attributes. Recheck that audit type in the same viewport if it does.
+            for snapshotAttempt in 1...2 {
+                var missingSnapshot: String?
+                try app.performAccessibilityAudit(for: type) { issue in
+                    let element: (any XCUIElementSnapshot)?
+                    let target = issue.element
+                    if let target, !target.exists {
+                        missingSnapshot = issue.compactDescription
+                        return true
+                    }
+                    do { element = try target?.snapshot() } catch {
+                        missingSnapshot = "\(issue.compactDescription): \(error.localizedDescription)"
+                        return true
+                    }
+                    return self.handle(issue, element: element, config, pass: pass, attempt: attempt, bars: bars,
+                                       sidebar: sidebar, window: window, investorEvent: investorEvent,
+                                       usesLegacyFilters: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter)
+                }
+                guard let missingSnapshot else { break }
+                let message = "\(config) #\(pass) \(type.name): \(missingSnapshot)"
+                print("AUDIT-SNAPSHOT-RETRY|" + message)
+                if snapshotAttempt == 2 { XCTFail("Could not inspect the reported element twice: " + message) }
             }
         }
     }
@@ -407,11 +426,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         .contrast, .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait,
     ]
 
-    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, _ config: String, pass: Int, attempt: Int,
+    @MainActor private func handle(_ issue: XCUIAccessibilityAuditIssue, element: (any XCUIElementSnapshot)?,
+                                   _ config: String, pass: Int, attempt: Int,
                                    bars: [CGRect],
                                    sidebar: CGRect?, window: CGRect, investorEvent: CGRect?,
                                    usesLegacyFilters: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> Bool {
-        let element = issue.element
         let where_ = "\(config) #\(pass): \(issue.auditType.name) · \(issue.compactDescription) · "
             + "id=\(element?.identifier ?? "-") label=\(element?.label ?? "-") type=\(element?.elementType.rawValue ?? 0)"
         // The company preview and the About scroll edge can produce findings without
@@ -437,7 +456,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
-        if let reason = Self.falsePositive(issue, bars: bars, sidebar: sidebar, window: window,
+        if let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
                                              investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
                                              allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
             // Issues without an element are always printed, so a log shows them.
@@ -458,10 +477,11 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     /// Findings checked by hand and judged false positives. Each names one audit type and
     /// the elements it applies to; anything else fails the test.
-    @MainActor private static func falsePositive(_ issue: XCUIAccessibilityAuditIssue, bars: [CGRect],
+    @MainActor private static func falsePositive(_ issue: XCUIAccessibilityAuditIssue,
+                                                 element: (any XCUIElementSnapshot)?, bars: [CGRect],
                                                  sidebar: CGRect?, window: CGRect, investorEvent: CGRect?,
                                                  afterSwipe: Bool, allowsUnlocatedIssue: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> String? {
-        guard let element = issue.element else {
+        guard let element else {
             guard allowsUnlocatedIssue else { return nil }
             // Some contrast, Dynamic Type and clipped-text findings name no element and no
             // frame (SwiftUI nodes the audit cannot hand back). Q1 checked each such pass
