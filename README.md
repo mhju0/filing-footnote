@@ -191,6 +191,7 @@ The decision log is long. These entries carry most of the design:
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, data build, tests |
 | [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Constraints, decisions, failures with real filings, summary quality |
 | [docs/design/DESIGN.md](docs/design/DESIGN.md) | Visual system and screens |
+| [Reader review](docs/research/2026-12-02-reader-review/index.html) and [competitor research](docs/research/2026-12-02-reader-review/competitors.md) | Six native before-and-after comparisons, a simpler company-page prototype, and findings from thirteen services |
 | [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/adr/](docs/adr/) | Decision ledger (the D numbers above) and architecture decisions |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 

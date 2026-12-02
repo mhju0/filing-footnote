@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Filing Footnote · Reader review and competitor study</title>
+    <link rel="icon" href="images/footnote.png" />
+    <link rel="stylesheet" href="review.css" />
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to review</a>
+    <header class="top">
+      <div class="topinner">
+        <span class="wordmark"
+          ><img src="images/footnote.png" width="35" height="35" alt="" />Filing Footnote</span
+        ><span class="date">December 2, 2026</span>
+      </div>
+    </header>
+    <nav aria-label="Review sections">
+      <div class="topinner">
+        <a href="#changes">Before and after</a><a href="#competitors">13 services</a
+        ><a href="#visuals">Simpler layout</a><a href="#screens">Screen audit</a
+        ><a href="#choices">Decisions</a><a href="#evidence">Verification</a>
+      </div>
+    </nav>
+    <main id="main">
+      <header class="hero">
+        <div>
+          <h1>A reader for company filings</h1>
+          <p class="lead">
+            Someone hears that Samsung announced a dividend. Can they find the decision, tell when it was
+            filed, and bring the official source back to the conversation?
+          </p>
+        </div>
+        <aside>
+          <strong>My recommendation</strong>
+          <p>
+            Build around that short task. Give returning readers a small list of companies, and make the
+            edition date impossible to miss. A dependable cadence for reviewed editions would do more for this
+            service than another dashboard.
+          </p>
+        </aside>
+      </header>
+      <section class="major" aria-labelledby="jobs-h">
+        <h2 id="jobs-h">When someone would use it</h2>
+        <div class="jobs">
+          <article>
+            <h3>Check a claim</h3>
+            <p>
+              A reader sees a dividend mentioned in Korean or English. Searching the company and topic opens
+              the filing. The receipt, date and official URL can travel together into a note.
+            </p>
+          </article>
+          <article>
+            <h3>Read two companies regularly</h3>
+            <p>
+              A reader follows a Korean supplier and a US customer, opens News, and filters for earnings. The
+              date at the top tells them how far this collection reaches. New material requires a newer
+              edition.
+            </p>
+          </article>
+          <article>
+            <h3>Understand a number</h3>
+            <p>
+              A student starts with annual revenue, checks the exact amount and fiscal period, then opens the
+              calculation or original report. A refused comparison explains which input makes it misleading.
+            </p>
+          </article>
+        </div>
+        <p class="galnote">
+          These are proposed uses. The interaction checks below exercise the tasks. They do not establish
+          demand, comprehension or retention.
+        </p>
+      </section>
+      <section class="major" id="originals">
+        <h2>Two claims checked against the original</h2>
+        <p class="intro">
+          I took one Korean disclosure and one US report from the review edition all the way back to the
+          regulator. These are spot checks of the figures and source links.
+        </p>
+        <div class="pattern-list">
+          <article>
+            <h3>What did Samsung declare per share?</h3>
+            <p>
+              In Chrome, the citation opened Samsung Electronics’ October 29, 2026 dividend decision on DART.
+              Its ordinary-share row says ₩4,601 per share. Footnote’s structured common-share amount is also
+              ₩4,601. The receipt in the link is the same one its share action copies.
+              <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101"
+                >Samsung dividend decision on DART</a
+              >
+            </p>
+          </article>
+          <article>
+            <h3>Which period does Apple’s revenue cover?</h3>
+            <p>
+              Apple’s statement of operations reports $478,834 million in net sales and $158,063 million in
+              operating income for the year ended September 26, 2026. The review edition preserves
+              $478,834,000,000 and $158,063,000,000 with that exact period end. The table’s units explain why
+              the printed numbers look different.
+              <a href="https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
+                >Apple Form 10-K, page 32, on EDGAR</a
+              >
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="major" id="changes">
+        <h2>Before and after</h2>
+        <p class="intro">
+          The pairs below are native iPhone 13 mini captures. Choose a task, or open either capture on its
+          own. Each pair uses the same device, language and edition except the library-launch pair, which
+          exercises the default bundle. Guide and tips were skipped for the gallery and exercised separately
+          in UI tests.
+        </p>
+        <div class="controls" hidden>
+          <label for="workflow">Reading task</label
+          ><select id="workflow">
+            <option value="launch">Opening the app</option>
+            <option value="company" selected>Revisiting a company</option>
+            <option value="search">Finding a specific disclosure</option>
+            <option value="news">Following companies</option>
+            <option value="source">Taking evidence into a note</option>
+            <option value="directory">Knowing how recent an edition is</option>
+          </select>
+        </div>
+        <article class="gallery-item" data-workflow="launch">
+          <h3>Opening the development library</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a
+                  href="images/before-launch.webp"
+                  aria-label="Open full-size before screenshot of Opening the development library"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-launch.webp"
+                    alt="The checked-out app copied an obsolete local database. Opening the library showed a format error."
+                /></a>
+              </div>
+              <figcaption>
+                The checked-out app copied an obsolete local database. Opening the library showed a format
+                error.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a
+                  href="images/after-launch.webp"
+                  aria-label="Open full-size after screenshot of Opening the development library"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-launch.webp"
+                    alt="A compatible development fixture opens when the implicit local file cannot be read. An explicitly chosen bad file fails the build."
+                /></a>
+              </div>
+              <figcaption>
+                A compatible development fixture opens when the implicit local file cannot be read. An
+                explicitly chosen bad file fails the build.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            The automatic development fallback contains two fixture companies. The other comparisons use a
+            dated review copy of the 18-company archive, with current owner exclusions applied.
+          </p>
+        </article>
+        <article class="gallery-item" data-workflow="company">
+          <h3>Company page</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a
+                  href="images/before-company.webp"
+                  aria-label="Open full-size before screenshot of Company page"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-company.webp"
+                    alt="The first screen shows annual revenue. The quarter heading names months, and the reports and event list sit below the questions."
+                /></a>
+              </div>
+              <figcaption>
+                The first screen shows annual revenue. The quarter heading names months, and the reports and
+                event list sit below the questions.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a
+                  href="images/after-company.webp"
+                  aria-label="Open full-size after screenshot of Company page"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-company.webp"
+                    alt="Latest filing opens the document directly. Follow saves the issuer on this device. The quarter heading identifies its calendar period and year."
+                /></a>
+              </div>
+              <figcaption>
+                Latest filing opens the document directly. Follow saves the issuer on this device. The quarter
+                heading identifies its calendar period and year.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            The annual and quarterly figures keep their original provenance, and the six approved questions
+            remain directly below the results. The two new actions cost one row near the top.
+          </p>
+        </article>
+        <article class="gallery-item" data-workflow="search">
+          <h3>Company and filing search</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a
+                  href="images/before-search.webp"
+                  aria-label="Open full-size before screenshot of Company and filing search"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-search.webp"
+                    alt="“Samsung dividend” has no result. The search placeholder only advertises a company name or ticker."
+                /></a>
+              </div>
+              <figcaption>
+                “Samsung dividend” has no result. The search placeholder only advertises a company name or
+                ticker.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a
+                  href="images/after-search.webp"
+                  aria-label="Open full-size after screenshot of Company and filing search"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-search.webp"
+                    alt="The same words find the dividend decision. A Korean topic can accompany a ticker, and reports can be found by form or receipt. Pasting an administrative notice’s receipt opens its own source reference."
+                /></a>
+              </div>
+              <figcaption>
+                The same words find the dividend decision. A Korean topic can accompany a ticker, and reports
+                can be found by form or receipt. Pasting an administrative notice’s receipt opens its own
+                source reference.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            Search stays offline. Matching uses catalog fields and company aliases. A question about the
+            meaning of a filing belongs in its prepared questions or glossary.
+          </p>
+        </article>
+        <article class="gallery-item" data-workflow="news">
+          <h3>News feed</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a href="images/before-news.webp" aria-label="Open full-size before screenshot of News feed"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-news.webp"
+                    alt="The stream mixes all covered issuers. Its one filter can narrow the filing type."
+                /></a>
+              </div>
+              <figcaption>
+                The stream mixes all covered issuers. Its one filter can narrow the filing type.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a href="images/after-news.webp" aria-label="Open full-size after screenshot of News feed"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-news.webp"
+                    alt="Readers can switch between All companies and Following. The type menu offers categories available within the chosen group. The header identifies the event filings and gives the full cutoff date."
+                /></a>
+              </div>
+              <figcaption>
+                Readers can switch between All companies and Following. The type menu offers categories
+                available within the chosen group. The header identifies the event filings and gives the full
+                cutoff date.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            The chosen companies and scope survive a relaunch. Filing type is temporary. Both filters apply
+            before the thirty-row cutoff. The New label refers to the seven days ending on the edition date. A
+            future “since your last edition” view needs the previous edition as well.
+          </p>
+        </article>
+        <article class="gallery-item" data-workflow="source">
+          <h3>Filing source</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a
+                  href="images/before-source.webp"
+                  aria-label="Open full-size before screenshot of Filing source"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-source.webp"
+                    alt="The reader can open the original in a browser and expand the filing details. Taking the reference elsewhere requires gathering those pieces."
+                /></a>
+              </div>
+              <figcaption>
+                The reader can open the original in a browser and expand the filing details. Taking the
+                reference elsewhere requires gathering those pieces.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a
+                  href="images/after-source.webp"
+                  aria-label="Open full-size after screenshot of Filing source"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-source.webp"
+                    alt="Share filing citation invokes the system share sheet with company, title, filed date, regulator, receipt and official URL."
+                /></a>
+              </div>
+              <figcaption>
+                Share filing citation invokes the system share sheet with company, title, filed date,
+                regulator, receipt and official URL.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            Copy works without loading the regulator’s website. The recipient opens the official document when
+            online. A precise table cell or passage still needs its own locator.
+          </p>
+          <details class="citation-example">
+            <summary>See the text copied from the simulator</summary>
+            <pre>
+Samsung Electronics · Dividend decision
+Filed Oct 29, 2026 · DART 20261029800101
+https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029800101</pre
+            >
+          </details>
+        </article>
+        <article class="gallery-item" data-workflow="directory">
+          <h3>Company directory</h3>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a
+                  href="images/before-directory.webp"
+                  aria-label="Open full-size before screenshot of Company directory"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/before-directory.webp"
+                    alt="The intro gives the cutoff month and day. The full year appears at the bottom of the list."
+                /></a>
+              </div>
+              <figcaption>
+                The intro gives the cutoff month and day. The full year appears at the bottom of the list.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a
+                  href="images/after-directory.webp"
+                  aria-label="Open full-size after screenshot of Company directory"
+                  ><img
+                    loading="lazy"
+                    width="675"
+                    height="1462"
+                    src="images/after-directory.webp"
+                    alt="The intro includes the cutoff year. Search names filings and terms, and a followed company is marked on its row."
+                /></a>
+              </div>
+              <figcaption>
+                The intro includes the cutoff year. Search names filings and terms, and a followed company is
+                marked on its row.
+              </figcaption>
+            </figure>
+          </div>
+          <p class="annotation">
+            The reader can judge an archived edition immediately. The per-company date still describes that
+            company’s own latest filing or notice.
+          </p>
+        </article>
+        <p class="readerproof">
+          <a href="images/following-feed.webp">Followed feed</a
+          ><a href="images/following-manager.webp">Edit followed companies</a
+          ><a href="images/citation-sheet.webp">Citation share sheet</a
+          ><a href="images/company-ko-dark.webp">Korean company page in dark mode</a
+          ><a href="images/news-en-ax.webp">News at accessibility text size</a
+          ><a href="images/ipad-following.webp">iPad Following split view on the test fixture</a>
+        </p>
+      </section>
+      <section class="major" id="visuals">
+        <h2>How simple should the company page be?</h2>
+        <p class="intro">
+          On the mini, a reader can scan the annual headline and open the latest filing from the same screen.
+          Follow adds one action row. The cost is visible on a small phone: someone looking for the list of
+          older filings still has to scroll past the quarterly result and questions.
+        </p>
+        <div class="concept-grid">
+          <div class="concept">
+            <span class="edition">Compact layout experiment · English</span>
+            <h3>Samsung Electronics</h3>
+            <p class="ticker">005930 · Filings through November 19, 2026</p>
+            <p class="metric">Annual revenue · FY2025</p>
+            <p class="num">₩333.61 trillion</p>
+            <details>
+              <summary>See the exact annual amount</summary>
+              <p>₩333,605,938,000,000 · Consolidated · FY2025</p>
+              <p>
+                <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820"
+                  >Annual report on DART</a
+                >
+              </p>
+            </details>
+            <details>
+              <summary>Latest quarterly revenue</summary>
+              <p>₩195,253,209,000,000 · Consolidated · July 1 to September 30, 2026</p>
+              <p>
+                <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001482"
+                  >Quarterly report on DART</a
+                >
+              </p>
+            </details>
+          </div>
+          <div class="concept-notes">
+            <h3>Try the disclosures</h3>
+            <p>
+              This working sketch uses figures from the same November edition. Open either row to see what a
+              compact first screen would conceal.
+            </p>
+            <p>
+              <strong>Benefit.</strong> A reader checking annual revenue has one large number and can reach
+              its precise value or source without searching.
+            </p>
+            <p>
+              <strong>Cost.</strong> Someone comparing periods must discover and open a second row. A closed
+              quarter can make an older annual number look like the latest result.
+            </p>
+            <p>
+              <strong>My choice.</strong> Keep the quarter visible in the app. Use this alternative in the
+              first reader test and count incorrect period answers alongside scrolls and taps.
+            </p>
+          </div>
+        </div>
+        <h3 class="subhead">Visual choices to keep</h3>
+        <div class="visual-grid">
+          <article>
+            <h4>Leave space around the number</h4>
+            <p>
+              Keep the pine accent for actions, a quiet background and a generous gap between annual and
+              quarterly results. The exact amount, currency and period earn that space. A stock price or
+              sparkline beside them would imply a different task.
+            </p>
+          </article>
+          <article>
+            <h4>Make a tap predictable</h4>
+            <p>
+              Latest filing opens the document. Follow changes the bookmark in place. Share opens the system
+              sheet. A row that opens the regulator names the destination. A reader can back out without
+              losing the company list.
+            </p>
+          </article>
+          <article>
+            <h4>Read the same page at different sizes</h4>
+            <p>
+              The two company actions wrap when they need the width. Long Korean and English labels, large
+              text and split view deserve separate checks. Give text room before introducing additional
+              icon-only controls.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="major" id="competitors">
+        <h2>What the alternatives do better</h2>
+        <p class="intro">
+          The regulators win on timeliness and completeness. Monitoring apps make a chosen company easy to
+          revisit. Document tools make a passage easy to cite. Footnote can combine parts of those workflows
+          for someone who wants a short, bilingual explanation and an exact figure.
+        </p>
+        <p>
+          The thirteen profiles draw on twenty-seven first-party pages. The costs and product decisions are
+          judgments about a casual filing reader. Paid accounts and competitor native apps were not tested.
+          <a href="competitors.md">Research notes in Markdown</a> ·
+          <a
+            href="https://github.com/mhju0/filing-footnote/blob/08477f0/docs/research/2026-11-23-financial-app-ux.md"
+            >Earlier financial-app research</a
+          >
+        </p>
+        <div class="controls" hidden>
+          <label for="market">Service type</label
+          ><select id="market">
+            <option value="all">All 13 services</option>
+            <option value="regulators">Official disclosure systems</option>
+            <option value="consumer">Consumer investing apps</option>
+            <option value="monitoring">Research and monitoring platforms</option>
+            <option value="documents">Document research tools</option>
+          </select>
+        </div>
+        <div class="group" data-group="regulators">
+          <h3>Official disclosure systems</h3>
+          <details>
+            <summary>
+              DART and English DART<span class="service-focus">Korean originals and issuer alerts</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Search by company, report or section heading, refine
+                the date or filing type, then open the disclosure. The Financial Supervisory Service also
+                documents registering a company in the mobile app’s My공시 area for submission notifications.
+                <a href="https://dart.fss.or.kr/dsab007/main.do">DART integrated search</a> ·
+                <a href="https://dart.fss.or.kr/guide/main.jsp?menu=300"
+                  >FSS mobile alerts and English filings FAQ</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> DART is the first place to verify a Korean filing and a
+                better fit for prompt alerts. Its own FAQ says voluntary English filings cover a subset of
+                disclosures and points readers to the Korean original. A beginner must also recognize
+                regulatory terminology to choose a filter.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Support a company plus an ordinary topic in either
+                language, and retain the original receipt number when a reader shares the filing. Footnote’s
+                dated edition cannot tell the reader that nothing else has been filed since the cutoff. Show
+                the cutoff year at the point of reading.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              KRX KIND<span class="service-focus">Disclosure categories and final reports</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Look up a listed company, select a date range, inspect
+                final reports, or browse detailed categories such as dividends and contracts. The public
+                company-search interface offers an Excel export.
+                <a
+                  href="https://kind.krx.co.kr/disclosure/searchdisclosurebycorp.do?method=searchDisclosureByCorpMain"
+                  >Company disclosure search</a
+                >
+                ·
+                <a href="https://kind.krx.co.kr/disclosure/details.do?method=searchDetailsMain"
+                  >Detailed disclosure search</a
+                >
+                ·
+                <a href="https://kind.krx.co.kr/disclosure/searchtotalinfo.do?method=searchTotalInfoMain"
+                  >Integrated search</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> Formal categories and a final-report control help someone
+                checking whether a disclosure was corrected. KIND explains that its integrated search omits
+                shareholding disclosures and points to other search routes. Readers need to understand which
+                search they are using.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Let readers combine their chosen companies with one filing
+                type. Keep the existing corrected badge. A later correction history needs the old and new
+                receipt IDs and a verified relationship between them before Footnote can say what changed.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              SEC EDGAR<span class="service-focus">Forms, accessions and full-text search</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Search by company, ticker or CIK, then use the
+                full-text interface to combine terms with a company, date or form. The SEC also offers a
+                latest-filings list, including submissions beyond Footnote’s curated universe.
+                <a href="https://www.sec.gov/search-filings">EDGAR search tools</a> ·
+                <a href="https://www.sec.gov/edgar/search/efts-faq.html">Full-text search FAQ</a>
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> The authoritative corpus and precise identifiers are
+                valuable when someone already has an accession number. The full-text FAQ describes phrase and
+                proximity search and says it does not support natural-language queries. Learning form names
+                adds work for casual readers.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Accept an accession or DART receipt number pasted into the
+                ordinary search box, and accept a company plus a form such as <code>AAPL 10-K</code>. Keep the
+                original link for archive searches beyond the local edition. The local search indexes titles,
+                forms, periods and categories, rather than every word of the filing body.
+              </p>
+            </div>
+          </details>
+        </div>
+        <div class="group" data-group="consumer">
+          <h3>Consumer investing apps</h3>
+          <details>
+            <summary>Apple Stocks<span class="service-focus">Named and synced watchlists</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Find a ticker, add it to a watchlist, and switch or
+                reorder lists. Apple documents syncing lists across signed-in devices. Opening a symbol brings
+                up a chart, company details and news.
+                <a href="https://support.apple.com/en-euro/guide/iphone/iph4fff7afb5/27/ios/27"
+                  >Manage watchlists</a
+                >
+                ·
+                <a href="https://support.apple.com/en-ie/guide/iphone/iph1ac0b1bc/ios"
+                  >Check stocks on iPhone</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> A familiar company becomes a reusable entry point.
+                Multiple lists and cross-device sync serve people with many symbols. For an eighteen-company
+                filing collection, list naming and administration would take up space before a reader gets to
+                a document.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Implement one device-local list, with the same follow
+                state available on the company page and in News. The tradeoff is that choices have to be made
+                again on a second device. Add account or cloud sync only after testing that need.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              Naver Securities notifications<span class="service-focus"
+                >Disclosures among news and price alerts</span
+              >
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Naver’s help center describes securities notifications
+                for price changes and major news, including disclosures. The documented entry point is a
+                general-purpose app notification channel.
+                <a href="https://help.naver.com/service/14773/contents/8115?lang=ko&amp;osType=COMMONOS"
+                  >Naver Help on notification types</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> Notices can reach readers in a service they already check.
+                For someone looking for one specific company filing, a channel that also carries price and
+                news events has a broader purpose. The help page establishes notification types only. It does
+                not establish how the full securities app handles citations or offline reading.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> A focused in-app reading list is feasible now. Push
+                notifications require a reliable ingest service, a freshness policy and consent. Sending an
+                alert for a filing found weeks later in a bundled edition would create the wrong expectation.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>TradingView<span class="service-focus">Organized watchlists and alerts</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Organize symbols into watchlist sections, sort them and
+                add notes. A list alert applies its condition to individual symbols and follows additions and
+                removals from the list.
+                <a
+                  href="https://www.tradingview.com/support/solutions/43000745825-mastering-the-tradingview-watchlists/"
+                  >Watchlist guide</a
+                >
+                ·
+                <a
+                  href="https://www.tradingview.com/support/solutions/43000739708-watchlist-alerts-your-trading-edge/"
+                  >List-wide alerts</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> One preference can apply to many symbols without
+                maintaining parallel rules. Market indicators, price conditions and manual sections would make
+                a filing reader’s initial setup much more demanding.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Apply the selected filing type across the whole followed
+                set. Filter the full eligible event collection before taking the first thirty rows. Otherwise
+                a quieter company can disappear behind thirty newer events from other issuers.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              Simply Wall St<span class="service-focus">Company assessments at a glance</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Read the Snowflake company graphic across five
+                dimensions. Each dimension is built from six checks. Its watchlist also allows notes and email
+                updates, including dividends and earnings.
+                <a
+                  href="https://support.simplywall.st/hc/en-us/articles/360001740916-How-does-the-Snowflake-work"
+                  >How the Snowflake works</a
+                >
+                ·
+                <a
+                  href="https://support.simplywall.st/hc/en-us/articles/8273417841935-Getting-Started-With-Watchlist"
+                  >Watchlist guide</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> A consistent visual gives a novice an immediate point of
+                entry. A composite score incorporates the provider’s criteria and weighting. It answers a
+                different question from how much revenue a company reported and for which period.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Give an exact, dated fact the largest type on the company
+                page. Keep the change in words and retain the calculation one level deeper. Personal research
+                notes are a plausible future addition, but a shareable citation already fits readers who keep
+                notes elsewhere.
+              </p>
+            </div>
+          </details>
+        </div>
+        <div class="group" data-group="monitoring">
+          <h3>Research and monitoring platforms</h3>
+          <details>
+            <summary>Quartr<span class="service-focus">Company events and recurring recaps</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Follow companies, receive daily or weekly recaps of
+                their events and jump from a recap item to the underlying material. Quartr also lists filings,
+                slides, transcripts and slide-history comparison.
+                <a href="https://quartr.com/features/daily-and-weekly-recaps">Daily and weekly recaps</a> ·
+                <a href="https://quartr.com/features">Quartr features</a>
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> It ties a return visit to identifiable company events. The
+                breadth of calls, slides and transcripts is useful for IR research but would mix different
+                kinds of evidence in a service that promises official filings.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Implement the smallest useful loop: follow a company, open
+                its event filings in News, and reach the cited filing. A future “since your last edition”
+                recap requires two verified editions and stable keys. A new calendar date alone does not
+                establish new content.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>TIKR<span class="service-focus">Company financial history</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Build a watchlist, review its events, filings and
+                transcripts, and compare company metrics. TIKR also explains that its data provider can
+                recategorize reported line items, and that analyst estimates use a separate adjusted basis.
+                <a
+                  href="https://support.tikr.com/hc/en-us/articles/5365387794203-How-to-set-up-a-watchlist-on-TIKR"
+                  >Watchlist workflow</a
+                >
+                ·
+                <a
+                  href="https://support.tikr.com/hc/en-us/articles/5403705233947-What-is-the-source-of-your-data-Why-is-there-a-potential-error-in-the-financial-data"
+                  >Explanation of financial data sources</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> Normalization can make a comparison easier to scan. It can
+                also leave a reader asking why a displayed number differs from the issuer’s statement. This is
+                a real cost for someone who must cite the reported amount.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Retain filing-period, basis, currency, and exact amounts.
+                Put the calendar year directly into the quarter heading. Defer broad peer ranking.
+                Cross-company amounts in different currencies still lack a defensible common basis in this
+                product.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>Koyfin<span class="service-focus">Watchlist news and delivery choices</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Monitor watchlists and set alerts for document
+                publication, including filings, press releases and earnings transcripts. Koyfin describes
+                delivery across desktop, mobile or email and offers portfolio-level news and alerts on mobile.
+                <a href="https://www.koyfin.com/features/alerts/">Alerts</a> ·
+                <a href="https://www.koyfin.com/mobile-app/">Mobile app</a>
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> A reader monitoring many issuers can discover a document
+                without polling each one. Reliable alerts increase the product’s operating obligations. A
+                missed or delayed notification is material for that use case.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Display which edition the reader has and give them a
+                direct latest-filing shortcut. Prioritize verified edition updates ahead of alert delivery.
+                Propose a visible update history if the owner commits to a cadence.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              Stock Analysis<span class="service-focus">Financial statements and data sources</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Examine financial statements and choose among available
+                data sources. Its documentation explains source and download differences. Its changelog
+                records transcript summaries, audio and related filing access.
+                <a href="https://stockanalysis.com/help/data-and-downloads/about-our-data/"
+                  >About the financial data</a
+                >
+                · <a href="https://stockanalysis.com/changelog/">Product changelog</a>
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> Longer financial series and downloadable data suit
+                spreadsheet work. A provider change can alter displayed figures or history. Someone
+                reconciling a value to one filing must then track which provider and reporting basis they
+                used.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Preserve the exact/rounded distinction and
+                company-specific fiscal periods. Start reusable output with a filing citation. A later “copy
+                figure with period and basis” action would address the spreadsheet use case without
+                introducing a second data vendor.
+              </p>
+            </div>
+          </details>
+        </div>
+        <div class="group" data-group="documents">
+          <h3>Document research tools</h3>
+          <details>
+            <summary>BamSEC<span class="service-focus">Passage links and document comparisons</span></summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Search within a company’s filings and transcripts, link
+                directly to selected text or a table, or generate a redline between two filings. The
+                comparison view includes table changes.
+                <a href="https://help.bamsec.com/hc/en-us/articles/45645740053011-Getting-Started-Guide"
+                  >Getting started</a
+                >
+                · <a href="https://www.bamsec.com/features/link-to-text">Link to text or tables</a> ·
+                <a href="https://help.bamsec.com/hc/en-us/articles/45647034214163-Compare-Filings"
+                  >Compare filings</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> A colleague can revisit the exact passage under
+                discussion. Redlines save reading time when documents use comparable structures. Translating
+                this to bilingual filings requires stable locations and care around amendments, reordered
+                tables and translations.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Implement a reusable document citation containing the
+                issuer, report title, filing date, regulator, receipt and official URL. Existing in-app
+                sentence excerpts establish a stronger link where available. A shared document URL still opens
+                the whole document. Exact-passage sharing and a correction diff are separate future
+                deliverables.
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>
+              AlphaSense<span class="service-focus">Document discovery and cited answers</span>
+            </summary>
+            <div class="detail-body">
+              <p>
+                <strong>What a reader can do.</strong> Follow a citation from an answer into a source passage,
+                save searches and receive alerts. The iOS guide describes downloaded PDF documents on iPad,
+                with offline viewing, search and markup. It explicitly limits offline PDF search to word or
+                phrase search.
+                <a href="https://help.alpha-sense.com/hc/en-us/articles/42253345516435-AlphaSense-on-iOS"
+                  >AlphaSense on iOS</a
+                >
+                ·
+                <a
+                  href="https://help.alpha-sense.com/hc/en-us/articles/41815267178899-Save-Searches-and-Create-Email-Alerts-in-AlphaSense"
+                  >Saved searches and alerts</a
+                >
+              </p>
+              <p>
+                <strong>Strength and cost.</strong> A reader can move from a synthesis to evidence and
+                annotate a saved document. Downloaded originals require storage, document-management choices
+                and source-format support. The provider itself distinguishes the capabilities of local and
+                broader search.
+              </p>
+              <p>
+                <strong>Footnote decision.</strong> Keep approved text, structured figures, glossary and
+                supported source excerpts readable offline. Make the official web link and citation export
+                separate actions. Try a saved excerpt before pursuing full PDF mirroring or free-form
+                conversational answers.
+              </p>
+            </div>
+          </details>
+        </div>
+        <h3 class="subhead">Which patterns are worth bringing over?</h3>
+        <div class="pattern-list">
+          <article>
+            <h4>Company monitoring</h4>
+            <p>
+              Apple Stocks and Quartr give readers a reason to return to chosen names. Footnote now has one
+              local list and a filter that works within it. A recap of new and corrected documents across two
+              dated editions is the next useful addition.
+            </p>
+          </article>
+          <article>
+            <h4>Search by what the reader remembers</h4>
+            <p>
+              DART, KIND and EDGAR expose dates, forms and identifiers. Footnote now accepts the issuer plus a
+              filing topic, a form, or a pasted receipt. A full-text archive would require a larger licensed
+              or regulator-sourced corpus and a way to show the passage behind each match.
+            </p>
+          </article>
+          <article>
+            <h4>Evidence that travels</h4>
+            <p>
+              BamSEC makes a passage reusable. Footnote now shares the document’s date, identifier and
+              regulator URL. A period-specific figure citation would save more time for someone checking a
+              number. Passage links need a stable source anchor.
+            </p>
+          </article>
+          <article>
+            <h4>Comparisons and scores</h4>
+            <p>
+              TIKR, Koyfin and Stock Analysis help people inspect long series. Simply Wall St makes
+              assessments easy to scan. For Footnote, the transferable feature is a visible period and a path
+              to the original reported value. A company score would introduce judgments outside the service’s
+              editorial rules.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="major" id="screens">
+        <h2>What belongs on each screen</h2>
+        <p class="intro">
+          The strongest existing screens resolve a single question. A figure explains its meaning, a
+          calculation shows its inputs, and a filing gives the original. The work concentrated on the gaps
+          between those screens.
+        </p>
+        <table class="screen-table">
+          <thead>
+            <tr>
+              <th scope="col">Screen</th>
+              <th scope="col">What the reader needs</th>
+              <th scope="col">Implementation or recommendation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>First launch and Guide</td>
+              <td>What is included, where a number comes from, language, Skip and Get started.</td>
+              <td>
+                Keep the two short pages and access from About. Treat skipping as a valid first use. Try
+                launching straight into Companies in a novice study before changing the approved introduction.
+              </td>
+            </tr>
+            <tr>
+              <td>Companies and search</td>
+              <td>
+                Company, latest filing date/type, annual revenue change, market and as-of date. Search across
+                both markets, filings and terms.
+              </td>
+              <td>
+                Implemented full cutoff year, a followed marker, a more accurate prompt, company-plus-topic
+                search, form lookup and receipt lookup. Keep sorting secondary to choosing a company.
+              </td>
+            </tr>
+            <tr>
+              <td>Company overview</td>
+              <td>
+                Latest annual revenue, exact amount, year change, latest quarter, then questions and the list
+                of filings.
+              </td>
+              <td>
+                Implemented Follow and Latest filing beside the header. A newest listed notice opens the
+                notices sheet. A filing opens in the phone stack or split detail. Keep annual and quarter
+                periods distinct.
+              </td>
+            </tr>
+            <tr>
+              <td>News and Following</td>
+              <td>
+                Event filings grouped by day, issuer, filing type, approved summary line when available and
+                edition date.
+              </td>
+              <td>
+                Implemented company scope, an editable followed list and a combined type filter. A zero match
+                can be cleared in place. Keep the annual and quarterly reports discoverable through company
+                pages and search.
+              </td>
+            </tr>
+            <tr>
+              <td>Following editor</td>
+              <td>Companies by market, ticker and selection state.</td>
+              <td>
+                Implemented a native multi-select list. Changes apply immediately, and Done returns to the
+                feed. One list keeps this usable without onboarding, account setup or list naming.
+              </td>
+            </tr>
+            <tr>
+              <td>Event filing and outlook</td>
+              <td>
+                Issuer, filing date and title. Earnings, buybacks and dividends lead with stated amounts.
+                Company outlook stays attributed to the issuer.
+              </td>
+              <td>
+                Keep expandable sentence evidence and original links. Added document citation sharing. Next
+                candidate is linking a particular figure to a locator in the original table, subject to source
+                coverage.
+              </td>
+            </tr>
+            <tr>
+              <td>Annual report</td>
+              <td>
+                Approved business description and reporting period, metric rows, missing-metric notes and
+                source.
+              </td>
+              <td>
+                Keep the figure-to-definition path. Added citation sharing in Original filing. A longer
+                history could be useful after comparable fiscal dates, amendments and per-year sources are
+                available.
+              </td>
+            </tr>
+            <tr>
+              <td>Quarterly report and figure</td>
+              <td>
+                Current quarter and the equivalent prior-year period. Exact amounts, basis and refused
+                calculations remain reachable.
+              </td>
+              <td>
+                Added filing citation sharing on the report and quarter figure. Carry the same calendar year
+                into the company summary and Q&amp;A. Never substitute a previous quarter for the same quarter
+                last year.
+              </td>
+            </tr>
+            <tr>
+              <td>Annual figure and history</td>
+              <td>Meaning, rounded headline and exact amount, earlier years, restated state and source.</td>
+              <td>
+                Keep the list at the current historical depth. Add “copy figure with period, currency and
+                basis” before adding a chart. Any exported amount needs its exact unit and original filing.
+              </td>
+            </tr>
+            <tr>
+              <td>Compare, peer picker and calculation</td>
+              <td>
+                Same-metric year change or permitted cross-company ratios. Show periods, currency/basis
+                checks, formula, inputs and caveat.
+              </td>
+              <td>
+                Keep the guard and alternative after a refusal. A peer suggestion should name a comparable
+                measure and disclose different year-ends. Validate a longer series before adding a ranking.
+              </td>
+            </tr>
+            <tr>
+              <td>Questions and answers</td>
+              <td>
+                Six fixed intents, answer period, exact values, reported business lines and source. An
+                eligible iPad or Mac can route typed text.
+              </td>
+              <td>
+                Keep the prepared questions visible and explicit about missing figures. Date the quarter in
+                answers. Test if readers can find the buy/advice or outlook boundary and return to the filing.
+              </td>
+            </tr>
+            <tr>
+              <td>Notices and corrections</td>
+              <td>
+                Administrative notices are grouped separately; the original, date and correction state matter
+                more than a summary.
+              </td>
+              <td>
+                The latest notice shortcut opens its list. Prioritize a trustworthy correction trail with
+                linked versions before a free-text change explanation.
+              </td>
+            </tr>
+            <tr>
+              <td>Glossary, About and data errors</td>
+              <td>
+                Key terms, bilingual definitions, refusal explanations, data date, build channel and the
+                guide.
+              </td>
+              <td>
+                Keep explanations reachable from the figure that introduces a term. An incompatible implicit
+                Debug file now falls back to the fixture. Explicit and Release inputs get build-time
+                validation.
+              </td>
+            </tr>
+            <tr>
+              <td>iPad and Mac</td>
+              <td>
+                Company/list in one pane, selected filing or answer in another. Keyboard navigation and
+                current selection provide orientation.
+              </td>
+              <td>
+                Reuse the scope and follow model across windows on one device. Filtering News should select a
+                visible filing without closing the iPad list. Cross-device syncing remains an owner choice.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="major" id="choices">
+        <h2>Where to invest next</h2>
+        <p class="intro">
+          The implementation makes an existing edition easier to use. In the November review copy, 24 of 208
+          filings have at least one approved summary record. The Samsung dividend in the gallery has a date
+          and an original, but its summary is still pending. A reader who came for a plain-language
+          explanation would have to open the filing. Measure bilingual coverage on each new edition alongside
+          the publication date. The choices below are in the order I would fund them.
+        </p>
+        <article class="choice">
+          <h3>Publish a dated edition</h3>
+          <div>
+            <p>
+              <strong>Recommendation.</strong> Start with a monthly owner-reviewed edition. Publish the cutoff
+              and the count of filings with a reviewed explanation in each language. Once two verified
+              editions exist, list the filings added or corrected since the previous one.
+            </p>
+            <p>
+              <strong>Alternative and cost.</strong> A weekly edition is more useful to frequent readers, but
+              it increases the review load. Live alerts would require monitoring, delivery, correction
+              handling and an explicit freshness promise.
+            </p>
+            <p>
+              <strong>Decision test.</strong> Choose the cadence the owner can maintain for three consecutive
+              editions. Verify receipts, approval hashes, period provenance and the release bundle before
+              distribution.
+            </p>
+          </div>
+        </article>
+        <article class="choice">
+          <h3>Reuse individual figures</h3>
+          <div>
+            <p>
+              <strong>Recommendation.</strong> Next, let readers copy one exact figure with issuer, metric,
+              unit, basis, period end and receipt. Citations at the filing level are implemented.
+            </p>
+            <p>
+              <strong>Alternative and cost.</strong> Adding a stable link to an exact table cell would save a
+              recipient more work. Some regulator pages or PDFs lack durable cross-language anchors, and a
+              restatement may move a row.
+            </p>
+            <p>
+              <strong>Decision test.</strong> Test both a DART table and an SEC fact with a fiscal year that
+              crosses calendar years. Prefer a precise textual citation when a stable locator is unavailable.
+            </p>
+          </div>
+        </article>
+        <article class="choice">
+          <h3>Keep the first screen simple</h3>
+          <div>
+            <p>
+              <strong>Recommendation.</strong> Retain Companies as the first tab and the annual result as the
+              company headline. The latest-filing shortcut serves people arriving with a specific document in
+              mind.
+            </p>
+            <p>
+              <strong>Alternative and cost.</strong> A Following-first home would shorten a returning reader’s
+              route but give a new reader an empty page. A collapsible results summary could expose more
+              filings but would hide the first-use answer.
+            </p>
+            <p>
+              <strong>Decision test.</strong> Compare those options with five readers using the same company,
+              document and phone size. Choose based on correct answers, backtracks and whether they notice the
+              edition date.
+            </p>
+          </div>
+        </article>
+        <article class="choice">
+          <h3>Show what a correction changed</h3>
+          <div>
+            <p>
+              <strong>Recommendation.</strong> Prototype a dated original and amendment pair for one Korean
+              filing. Show the filed change and both source documents.
+            </p>
+            <p>
+              <strong>Alternative and cost.</strong> A full text diff is powerful for analysts. Reordered
+              paragraphs and translation changes can make a visual diff look like a change in the underlying
+              facts.
+            </p>
+            <p>
+              <strong>Decision test.</strong> Proceed when both official IDs, dates and matching fields can be
+              verified. Otherwise retain the existing corrected label and original.
+            </p>
+          </div>
+        </article>
+        <article class="choice">
+          <h3>Decide where personal state belongs</h3>
+          <div>
+            <p>
+              <strong>Recommendation.</strong> Keep one local followed list. First observe whether people use
+              it again after a new edition arrives.
+            </p>
+            <p>
+              <strong>Alternative and cost.</strong> Named lists, saved topic queries and iCloud sync would
+              help multi-device users. They add management, sync conflicts and a new privacy decision. A price
+              watchlist or company score would change the purpose of the service.
+            </p>
+            <p>
+              <strong>Decision test.</strong> Ask returning readers what they tried to save. Add a single
+              saved topic before multiple lists if they repeatedly filter the same type.
+            </p>
+          </div>
+        </article>
+      </section>
+      <section class="major" id="evidence">
+        <h2>What was verified</h2>
+        <ul class="evidence">
+          <li>
+            <strong>Data behind the gallery and Mac demo.</strong> The November 19, 2026 review edition
+            contains 18 companies, 19 annual reports, 18 quarterly reports and 171 event filings. It holds 193
+            annual figures and 130 quarter figures. Six event records that the owner subsequently excluded
+            were removed from a private copy of the archive. Its database integrity, foreign keys and
+            canonical content hash were checked. All 48 bilingual summary records across 24 filings match the
+            current approval ledger by filing, language, section, input and text. The other filings have
+            financial and source data as available. This archived schema-four edition predates sentence-level
+            excerpts. The separate schema-five fixture tests opened those source sentences in the app.
+          </li>
+          <li>
+            <strong>Before and after.</strong> The original app is the repository’s previous main revision,
+            <code>08477f0</code>. The direct library-launch comparison uses each version’s normal Debug bundle
+            selection. The remaining comparisons use the same dated review copy. The event shown in the
+            citation example has no approved summary in that copy. The reader can still open and cite the
+            original.
+          </li>
+          <li>
+            <strong>iPhone.</strong> Thirty-four distinct UI tests passed across the mini runs. They exercise
+            company discovery, form and receipt navigation, following and relaunch, empty recovery, the
+            glossary, Guide, original sources, question boundaries and annual and quarter comparisons. The
+            portrait split test is iPad-specific. For the Samsung citation, the system’s Copy result contained
+            the issuer, title, filed date, DART receipt and regulator URL.
+          </li>
+          <li>
+            <strong>iPad.</strong> The landscape English test followed a company page into its filing, figure
+            and comparison. The linked Following split-view example shows the selected dividend alongside its
+            source on the two-company regression fixture.
+          </li>
+          <li>
+            <strong>Repository gate.</strong> The full offline check passed with 1,959 backend tests passing,
+            48 skipped and 202 FootnoteKit tests passing. It also checked the generated Xcode project against
+            its specification.
+          </li>
+          <li>
+            <strong>Mac.</strong> Eighty-eight native app tests passed. The local Mac demo contains the
+            checked review edition and its embedded SQLite file matches that edition byte for byte.
+          </li>
+          <li>
+            <strong>Report.</strong> Chrome exercised all six image pairs, thirteen competitor profiles, four
+            service filters, section navigation, keyboard-operated disclosures and local assets. The report
+            fits mobile viewports 375 and 390 CSS pixels wide and a 1440-pixel desktop. Light and dark
+            appearances were checked. All cases remain available when JavaScript is disabled.
+          </li>
+          <li>
+            <strong>Research method.</strong> Each service profile identifies its first-party documentation.
+            Feature availability is documented evidence. The product tradeoffs and priority order are my
+            judgments for a bilingual filing reader. This work used simulators, a native Mac test run and
+            browser automation. Demand, retention, and comprehension among real readers remain unmeasured.
+          </li>
+        </ul>
+        <h3>What would establish real usefulness</h3>
+        <p>
+          Give five readers three tasks without instructions. Ask them to find a Samsung dividend in either
+          language, follow two companies and reopen the app, and cite a quarterly result with its period and
+          original filing. Record the path, incorrect period choices, whether they notice the cutoff and
+          whether they can recover from an empty filter.
+        </p>
+        <p>
+          My proposed first bar is four of five completing each task without help. Then give them a new
+          edition and observe whether they voluntarily return. These are proposed criteria for a study.
+          Participant results and retention are still unknown.
+        </p>
+      </section>
+    </main>
+    <footer>Filing Footnote · Product, interaction and competitive review · December 2026</footer>
+  </body>
+</html>
