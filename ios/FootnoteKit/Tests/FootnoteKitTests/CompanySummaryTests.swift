@@ -152,6 +152,19 @@ struct CompanySummaryTests {
         #expect(store.directoryMatches("Samsung Electronics", language: .en).filings.isEmpty)
     }
 
+    @Test func formPrefixAndNoticeReceiptsFindTheSameDocument() throws {
+        let preview = try Support.editedFixture("UPDATE companies SET name_en = 'Meta Platforms, Inc.' WHERE ticker = '005930'")
+        let plain = preview.directoryMatches("8-K", language: .en)
+        #expect(plain.filingCount > 0)
+        #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
+        #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
+        for query in ["20261113801115", "dart:20261113801115"] {
+            let result = store.directoryMatches(query, language: .en)
+            #expect(result.notice?.id == "dart:20261113801115")
+            #expect(!result.isEmpty)
+        }
+    }
+
     @Test func aTermWordFindsTheGlossaryEntry() {
         let matches = store.directoryMatches("영업이익률", language: .ko)
         #expect(matches.terms.map(\.termKey) == ["operating_margin"])

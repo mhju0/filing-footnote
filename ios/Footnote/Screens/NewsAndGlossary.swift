@@ -13,6 +13,7 @@ struct NewsView: View {
     @State private var managesCompanies = false
     let store: BundleStore
     var updateDetail: ((String?) -> Void)?
+    var initialFilingID: String?
 
     private var followingOnly: Bool { following.newsFollowingOnly }
 
@@ -44,8 +45,8 @@ struct NewsView: View {
                     .listRowSeparator(.hidden)
                     .accessibilityIdentifier("news-scope")
                 }
-                if !unfiltered.isEmpty && !needsCompanies {
-                    typeFilter(unfiltered.availableCategories)
+                if !scoped.isEmpty && (category.map { scoped.availableCategories.contains($0) } ?? true) {
+                    typeFilter(scoped.availableCategories)
                         .footnoteTip(NewsFilterTip())
                 }
                 if feed.isEmpty {
@@ -54,20 +55,24 @@ struct NewsView: View {
                             Label(needsCompanies ? language("관심 기업을 골라 보세요", "Choose companies to follow")
                                                  : language("최근 공시가 없어요", "No recent filings"),
                                   systemImage: needsCompanies ? "bookmark" : "doc.text.magnifyingglass")
+                                .accessibilityIdentifier("news-empty")
                         } description: {
                             Text(words: needsCompanies ? language("고른 기업의 공시를 여기에 모아 봐요.",
                                                                   "Their filings will appear here.") : emptyMessage)
                         } actions: {
                             if needsCompanies {
-                                Button(language("기업 고르기", "Choose companies")) { managesCompanies = true }
+                                Button { managesCompanies = true } label: {
+                                    Text(words: language("기업 고르기", "Choose companies")).frame(minHeight: Theme.minTarget)
+                                }
                                     .accessibilityIdentifier("choose-companies")
                             } else if category != nil {
-                                Button(language("모든 유형 보기", "Show all filing types")) { category = nil }
+                                Button { category = nil } label: {
+                                    Text(words: language("모든 유형 보기", "Show all filing types")).frame(minHeight: Theme.minTarget)
+                                }
                                     .accessibilityIdentifier("clear-filing-type")
                             }
                         }
                         .listRowBackground(Theme.surface)
-                        .accessibilityIdentifier("news-empty")
                     }
                 }
                 ForEach(feed.days) { day in
@@ -100,10 +105,12 @@ struct NewsView: View {
                 proxy.scrollTo("news-top", anchor: .top)
             }
             .onChange(of: followingOnly) { proxy.scrollTo("news-top", anchor: .top) }
-            .onChange(of: feed.filings.map(\.id), initial: true) { _, visibleIDs in
-                guard let selection, !visibleIDs.contains(selection.wrappedValue ?? "") else { return }
-                updateDetail?(visibleIDs.first)
+            .onAppear {
+                if initialFilingID == nil || selection?.wrappedValue != initialFilingID {
+                    reconcileDetail(feed.filings.map(\.id))
+                }
             }
+            .onChange(of: feed.filings.map(\.id)) { _, ids in reconcileDetail(ids) }
         }
         .groupedScreen()
         .navigationTitle(language("소식", "News"))
@@ -121,6 +128,11 @@ struct NewsView: View {
         .sheet(isPresented: $managesCompanies) { FollowedCompaniesSheet(companies: store.companies) }
         .languageToolbar()
         .accessibilityIdentifier("news-page")
+    }
+
+    private func reconcileDetail(_ visibleIDs: [String]) {
+        guard let selection, !visibleIDs.contains(selection.wrappedValue ?? "") else { return }
+        updateDetail?(visibleIDs.first)
     }
 
     /// `11월 17일`; the year is added for a day in an earlier year than the data date.

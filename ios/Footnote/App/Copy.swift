@@ -31,7 +31,7 @@ enum Copy {
                                _ language: Language) -> String {
         let name = Titles.name(of: company, language: language)
         let title = Titles.title(for: filing, language: language)
-        let date = Formatting.fullDate(source.filedOn, language: language)
+        let date = filedOn(source.filedOn, language).replacingOccurrences(of: noBreak, with: " ")
         let regulator = source.regulator == .dart ? "DART" : "SEC"
         return [name + dot + title, date + dot + regulator + " " + source.receiptNumber, url.absoluteString]
             .joined(separator: "\n")

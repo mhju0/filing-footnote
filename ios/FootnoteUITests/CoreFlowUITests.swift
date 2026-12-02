@@ -84,6 +84,20 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(element("Across both markets", in: app).exists)
     }
 
+    @MainActor func testNoticeReceiptOpensTheMatchingOriginalReference() throws {
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
+        let app = AuditFixture.launch(nil, language: "en", bundle: fixture)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("20261113801115")
+        let notice = identified("search-notice-dart:20261113801115", in: app)
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        notice.tap()
+        XCTAssertTrue(app.navigationBars["Notices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("20261113801115", in: app).exists)
+    }
+
 
 
     /// iPad portrait opens with the company list and the company page over the newest filing,

@@ -122,7 +122,7 @@ private struct CompanyDirectory<Row: View>: View {
         // A search that finds filings or terms but no company leaves the company section
         // out; the empty state shows only when nothing at all matches (D124).
         let matches = search.isActive ? store.directoryMatches(query, language: language) : nil
-        let findsOthers = matches.map { !$0.filings.isEmpty || !$0.terms.isEmpty } ?? false
+        let findsOthers = matches.map { !$0.isEmpty } ?? false
         if !(search.isActive && companies.isEmpty && findsOthers) {
             Section {
                 if search.isActive && companies.isEmpty {
@@ -184,6 +184,7 @@ private struct DirectoryMatchSections: View {
     let store: BundleStore
     let matches: DirectoryMatches
     let open: ((Route) -> Void)?
+    @State private var selectedNotice: Notice?
 
     var body: some View {
         if !matches.filings.isEmpty {
@@ -204,6 +205,31 @@ private struct DirectoryMatchSections: View {
                     SectionNote(text: language(
                         "맞는 공시 \(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요.",
                         "The latest \(matches.filings.count) of \(matches.filingCount) matching filings."))
+                }
+            }
+        }
+        if let notice = matches.notice, let company = store.company(id: notice.companyID) {
+            Section {
+                Button { selectedNotice = notice } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(words: Titles.title(for: notice, language: language))
+                            .font(.body.weight(.semibold))
+                        Text(words: Titles.name(of: company, language: language) + Copy.dot
+                             + Formatting.fullDate(notice.filedOn, language: language))
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("search-notice-\(notice.id)")
+            } header: {
+                SectionTitle(language("안내 공시", "Notices"))
+            }
+            .sheet(item: $selectedNotice) { chosen in
+                if let page = CompanyPage(store: store, companyID: chosen.companyID) {
+                    NoticesSheet(page: page, matchingNotice: chosen)
                 }
             }
         }

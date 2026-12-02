@@ -76,9 +76,13 @@ final class FilingPagesUITests: XCTestCase {
     @MainActor func testApprovedSummaryShowsWithTheHowWrittenNote() throws {
         let app = try launch("filing=\(Self.samsung)|\(Self.purchase)")
         XCTAssertTrue(app.descendants(matching: .any)["filing-page"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["회사는 이 공시를 제출했다고 밝혔어요"].exists)
+        let sentence = app.buttons["회사는 이 공시를 제출했다고 밝혔어요"]
+        reveal(sentence, in: app)
+        XCTAssertTrue(sentence.exists)
         XCTAssertFalse(element("요약을 확인하고 있어요", in: app).exists)
-        XCTAssertTrue(app.staticTexts["공시를 바탕으로 쓰고, 규칙과 원문으로 확인한 뒤 운영자가 승인한 문장이에요."].exists)
+        let note = element("운영자가 승인한 문장이에요.", in: app)
+        reveal(note, in: app)
+        XCTAssertTrue(note.exists)
 
         // D130: the link after the note opens 앱 정보 at its four steps.
         let link = app.buttons["how-written-link"]
@@ -100,6 +104,7 @@ final class FilingPagesUITests: XCTestCase {
         XCTAssertFalse(excerpt.exists)
         // One toggle per sourced line; the third line has no source row.
         let toggles = app.buttons.matching(identifier: "source-sentence")
+        reveal(toggles.firstMatch, in: app)
         XCTAssertEqual(toggles.count, 2)
         toggles.element(boundBy: 0).tap()
         XCTAssertTrue(excerpt.waitForExistence(timeout: 5))
@@ -108,7 +113,8 @@ final class FilingPagesUITests: XCTestCase {
         // D129: the sentence is the target, and one header control opens or closes them all.
         XCTAssertEqual(toggles.element(boundBy: 0).label, "회사는 이 공시를 제출했다고 밝혔어요")
         let all = app.buttons["sources-toggle"]
-        XCTAssertTrue(all.exists)
+        if !all.isHittable { app.swipeDown() }
+        XCTAssertTrue(all.isHittable)
         all.tap()
         XCTAssertTrue(element("취득 목적 : 임직원 주식보상", in: app).waitForExistence(timeout: 5))
         all.tap()

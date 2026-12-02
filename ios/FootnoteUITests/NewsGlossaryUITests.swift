@@ -125,6 +125,12 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertEqual(follow.label, "Unfollow company")
         app.buttons["company-latest"].tap()
         XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            identified("quarter-revenue", in: app).tap()
+            XCTAssertTrue(identified("quarter-figure-page", in: app).waitForExistence(timeout: 5))
+            app.buttons["company-latest"].tap()
+            XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        }
 
         app.terminate()
         let news = try launch("news", language: "en", readingSuite: suite)
@@ -134,6 +140,12 @@ final class NewsGlossaryUITests: XCTestCase {
         news.buttons["Dividend"].tap()
         let dividend = identified(Self.dividend, in: news)
         XCTAssertTrue(dividend.waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let shot = XCTAttachment(screenshot: news.screenshot())
+            shot.name = "Following on iPad"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
         dividend.tap()
         XCTAssertTrue(identified("filing-page", in: news).waitForExistence(timeout: 5))
         let share = news.buttons["share-citation"]
@@ -141,6 +153,8 @@ final class NewsGlossaryUITests: XCTestCase {
         share.tap()
         let copy = news.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Copy", "복사"]))
         XCTAssertTrue(copy.firstMatch.waitForExistence(timeout: 8))
+        copy.firstMatch.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
 
         news.terminate()
         let restored = try launch("news", language: "en", readingSuite: suite)

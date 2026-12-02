@@ -239,17 +239,25 @@ struct NoticesSheet: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
     let page: CompanyPage
+    var matchingNotice: Notice?
+
+    private var intro: String {
+        if let matchingNotice {
+            let receipt = matchingNotice.id.split(separator: ":").last.map(String.init) ?? matchingNotice.id
+            return Titles.name(of: page.company, language: language) + Copy.dot + receipt
+        }
+        return Copy.noticesIntro(count: page.notices.count, since: page.noticesSince, dataAsOf: page.dataAsOf, language)
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(page.notices) { notice in
+                    ForEach(matchingNotice.map { [$0] } ?? page.notices) { notice in
                         NoticeRow(notice: notice, regulator: page.company.regulator)
                     }
                 } header: {
-                    SectionTitle(Copy.noticesIntro(
-                        count: page.notices.count, since: page.noticesSince, dataAsOf: page.dataAsOf, language))
+                    SectionTitle(intro)
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
                         .textCase(nil)

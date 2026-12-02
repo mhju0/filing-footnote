@@ -20,6 +20,7 @@ public struct AnnualPage: Sendable {
     public let notStated: [ReportedMetric]
     public let source: SourceDetails
     private let summaries: [FilingSummary]
+    private let expectsSummary: Bool
 
     public init?(store: BundleStore, filingID: String) {
         guard let filing = store.filing(id: filingID), filing.kind == .annual,
@@ -29,6 +30,7 @@ public struct AnnualPage: Sendable {
         self.company = company
         dataAsOf = store.meta.dataAsOf
         summaries = store.summaries.filter { $0.filingID == filing.id }
+        expectsSummary = store.annualFilings(forCompany: company.id).first?.id == filing.id
         source = SourceDetails(filing: filing, regulator: company.regulator)
         let year = Self.fiscalYear(filing)
         fiscalYear = year
@@ -92,9 +94,9 @@ public struct AnnualPage: Sendable {
     /// report has them.
     public static let sections: [SummarySection] = [.business, .changes, .risks]
 
-    /// True when no section of the annual summary is approved in `language`.
+    /// Historical reports supply figures. Only the newest annual report awaits a summary.
     public func summaryInReview(_ language: Language) -> Bool {
-        ([.oneLine] + Self.sections).allSatisfy { lines($0, language).isEmpty }
+        expectsSummary && ([.oneLine] + Self.sections).allSatisfy { lines($0, language).isEmpty }
     }
 }
 

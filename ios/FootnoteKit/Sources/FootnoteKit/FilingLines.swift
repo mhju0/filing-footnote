@@ -43,10 +43,12 @@ public struct DirectoryMatches: Sendable {
     public let filings: [Filing]
     /// How many filings matched, including those not shown.
     public let filingCount: Int
+    /// An administrative disclosure found by its exact receipt.
+    public let notice: Notice?
     /// In dictionary order for `language`.
     public let terms: [GlossaryEntry]
 
-    public var isEmpty: Bool { filings.isEmpty && terms.isEmpty }
+    public var isEmpty: Bool { filings.isEmpty && notice == nil && terms.isEmpty }
 }
 
 extension BundleStore {
@@ -54,32 +56,49 @@ extension BundleStore {
     /// nothing.
     public func directoryMatches(_ query: String, language: Language) -> DirectoryMatches {
         let needle = SearchText.normalized(query)
-        guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, terms: []) }
+        guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
+        func matchesReceipt(_ id: String) -> Bool {
+            let receipt = id.split(separator: ":").last.map(String.init) ?? id
+            return SearchText.normalized(receipt) == needle || SearchText.normalized(id) == needle
+        }
+        if needle.first?.isNumber == true || needle.hasPrefix("dart:") || needle.hasPrefix("sec:") {
+            if let filing = filings.first(where: { matchesReceipt($0.id) }) {
+                return DirectoryMatches(filings: [filing], filingCount: 1, notice: nil, terms: [])
+            }
+            if let notice = notices.first(where: { matchesReceipt($0.id) }),
+               CompanyPage(store: self, companyID: notice.companyID)?.notices.contains(notice) == true {
+                return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
+            }
+        }
         let words = query.split(whereSeparator: \.isWhitespace).map { SearchText.normalized(String($0)) }
             .filter { !$0.isEmpty }
         let names = Dictionary(uniqueKeysWithValues: companies.map { company in
-            (company.id, [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
-                .map(SearchText.normalized))
+            let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
+            let tokens = aliases.flatMap { alias in
+                alias.split { !$0.isLetter && !$0.isNumber }.map { SearchText.normalized(String($0)) }
+            }
+            return (company.id, Set(aliases.map(SearchText.normalized) + tokens))
         })
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
         let matched = candidates.filter { filing in
-            let receipt = filing.id.split(separator: ":").last.map(String.init) ?? filing.id
-            if [receipt, filing.id].contains(where: { SearchText.normalized($0) == needle }) { return true }
+            let form = SearchText.normalized(filing.form)
+            let queryWords = words.contains(form) ? words.filter { $0 != "form" } : words
+            if queryWords == [form] { return true }
             let titles = (Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
             } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map(SearchText.normalized)
             if titles.contains(where: { $0.contains(needle) }) { return true }
             // A company-only query already has a directory row. For a compound query,
             // require a company match and at least one distinct word about the filing.
-            guard words.count > 1, let aliases = names[filing.companyID] else { return false }
-            let topic = words.filter { word in !aliases.contains(where: { $0.contains(word) }) }
-            return !topic.isEmpty && topic.count < words.count && topic.allSatisfy { word in
+            guard queryWords.count > 1, let aliases = names[filing.companyID] else { return false }
+            let topic = queryWords.filter { !aliases.contains($0) }
+            return !topic.isEmpty && topic.count < queryWords.count && topic.allSatisfy { word in
                 titles.contains { $0.contains(word) }
             }
         }.sorted { $0.filedOn > $1.filedOn }
         let terms = sortedGlossary(language: language, matching: query)
         return DirectoryMatches(
-            filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count,
+            filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count, notice: nil,
             terms: Array(terms.prefix(DirectoryMatches.maxTerms)))
     }
 }
