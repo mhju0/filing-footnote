@@ -52,7 +52,27 @@ public enum SearchText {
         return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
     }
 
-    /// Keep a form such as "10 K" together before matching a word against a company's ticker.
+    /// Numbered SEC forms stay a single term even when the edition has no filing of that type.
+    private static func numberedForm(in words: [String], at start: Int) -> (end: Int, form: String)? {
+        guard start < words.endIndex else { return nil }
+        let pattern = #"^(?:[0-9]{1,3}[a-z]{1,3}|(?:s|f|sf|n|t|u)[0-9]{1,3})(?:/a)?$"#
+        var end = start
+        var form = words[start]
+        if form.range(of: pattern, options: .regularExpression) == nil {
+            end += 1
+            guard end < words.endIndex else { return nil }
+            form += words[end]
+            guard form.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        }
+        let tail = words.dropFirst(end + 1)
+        if !form.hasSuffix("/a") {
+            if tail.first == "/a" { return (end + 1, form + "/a") }
+            if tail.starts(with: ["/", "a"]) { return (end + 2, form + "/a") }
+        }
+        return (end, form)
+    }
+
+    /// Match both numbered forms and complete regulator form names present in the edition.
     fileprivate static func combiningForms(in words: [String], filings: [Filing]) -> [String] {
         guard words.count > 1 else { return words }
         let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
@@ -64,11 +84,11 @@ public enum SearchText {
         while start < words.endIndex {
             let first = words[start] == "form" ? start + 1 : start
             var candidate = ""
-            var match: (end: Int, form: String)?
+            var match = numberedForm(in: words, at: first)
             for index in first..<words.endIndex {
                 candidate += words[index]
                 guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
-                if forms.contains(candidate) { match = (index, candidate) }
+                if index >= (match?.end ?? first), forms.contains(candidate) { match = (index, candidate) }
             }
             if let match {
                 result.append(match.form)
