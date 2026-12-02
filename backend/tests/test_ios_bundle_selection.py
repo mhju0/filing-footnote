@@ -1,6 +1,7 @@
 """Exercise the Xcode copy phase against an obsolete local file and explicit build inputs."""
 
 import os
+import shutil
 import sqlite3
 import subprocess
 from pathlib import Path
@@ -28,15 +29,42 @@ pytestmark = pytest.mark.skipif(not Path("/usr/bin/sqlite3").exists(), reason="n
     ],
 )
 def test_selects_bundle(tmp_path, configuration, explicit, schema, flags, channel, expected):
+    run_selection(tmp_path, configuration, explicit, schema, flags, channel, expected)
+
+
+@pytest.mark.parametrize(
+    ("configuration", "explicit", "damage", "expected"),
+    [
+        ("Debug", False, "metadata only", "fixture"),
+        ("Debug", True, "missing column", "error"),
+        ("Release", True, "metadata only", "error"),
+        ("Release", False, "missing column", "error"),
+    ],
+)
+def test_incomplete_schema(tmp_path, configuration, explicit, damage, expected):
+    run_selection(tmp_path, configuration, explicit, 5, (0, 0), "appstore", expected, damage)
+
+
+def run_selection(tmp_path, configuration, explicit, schema, flags, channel, expected, damage=None):
     source = tmp_path / "Footnote/Resources/footnote.sqlite"
     fixture = tmp_path / "FootnoteKit/Tests/FootnoteKitTests/Fixtures/footnote.sqlite"
     fixture.parent.mkdir(parents=True)
     fixture.symlink_to(IOS / fixture.relative_to(tmp_path))
     if schema is not None:
         source.parent.mkdir(parents=True)
+        if damage != "metadata only":
+            shutil.copyfile(fixture, source)
         with sqlite3.connect(source) as db:
-            db.execute("CREATE TABLE build_meta(schema_version, allow_unapproved, preview)")
-            db.execute("INSERT INTO build_meta VALUES (?, ?, ?)", (schema, *flags))
+            if damage == "metadata only":
+                db.execute("CREATE TABLE build_meta(schema_version, allow_unapproved, preview)")
+                db.execute("INSERT INTO build_meta VALUES (?, ?, ?)", (schema, *flags))
+            else:
+                if schema == 4:
+                    db.execute("DROP TABLE summary_sources")
+                    db.execute("ALTER TABLE build_meta DROP COLUMN aligner_version")
+                if damage == "missing column":
+                    db.execute("ALTER TABLE filings DROP COLUMN title_original")
+                db.execute("UPDATE build_meta SET schema_version=?, allow_unapproved=?, preview=?", (schema, *flags))
     env = {
         **os.environ,
         "SRCROOT": str(tmp_path),
