@@ -168,8 +168,13 @@ struct CompanySummaryTests {
             #expect(preview.directoryMatches(query, language: .en).filings == annual)
         }
         #expect(preview.directoryMatches("051910 10 K", language: .en).filings.isEmpty)
-        for query in ["20-F", "20 F", "Form 20 F", "AAPL 20 F", "20 F / A", "6 K", "F 1"] {
+        for query in ["20-F", "20 F", "Form 20 F", "AAPL 20 F", "20 F / A", "6 K", "F 1",
+                      "Form 3", "AAPL Form 3", "Form 10"] {
             #expect(preview.directoryMatches(query, language: .en).filings.isEmpty)
+        }
+        let numeric = try Support.editedFixture("UPDATE filings SET form = '3/A' WHERE form = '8-K/A'")
+        for query in ["Form 3", "AAPL Form 3", "Form 3/A"] {
+            #expect(numeric.directoryMatches(query, language: .en).filings.map(\.form) == ["3/A"])
         }
         #expect(preview.directoryMatches("AAPL Form 8 K/A", language: .en).filings.map(\.form) == ["8-K/A"])
         #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)

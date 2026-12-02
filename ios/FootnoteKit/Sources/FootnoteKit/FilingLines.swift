@@ -37,8 +37,8 @@ public enum SearchText {
     }
 
     /// Use the directory's substring match, including when a name spans several words.
-    fileprivate static func topics(in words: [String], companyNames: Set<String>) -> [String]? {
-        guard words.count > 1 else { return nil }
+    fileprivate static func topics(in words: [String], companyNames: Set<String>, hasForm: Bool) -> [String]? {
+        guard !words.isEmpty, hasForm || words.count > 1 else { return nil }
         var issuerWords = IndexSet()
         for start in words.indices {
             var name = ""
@@ -48,7 +48,7 @@ public enum SearchText {
                 issuerWords.insert(integersIn: start..<(end + 1))
             }
         }
-        guard !issuerWords.isEmpty && issuerWords.count < words.count else { return nil }
+        guard !issuerWords.isEmpty, hasForm || issuerWords.count < words.count else { return nil }
         return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
     }
 
@@ -73,32 +73,38 @@ public enum SearchText {
     }
 
     /// Match both numbered forms and complete regulator form names present in the edition.
-    fileprivate static func combiningForms(in words: [String], filings: [Filing]) -> [String] {
-        guard words.count > 1 else { return words }
+    fileprivate static func filingQuery(_ words: [String], filings: [Filing]) -> (words: [String], forms: Set<String>) {
         let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
             let form = normalized(raw)
             return [form, String(form.prefix { $0 != "/" })]
         }
         var result: [String] = []
+        var requestedForms: Set<String> = []
         var start = words.startIndex
         while start < words.endIndex {
-            let first = words[start] == "form" ? start + 1 : start
+            let explicit = words[start] == "form" && start + 1 < words.endIndex
+            let first = explicit ? start + 1 : start
             var candidate = ""
             var match = numberedForm(in: words, at: first)
+            if explicit, match == nil { match = (first, words[first]) }
             for index in first..<words.endIndex {
                 candidate += words[index]
                 guard forms.contains(where: { $0.hasPrefix(candidate) }) else { break }
                 if index >= (match?.end ?? first), forms.contains(candidate) { match = (index, candidate) }
             }
             if let match {
-                result.append(match.form)
+                if explicit || match.form.allSatisfy(\.isASCII) {
+                    requestedForms.insert(match.form)
+                } else {
+                    result.append(match.form)
+                }
                 start = match.end + 1
             } else {
                 result.append(words[start])
                 start += 1
             }
         }
-        return result
+        return (result, requestedForms)
     }
 }
 
@@ -140,15 +146,21 @@ extension BundleStore {
             }
         }
         let tokens = SearchText.words(query)
-        let words = SearchText.combiningForms(in: tokens, filings: filings)
-        let titleQuery = words == tokens ? needle : words.joined()
+        let search = SearchText.filingQuery(tokens, filings: filings)
+        let hasForm = !search.forms.isEmpty
+        let titleQuery = search.words == tokens ? needle : search.words.joined()
         let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
             let names = Set(aliases.map { SearchText.words($0).joined() })
-            return SearchText.topics(in: words, companyNames: names).map { (company.id, $0) }
+            return SearchText.topics(in: search.words, companyNames: names, hasForm: hasForm).map { (company.id, $0) }
         })
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
         let matched = candidates.filter { filing in
+            if hasForm {
+                let actual = SearchText.normalized(filing.form)
+                guard search.forms.allSatisfy({ actual == $0 || actual == $0 + "/a" }) else { return false }
+                if search.words.isEmpty { return true }
+            }
             let titles = (Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
             } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map(SearchText.normalized)
