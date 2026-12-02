@@ -32,7 +32,7 @@ public enum SearchText {
     }
 
     fileprivate static func words(_ text: String) -> [String] {
-        text.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "." }
+        text.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "." && $0 != "/" }
             .map { normalized(String($0)) }.filter { !$0.isEmpty }
     }
 }
@@ -83,8 +83,10 @@ extension BundleStore {
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
         let matched = candidates.filter { filing in
             let form = SearchText.normalized(filing.form)
-            let queryWords = words.contains(form) ? words.filter { $0 != "form" } : words
-            if queryWords == [form] { return true }
+            let baseForm = form.split(separator: "/").first.map(String.init) ?? form
+            let namesForm = words.contains(form) || words.contains(baseForm)
+            let queryWords = namesForm ? words.filter { $0 != "form" } : words
+            if namesForm && queryWords.count == 1 { return true }
             let titles = (Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
             } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map(SearchText.normalized)

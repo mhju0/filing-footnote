@@ -157,6 +157,7 @@ struct CompanySummaryTests {
         let plain = preview.directoryMatches("8-K", language: .en)
         #expect(plain.filingCount > 0)
         #expect(preview.directoryMatches("Form 8-K", language: .en).filings == plain.filings)
+        #expect(preview.directoryMatches("Form 8-K/A", language: .en).filings.map(\.form) == ["8-K/A"])
         #expect(preview.directoryMatches("AAPL Form 8-K", language: .en).filingCount == plain.filingCount)
         #expect(preview.directoryMatches("Meta Platforms, Inc. annual", language: .en)
             .filings.contains { $0.id == Self.samsungAnnual })
