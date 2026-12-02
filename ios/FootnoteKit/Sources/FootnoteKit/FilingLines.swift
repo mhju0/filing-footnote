@@ -146,7 +146,8 @@ extension BundleStore {
             }
         }
         let tokens = SearchText.words(query)
-        guard !tokens.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
+        let terms = Array(sortedGlossary(language: language, matching: query).prefix(DirectoryMatches.maxTerms))
+        guard !tokens.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: terms) }
         let search = SearchText.filingQuery(tokens, filings: filings)
         let hasForm = !search.forms.isEmpty
         let titleQueries = Set([tokens.joined(), search.words.joined()]).filter { !$0.isEmpty }
@@ -171,9 +172,8 @@ extension BundleStore {
                 titles.contains { $0.contains(word) }
             }
         }.sorted { $0.filedOn > $1.filedOn }
-        let terms = sortedGlossary(language: language, matching: query)
         return DirectoryMatches(
             filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count, notice: nil,
-            terms: Array(terms.prefix(DirectoryMatches.maxTerms)))
+            terms: terms)
     }
 }

@@ -13,7 +13,11 @@ struct CompanyPageView: View {
     @Environment(\.navigate) private var navigate
     @Environment(FollowedCompanies.self) private var following
     @Environment(\.drawsTitleInList) private var drawsTitleInList
-    @State private var showsNotices: Bool
+    private struct NoticeList: Identifiable {
+        var notice: Notice?
+        var id: String { notice?.id ?? "recent" }
+    }
+    @State private var noticeList: NoticeList?
     /// t2 on the summary card's year figure, then t3 on the questions once t2 has ended
     /// (D104, D107).
     @State private var tips = TipGroup(.ordered) {
@@ -24,7 +28,7 @@ struct CompanyPageView: View {
     init(store: BundleStore, page: CompanyPage) {
         self.store = store
         self.page = page
-        _showsNotices = State(initialValue: LaunchRoute.current?.opensNotices(page.company) ?? false)
+        _noticeList = State(initialValue: LaunchRoute.current?.opensNotices(page.company) == true ? NoticeList() : nil)
     }
 
     private var name: String { Titles.name(of: page.company, language: language) }
@@ -60,8 +64,8 @@ struct CompanyPageView: View {
         .languageToolbar()
         .accessibilityIdentifier("company-page")
         .countsTipEvent(FootnoteTips.companyPageOpened)
-        .sheet(isPresented: $showsNotices) {
-            NoticesSheet(page: page)
+        .sheet(item: $noticeList) { list in
+            NoticesSheet(page: page, matchingNotice: list.notice)
         }
     }
 
@@ -155,13 +159,14 @@ struct CompanyPageView: View {
                 }
                 .accessibilityHint(Copy.latestFilingSpoken(latest, language))
                 .accessibilityIdentifier("company-latest")
-            case .notice where page.notices.contains(where: { $0.id == latest.id }):
-                Button { showsNotices = true } label: {
-                    actionLabel(language("최근 안내 공시", "Latest notices"), symbol: "doc.text")
-                }
-                .accessibilityIdentifier("company-latest")
             case .notice:
-                EmptyView()
+                if let notice = store.notices.first(where: { $0.id == latest.id }) {
+                    Button { noticeList = NoticeList(notice: notice) } label: {
+                        actionLabel(language("최근 안내 공시", "Latest notice"), symbol: "doc.text")
+                    }
+                    .accessibilityHint(Copy.latestFilingSpoken(latest, language))
+                    .accessibilityIdentifier("company-latest")
+                }
             }
         }
         Button { following.toggle(page.company.id) } label: {
@@ -216,7 +221,7 @@ struct CompanyPageView: View {
 
     private var noticesRow: some View {
         Button {
-            showsNotices = true
+            noticeList = NoticeList()
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {

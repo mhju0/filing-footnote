@@ -98,7 +98,18 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(element("20261113801115", in: app).exists)
     }
 
-
+    @MainActor func testLatestNoticeOpensOutsideTheRecentWindow() throws {
+        let fixture = try AuditFixture.edited(for: self, """
+            UPDATE build_meta SET data_as_of = '2030-01-01';
+            UPDATE notices SET filed_on = '2026-12-01' WHERE id = 'dart:20261113801115';
+            """)
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en", bundle: fixture)
+        let latest = app.buttons["company-latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.tap()
+        XCTAssertTrue(app.navigationBars["Notices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("20261113801115", in: app).exists)
+    }
 
     /// iPad portrait opens with the company list and the company page over the newest filing,
     /// not with the list hidden behind its button; choosing a filing closes them over it.

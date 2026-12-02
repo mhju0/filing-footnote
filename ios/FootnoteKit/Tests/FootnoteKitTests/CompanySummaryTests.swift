@@ -204,12 +204,14 @@ struct CompanySummaryTests {
         }
     }
 
-    @Test func aTermWordFindsTheGlossaryEntry() {
+    @Test func aTermWordFindsTheGlossaryEntry() throws {
         let matches = store.directoryMatches("영업이익률", language: .ko)
         #expect(matches.terms.map(\.termKey) == ["operating_margin"])
         // The glossary's own search: a term's definition counts too (operating margin names
         // revenue), in dictionary order.
         #expect(store.directoryMatches("Revenue", language: .en).terms.map(\.termKey) == ["operating_margin", "revenue"])
+        let symbol = try Support.editedFixture("UPDATE glossary SET term = '퍼센트포인트(%포인트)' WHERE term_key = 'revenue' AND lang = 'ko'")
+        #expect(symbol.directoryMatches("%", language: .ko).terms.map(\.termKey) == ["revenue"])
     }
 
     @Test func blankOrUnmatchedQueriesFindNothing() {

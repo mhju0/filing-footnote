@@ -202,7 +202,7 @@ tips E, timing B). The copy is the owner's and is not reworded.
 ## Returning to a filing (D132)
 
 - The company page places Latest filing and Follow below its dated company header. They wrap
-  at large text sizes. A newest listed notice opens the notices sheet. Followed directory rows
+  at large text sizes. If the newest disclosure is a notice, the shortcut opens that notice and its original. Followed directory rows
   carry a bookmark and a spoken status.
 - In News, All companies and Following share the same dated event feed. The existing type
   menu applies within the current scope. The empty Following view opens the company picker.
