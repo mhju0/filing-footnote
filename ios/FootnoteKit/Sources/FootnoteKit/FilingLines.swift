@@ -35,6 +35,22 @@ public enum SearchText {
         text.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "." && $0 != "/" }
             .map { normalized(String($0)) }.filter { !$0.isEmpty }
     }
+
+    /// Match a name across spaces as well as within a token, e.g. SK 하이닉스 and SK하이닉스.
+    fileprivate static func topics(in words: [String], companyNames: Set<String>) -> [String]? {
+        guard words.count > 1 else { return nil }
+        var issuerWords = IndexSet()
+        for start in words.indices {
+            var name = ""
+            for end in start..<words.count {
+                name += words[end]
+                guard companyNames.contains(where: { $0.hasPrefix(name) }) else { break }
+                if companyNames.contains(name) { issuerWords.insert(integersIn: start..<(end + 1)) }
+            }
+        }
+        guard !issuerWords.isEmpty && issuerWords.count < words.count else { return nil }
+        return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
+    }
 }
 
 /// What the Companies search finds besides companies: recent filings whose type or title
@@ -74,28 +90,30 @@ extension BundleStore {
                 return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
             }
         }
-        let words = SearchText.words(query)
-        let names = Dictionary(uniqueKeysWithValues: companies.map { company in
+        var words = SearchText.words(query)
+        var titleQuery = needle
+        if let prefix = words.firstIndex(of: "form"), let next = words.dropFirst(prefix + 1).first,
+           filings.contains(where: {
+               let form = SearchText.normalized($0.form)
+               return next == form || next == form.split(separator: "/").first.map(String.init)
+           }) {
+            words.remove(at: prefix)
+            titleQuery = words.joined()
+        }
+        let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
             let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
             let tokens = aliases.flatMap(SearchText.words)
-            return (company.id, Set(aliases.map(SearchText.normalized) + tokens))
+            let names = Set(aliases.map(SearchText.normalized) + tokens)
+            return SearchText.topics(in: words, companyNames: names).map { (company.id, $0) }
         })
         let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
         let matched = candidates.filter { filing in
-            let form = SearchText.normalized(filing.form)
-            let baseForm = form.split(separator: "/").first.map(String.init) ?? form
-            let namesForm = words.contains(form) || words.contains(baseForm)
-            let queryWords = namesForm ? words.filter { $0 != "form" } : words
-            if namesForm && queryWords.count == 1 { return true }
             let titles = (Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
             } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map(SearchText.normalized)
-            if titles.contains(where: { $0.contains(needle) }) { return true }
-            // A company-only query already has a directory row. For a compound query,
-            // require a company match and at least one distinct word about the filing.
-            guard queryWords.count > 1, let aliases = names[filing.companyID] else { return false }
-            let topic = queryWords.filter { !aliases.contains($0) }
-            return !topic.isEmpty && topic.count < queryWords.count && topic.allSatisfy { word in
+            if titles.contains(where: { $0.contains(titleQuery) }) { return true }
+            guard let topics = topicsByCompany[filing.companyID] else { return false }
+            return topics.allSatisfy { word in
                 titles.contains { $0.contains(word) }
             }
         }.sorted { $0.filedOn > $1.filedOn }
