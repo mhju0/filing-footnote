@@ -58,7 +58,7 @@ struct FilingPageView: View {
                 }
             }
             if !page.showsNumbersFirst { numbers }
-            SourceSection(source: page.source)
+            SourceSection(source: page.source, filing: page.filing, company: page.company)
             GlossaryLinkSection(store: store, category: page.filing.category)
             PageEndMarker()
         }

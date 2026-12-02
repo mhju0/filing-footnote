@@ -84,7 +84,7 @@ private struct CompanySearchField: ViewModifier {
     func body(content: Content) -> some View {
         content.searchable(
             text: $query, placement: placement,
-            prompt: Text(verbatim: language("기업명 또는 종목 코드", "Company name or ticker")))
+            prompt: Text(verbatim: language("기업, 공시, 용어", "Companies, filings, terms")))
     }
 }
 
@@ -129,8 +129,8 @@ private struct CompanyDirectory<Row: View>: View {
                     ContentUnavailableView {
                         Label(language("찾는 결과가 없어요", "No matches"), systemImage: "magnifyingglass")
                     } description: {
-                        Text(words: language("기업명, 종목 코드, 공시 종류나 용어로 찾을 수 있어요.",
-                                              "Search by company name, ticker, filing type or term."))
+                        Text(words: language("기업명이나 종목 코드에 ‘배당’ 같은 공시 유형을 붙여 보세요.",
+                                              "Try a company name or ticker with a filing type, like “Samsung dividend”."))
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityElement(children: .combine)
@@ -138,17 +138,20 @@ private struct CompanyDirectory<Row: View>: View {
                 }
                 ForEach(companies, content: row)
             } header: {
-                if search.isActive {
+                if search.isActive && !companies.isEmpty {
                     SectionTitle(language("한국·미국 전체", "Across both markets"))
                 }
             } footer: {
-                if showsDataFooter {
+                if showsDataFooter && !search.isActive {
                     DataFooter(meta: store.meta)
                 }
             }
         }
         if let matches {
             DirectoryMatchSections(store: store, matches: matches, open: open)
+            if showsDataFooter {
+                Section {} footer: { DataFooter(meta: store.meta) }
+            }
         }
     }
 }
@@ -501,6 +504,7 @@ struct DataFooter: View {
 struct CompanyRow: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(FollowedCompanies.self) private var following
     let company: Company
     let latest: LatestFiling?
     var revenue: RowRevenueChange?
@@ -512,9 +516,17 @@ struct CompanyRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                UnbrokenWords(text: Titles.name(of: company, language: language))
-                    .font(.body)
-                    .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    UnbrokenWords(text: Titles.name(of: company, language: language))
+                        .font(.body)
+                        .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
+                    if following.ids.contains(company.id) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.caption)
+                            .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.pine))
+                            .accessibilityHidden(true)
+                    }
+                }
                 if let latest {
                     Text(words: Copy.latestFiling(latest, language))
                         .font(.footnote)
@@ -551,6 +563,7 @@ struct CompanyRow: View {
 
     private var spoken: String {
         var parts = [Titles.name(of: company, language: language)]
+        if following.ids.contains(company.id) { parts.append(language("관심 기업", "Following")) }
         if let revenue {
             parts += [revenue.metric.name(language), PageCopy.fiscalYear(revenue.fiscalYear, language),
                       Formatting.percentChangeSpoken(revenue.percent, language: language)]

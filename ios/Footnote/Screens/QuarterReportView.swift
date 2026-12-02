@@ -15,7 +15,7 @@ struct QuarterReportView: View {
                 PageHeader(filing: page.filing, dataAsOf: page.dataAsOf)
                 figures
                 related
-                SourceSection(source: page.source)
+                SourceSection(source: page.source, filing: page.filing, company: page.company)
                 GlossaryLinkSection(store: store, category: page.filing.category)
                 PageEndMarker()
             }
@@ -184,7 +184,7 @@ struct QuarterFigureView: View {
                     }
                 }
             }
-            SourceSection(source: page.source, linkTitle: sourceTitle)
+            SourceSection(source: page.source, filing: page.filing, company: page.company, linkTitle: sourceTitle)
             Section {
                 DisclosureGroup {
                     exactRow(row.current)

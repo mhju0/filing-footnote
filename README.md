@@ -14,6 +14,10 @@ The app runs offline from a bundled read-only database. It gives no investment a
 
 **Status:** the release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
 
+Follow a company to read its event filings in News. Search accepts a company and a subject such as
+`삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
+section can share a citation with its date, regulator identifier and official link.
+
 ## Screenshots
 
 Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved.

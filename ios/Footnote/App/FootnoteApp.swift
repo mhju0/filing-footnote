@@ -6,6 +6,7 @@ struct FootnoteApp: App {
     private let library = Library.loadBundled()
     @State private var guide: GuideModel
     @State private var about = AboutModel()
+    @State private var following = FollowedCompanies.forApp()
 
     init() {
         LanguageSeed.seed(.standard, preferred: Locale.preferredLanguages)
@@ -17,6 +18,7 @@ struct FootnoteApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(library: library, guide: guide, about: about)
+                .environment(following)
         }
         .commands { GuideCommands(guide: guide, about: about) }
         #if os(macOS)

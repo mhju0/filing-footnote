@@ -27,15 +27,25 @@ enum Copy {
     /// The shared separator (`Titles.separator`, D86).
     static let dot = Titles.separator
 
+    static func filingCitation(_ filing: Filing, company: Company, source: SourceDetails, url: URL,
+                               _ language: Language) -> String {
+        let name = Titles.name(of: company, language: language)
+        let title = Titles.title(for: filing, language: language)
+        let date = Formatting.fullDate(source.filedOn, language: language)
+        let regulator = source.regulator == .dart ? "DART" : "SEC"
+        return [name + dot + title, date + dot + regulator + " " + source.receiptNumber, url.absoluteString]
+            .joined(separator: "\n")
+    }
+
     static func dataDate(_ date: CivilDate, _ language: Language) -> String {
-        let day = unbroken(Formatting.monthDay(date, language: language))
+        let day = unbroken(Formatting.fullDate(date, language: language))
         return language("\(day)까지 낸\(noBreak)공시", "Filings up to \(day)")
     }
 
     /// The line under the Companies title (2026-11-26 review, issue 7): what the app does and
     /// the data date. `회사가 낸 공시를 쉬운 말로 정리해요 · 11월 19일 기준`.
     static func appIntro(_ date: CivilDate, _ language: Language) -> String {
-        let day = unbroken(Formatting.monthDay(date, language: language))
+        let day = unbroken(Formatting.fullDate(date, language: language))
         return language("회사가 낸 공시를 쉬운 말로 정리해요", "We sum up companies’ official filings in plain words")
             + dot + language("\(day) 기준", "as of \(day)")
     }

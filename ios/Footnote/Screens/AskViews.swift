@@ -394,7 +394,7 @@ private struct FiguresSection: View {
 
     private var heading: String {
         switch figures.span {
-        case .quarter: AskCopy.quarterHeading(figures.period, language)
+        case .quarter: AskCopy.quarterHeading(figures, language)
         case .year(let fiscalYear): AskCopy.yearHeading(fiscalYear, basis: figures.basis, language)
         }
     }

@@ -384,7 +384,7 @@ struct SplitShell: View {
                     .id(id)
             }
         case .news:
-            NewsView(store: store)
+            NewsView(store: store, updateDetail: { filingID = $0 })
         case .glossary:
             GlossaryView(store: store)
                 .environment(\.glossarySelection, choosing($glossaryKey))

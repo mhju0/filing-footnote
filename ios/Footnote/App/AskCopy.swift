@@ -65,11 +65,10 @@ enum AskCopy {
 
     static func source(_ language: Language) -> String { language("출처", "Source") }
 
-    /// Above a quarter's figures: `최근 분기 보고서 · 7–9월 실적 · 연결`. "Report", since the
-    /// newest quarterly report can end before the fiscal year above it (UX-15).
-    static func quarterHeading(_ period: AnswerPeriod, _ language: Language) -> String {
-        language("최근 분기 보고서", "Latest quarterly report") + Copy.dot
-            + PageCopy.quarterFigures(start: period.start, end: period.end, language)
+    static func quarterHeading(_ figures: AnswerFigures, _ language: Language) -> String {
+        let period = PageCopy.quarterPeriod(start: figures.period.start, end: figures.period.end, language)
+        return [language("최근 분기 보고서", "Latest quarterly report"), period, PageCopy.basisName(figures.basis, language)]
+            .compactMap { $0 }.joined(separator: Copy.dot)
     }
 
     /// Above a year's figures: `최근 회계연도 · 2025 회계연도 · 연결 기준`.

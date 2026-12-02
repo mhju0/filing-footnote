@@ -140,6 +140,18 @@ struct CompanySummaryTests {
         #expect(all.filings == all.filings.sorted { $0.filedOn > $1.filedOn })
     }
 
+    @Test func searchCombinesCompanyWithFilingAndFindsReceiptsAcrossLanguages() {
+        let dividend = "dart:20261029800101"
+        for query in ["Samsung dividend", "배당 005930", "20261029800101", dividend] {
+            #expect(store.directoryMatches(query, language: .en).filings.map(\.id) == [dividend])
+        }
+        #expect(store.directoryMatches("삼성전자 annual", language: .ko).filings.contains { $0.id == Self.samsungAnnual })
+        #expect(store.directoryMatches("AAPL 10-K", language: .ko).filings.allSatisfy { $0.companyID == Self.apple })
+        #expect(!store.directoryMatches("AAPL 10-K", language: .ko).filings.isEmpty)
+        #expect(store.directoryMatches("apple 자사주", language: .ko).filings.isEmpty)
+        #expect(store.directoryMatches("Samsung Electronics", language: .en).filings.isEmpty)
+    }
+
     @Test func aTermWordFindsTheGlossaryEntry() {
         let matches = store.directoryMatches("영업이익률", language: .ko)
         #expect(matches.terms.map(\.termKey) == ["operating_margin"])

@@ -10,6 +10,8 @@ struct CompanyPageView: View {
     let store: BundleStore
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
+    @Environment(\.navigate) private var navigate
+    @Environment(FollowedCompanies.self) private var following
     @Environment(\.drawsTitleInList) private var drawsTitleInList
     @State private var showsNotices: Bool
     /// t2 on the summary card's year figure, then t3 on the questions once t2 has ended
@@ -67,6 +69,7 @@ struct CompanyPageView: View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
+            if !drawsTitleInList { readerActions }
             if let summary {
                 CompanySummaryCard(
                     summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
@@ -127,6 +130,50 @@ struct CompanyPageView: View {
                     .foregroundStyle(Theme.muted)
             }
         }
+    }
+
+    private var readerActions: some View {
+        let isFollowing = following.ids.contains(page.company.id)
+        return FlowLayout(spacing: 20, lineSpacing: 0) {
+            if let latest = store.latestFiling(companyID: page.company.id) {
+                switch latest.kind {
+                case .filing:
+                    Button {
+                        if let selection { selection.wrappedValue = latest.id } else { navigate(.filing(latest.id)) }
+                    } label: {
+                        actionLabel(language("최신 공시", "Latest filing"), symbol: "doc.text")
+                    }
+                    .accessibilityHint(Copy.latestFilingSpoken(latest, language))
+                    .accessibilityIdentifier("company-latest")
+                case .notice where page.notices.contains(where: { $0.id == latest.id }):
+                    Button { showsNotices = true } label: {
+                        actionLabel(language("최근 안내 공시", "Latest notices"), symbol: "doc.text")
+                    }
+                    .accessibilityIdentifier("company-latest")
+                case .notice:
+                    EmptyView()
+                }
+            }
+            Button { following.toggle(page.company.id) } label: {
+                actionLabel(isFollowing ? language("관심 기업", "Following") : language("관심 기업 추가", "Follow"),
+                            symbol: isFollowing ? "bookmark.fill" : "bookmark")
+            }
+            .accessibilityLabel(isFollowing ? language("관심 기업에서 빼기", "Unfollow company")
+                                            : language("관심 기업에 추가", "Follow company"))
+            .accessibilityValue(name)
+            .accessibilityIdentifier("company-follow")
+        }
+        .buttonStyle(.plain)
+        .headerRow()
+        .listRowSeparator(.hidden)
+    }
+
+    private func actionLabel(_ title: String, symbol: String) -> some View {
+        Label { Text(words: title) } icon: { Image(systemName: symbol) }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.pine)
+            .frame(minHeight: Theme.minTarget)
+            .contentShape(Rectangle())
     }
 
     /// The ticker and data date under the large title. The Mac shows it as the toolbar's
