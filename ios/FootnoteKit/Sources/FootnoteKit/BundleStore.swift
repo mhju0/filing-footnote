@@ -250,8 +250,11 @@ public struct BundleStore: Sendable {
         filings.filter { $0.companyID == companyID }
     }
 
+    /// The exporter's annual scope ranks fiscal period first, then receipt date and filing ID.
     public func annualFilings(forCompany companyID: String) -> [Filing] {
-        filings.filter { $0.companyID == companyID && $0.kind == .annual }
+        filings.filter { $0.companyID == companyID && $0.kind == .annual }.sorted {
+            ($0.periodLabel ?? "", $0.filedOn, $0.id) > ($1.periodLabel ?? "", $1.filedOn, $1.id)
+        }
     }
 
     /// Quarterly reports, newest first.
