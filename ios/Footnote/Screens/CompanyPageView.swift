@@ -221,11 +221,16 @@ struct CompanyPageView: View {
     @ViewBuilder private var header: some View {
         #if os(iOS)
         if drawsTitleInList || typeSize.isAccessibilitySize {
-            Text(verbatim: name)
+            FlowLayout(spacing: 8, lineSpacing: 0) {
+                ForEach(Array(name.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                    Text(verbatim: String(word))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
                 .font(.largeTitle.bold())
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 4)
-                .accessibilityAddTraits(.isHeader)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: name))
+                .accessibilityAddTraits([.isHeader, .isStaticText])
                 .foregroundStyle(Theme.ink)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
