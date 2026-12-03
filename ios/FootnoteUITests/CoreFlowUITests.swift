@@ -17,18 +17,20 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("Requires the VoiceOver testing service.") }
         AuditFixture.prepareDevice(for: self)
-        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
-                                      bundle: try AuditFixture.glossaryBundle(for: self))
         let voiceOver = XCUIDevice.shared.voiceOverService
         let wasEnabled = voiceOver.isEnabled
         if !wasEnabled { try voiceOver.enable() }
         defer { if !wasEnabled { try? voiceOver.disable() } }
-        let browse = app.buttons["browse-filings"]
-        XCTAssertTrue(browse.waitForExistence(timeout: 5))
-        browse.tap()
-        let shortcutSpeech = try voiceOver.currentSpeech().utterance
-        XCTAssertTrue(shortcutSpeech.contains("Browse filings"), shortcutSpeech)
-        browse.doubleTap()
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
+                                      bundle: try AuditFixture.glossaryBundle(for: self))
+        var shortcutSpeech = try voiceOver.currentSpeech().utterance
+        for _ in 0..<30 where !shortcutSpeech.contains("Browse filings") {
+            shortcutSpeech = try voiceOver.moveForward().utterance
+        }
+        guard shortcutSpeech.contains("Browse filings") else {
+            return XCTFail("VoiceOver did not reach Browse filings. Last utterance: \(shortcutSpeech)")
+        }
+        app.doubleTap()
         let quarter = identified("dart:20261116000111", in: app)
         guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             return XCTFail("The filing shortcut did not scroll to the quarter.")
