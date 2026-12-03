@@ -34,7 +34,19 @@ Taken on 2026-11-30 in the iPhone simulator, from a preview bundle: real filings
 <td>The same filing in English</td>
 <td>Fixed questions on a company page</td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/iphone-company-summary-ko-20261203.png" alt="Hyundai Motor's company page in Korean: 2025 consolidated revenue of 186조 2,545억원, up 6.29% from the year before, and the July to September 2026 quarter's revenue, operating income and net income attributable to owners against the same quarter a year earlier."></td>
+<td><img src="docs/screenshots/iphone-company-summary-en-20261203.png" alt="The same company page in English: FY2025 revenue of ₩186.25 trillion, up 6.29%, and the latest quarter with revenue down 3.45%, operating income up 5.52% and net income attributable to owners down 24.63%."></td>
+<td><img src="docs/screenshots/iphone-glossary-ko-20261203.png" alt="The Korean glossary with a search field, a group of frequently seen terms such as revenue, operating income, net income, EPS and operating margin, and an index along the right edge."></td>
+</tr>
+<tr>
+<td>Company page, Korean</td>
+<td>Company page, English</td>
+<td>Glossary, Korean</td>
+</tr>
 </table>
+
+The second row was taken on 2026-12-03 at commit f664d2b in the iPhone simulator, from a preview bundle with filings up to 2026-11-19.
 
 Earlier captures from 2026-11-26, taken before the first-run guide went to two pages ([D128]) and before a source sentence opened from the summary line itself ([D129]): [company page, Korean](docs/screenshots/iphone-company-summary-ko.png), [company page, English](docs/screenshots/iphone-company-summary-en.png), [glossary](docs/screenshots/iphone-glossary-ko.png) and the [Mac app](docs/screenshots/mac-filing-source-sentences-ko-dark.png).
 
