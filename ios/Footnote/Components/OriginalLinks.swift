@@ -111,10 +111,10 @@ struct SourceActions<Action: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             FlowLayout(spacing: 22, lineSpacing: 2) {
                 Button { openURL(url) } label: {
-                    Label {
+                    HStack(spacing: 7) {
+                        Image(systemName: "arrow.up.right.square").accessibilityHidden(true)
                         Text(words: language("\(regulator.rawValue) 원문", "\(regulator.rawValue) original"))
-                    } icon: {
-                        Image(systemName: "arrow.up.right.square")
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(minHeight: Theme.minTarget)
                     .contentShape(Rectangle())
@@ -141,6 +141,7 @@ struct CopyFigureButton: View {
     @Environment(\.language) private var language
     @State private var copied = false
     let citation: String
+    var fillsRow = false
 
     var body: some View {
         Button {
@@ -153,12 +154,12 @@ struct CopyFigureButton: View {
             copied = true
             AccessibilityNotification.Announcement(language("복사했어요", "Figure copied")).post()
         } label: {
-            Label {
+            HStack(spacing: 7) {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").accessibilityHidden(true)
                 Text(words: copied ? language("복사했어요", "Figure copied") : language("수치 복사", "Copy figure"))
-            } icon: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(minHeight: Theme.minTarget)
+            .frame(maxWidth: fillsRow ? .infinity : nil, minHeight: Theme.minTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
         .font(.subheadline.weight(.semibold))

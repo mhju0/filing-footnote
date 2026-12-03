@@ -173,7 +173,7 @@ struct QuarterFigureView: View {
             headline
             if page.source.url != nil {
                 CopyFigureButton(citation: Copy.figureCitation(
-                    row.current, company: page.company, filing: page.filing, language))
+                    row.current, company: page.company, filing: page.filing, language), fillsRow: true)
                     .headerRow()
             }
             if let prior = row.prior {
