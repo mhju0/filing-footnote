@@ -221,9 +221,10 @@ struct CompanyPageView: View {
     @ViewBuilder private var header: some View {
         #if os(iOS)
         if drawsTitleInList || typeSize.isAccessibilitySize {
-            Text(words: name)
+            Text(verbatim: name)
                 .font(.largeTitle.bold())
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
                 .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(Theme.ink)
                 .listRowBackground(Color.clear)
