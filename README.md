@@ -21,33 +21,22 @@ An About screen, opened from the end of the glossary, from the note under every 
 
 ## Screenshots
 
-Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved. These images have not been retaken since. Two screens have changed in the app: the first-run guide now has two pages ([D128]) and a source sentence opens from the summary line itself, with a "Show all sources" control in the header ([D129]).
+Taken on 2026-11-30 in the iPhone simulator, from a preview bundle: real filings, with only the summaries the owner has approved.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/iphone-company-summary-ko.png" alt="Samsung Electronics' company page in Korean. A summary card shows 2025 revenue rounded, the exact amount below it, the change from the year before and the source report, then the latest quarter's revenue, operating income and net income against the same quarter a year earlier."></td>
-<td width="50%"><img src="docs/screenshots/iphone-company-summary-en.png" alt="The same company page in English: revenue of 333.61 trillion won for fiscal 2025, up 10.88 percent from the year before, then the July to September quarter."></td>
+<td width="33%"><img src="docs/screenshots/iphone-results-ko-20261130.png" alt="Hyundai Motor's preliminary results filing in Korean. Revenue, operating income, net income and net income attributable to owners for July to September 2026, each with the same quarter a year earlier and the percentage change."></td>
+<td width="33%"><img src="docs/screenshots/iphone-results-en-20261130.png" alt="The same preliminary results filing in English."></td>
+<td width="33%"><img src="docs/screenshots/iphone-questions-ko-20261130.png" alt="Hyundai Motor's company page in Korean with six fixed questions to ask about the company, followed by its periodic reports."></td>
 </tr>
 <tr>
-<td>Company page with the summary card, Korean</td>
-<td>The same page in English</td>
+<td>Filing figures against the same quarter last year, Korean</td>
+<td>The same filing in English</td>
+<td>Fixed questions on a company page</td>
 </tr>
 </table>
 
-<table>
-<tr>
-<td width="33%"><img src="docs/screenshots/iphone-filing-source-sentences-ko.png" alt="Hyundai Motor's treasury share disposal filing in Korean. Under each summary line the source sentence disclosure is open and quotes the filing's own Korean sentence."></td>
-<td width="33%"><img src="docs/screenshots/iphone-glossary-ko.png" alt="The Korean glossary: a search field, frequently used terms such as revenue, operating income and earnings per share, then terms in Korean alphabetical order with a section index."></td>
-<td width="33%"><img src="docs/screenshots/iphone-first-run-guide-ko.png" alt="Page three of the first-run guide in Korean, showing a live, scaled-down Kia company page above a short explanation of what the company page holds."></td>
-</tr>
-<tr>
-<td>Filing page, source&nbsp;sentences&nbsp;open</td>
-<td>Glossary</td>
-<td>First-run guide, page 3 of 4 (the guide is now two pages)</td>
-</tr>
-</table>
-
-![The Mac app in dark appearance with three columns: the company list by market, Hyundai Motor's company page with its summary card and six fixed questions, and a filing with its source sentences open](docs/screenshots/mac-filing-source-sentences-ko-dark.png)
+Earlier captures from 2026-11-26, taken before the first-run guide went to two pages ([D128]) and before a source sentence opened from the summary line itself ([D129]): [company page, Korean](docs/screenshots/iphone-company-summary-ko.png), [company page, English](docs/screenshots/iphone-company-summary-en.png), [glossary](docs/screenshots/iphone-glossary-ko.png) and the [Mac app](docs/screenshots/mac-filing-source-sentences-ko-dark.png).
 
 Older screens (2026-11-20, development bundle) are in [docs/screenshots/footnote/](docs/screenshots/footnote/). A [walkthrough video](https://github.com/mhju0/filing-footnote/releases/tag/walkthrough-2026-11-20) (2&nbsp;min&nbsp;23&nbsp;s) was recorded on 2026-11-20, before the summary card, source sentences and first-run guide were&nbsp;added.
 
