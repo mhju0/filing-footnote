@@ -2833,3 +2833,11 @@ filter before limiting the results. Search accepts company and topic together, p
 forms, and pasted receipts. The edition date includes its year, and a quarter heading includes
 the calendar period. The source section for a filing can share a document-level citation.
 These implementation choices and their tradeoffs are recorded in [ADR 0010](adr/0010-followed-companies-and-filing-citations.md).
+
+## D133 · Browse company filings and copy a reported figure · 2026-12-03
+
+Directory search gives its matches the space used by the introduction while browsing.
+Filing matches show their full date. The company header jumps to its existing list of
+reports and events. Event filings show the issuer and offer the original and citation beside
+the title. Annual and quarterly figures can be copied with their exact reporting interval
+and source. About counts filings with approved explanations separately for each language. [ADR 0011](adr/0011-reading-and-citing-a-figure.md)

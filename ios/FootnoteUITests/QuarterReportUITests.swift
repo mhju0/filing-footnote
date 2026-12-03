@@ -105,6 +105,10 @@ final class QuarterReportUITests: XCTestCase {
         let headline = identified("quarter-figure-change", in: app)
         XCTAssertEqual(headline.label, comparison)
         XCTAssertTrue(headline.label.contains("Comparison period Q3 FY2025"), headline.label)
+        let copy = app.buttons["copy-figure"]
+        XCTAssertTrue(copy.isHittable)
+        copy.tap()
+        XCTAssertTrue(app.buttons["Figure copied"].waitForExistence(timeout: 2))
         let details = identified("quarter-calculation-details", in: app)
         reveal(details, in: app)
         XCTAssertTrue(details.isHittable)

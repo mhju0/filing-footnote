@@ -48,7 +48,7 @@ column shows the newest event filing of the company or of 소식 / News, never a
 
 - SF system fonts only. Numbers use tabular figures.
 - Layout floor is iPhone mini (375 pt wide). Targets are at least 44 pt.
-- Korean wraps only between words (`keep-all` behaviour).
+- Korean normally wraps between words (`keep-all` behaviour). At accessibility sizes the company heading keeps the reader’s font size. An issuer name wider than the column may wrap between Hangul syllables so the full legal name remains visible.
 - Direction is a ▲ or ▼ glyph plus a word ("▲ 6.4% 늘었어요", "▼ 3.45% 줄었어요"), in the
   text colour, never colour alone (D106, replacing the G1 sign-and-word rule). No change
   shows no glyph ("0.00% 변동 없어요"). VoiceOver reads words, not the glyph: "증가" /
@@ -98,7 +98,7 @@ Details:
   half-year and quarterly reports never carry it, and the Companies list shows no tag (D98).
 - Notices row: "안내 공시 N건 / N notices", counting notices filed in the same span as
   the listed filings; hidden when there are none.
-- Filing page order: sentences, then numbers, then the original. Results, dividend and buyback filings put the numbers first, above the sentences (D126). The Original section shows the filed date and regulator link first. Form and receipt number expand in Filing details.
+- Event filing order: issuer, title, date and original-source actions (D133), then sentences and numbers. Results, dividend and buyback filings put the numbers above the sentences (D126). Form and receipt number expand in Filing details at the end.
 - Source sentence (D101, D129): the summary line itself opens its source sentence; a small
   Muted "출처 / Source" mark and a `chevron.down` that turns over sit at its trailing edge,
   closed by default. With two or more sourced lines, the section header has one Pine
@@ -211,3 +211,11 @@ tips E, timing B). The copy is the owner's and is not reworded.
   answers include the period's year. Search accepts companies, topics, report forms and receipts.
 - Original filing includes Share filing citation alongside the existing web link. The shared
   text identifies the document in the current language and preserves its official URL.
+
+## Browse and verify (D133)
+
+An active company search starts with matches. The edition information stays in the footer.
+Browse filings on the company page scrolls the same list to its reports, followed by events.
+An event filing keeps its date, issuer and official source actions together. Form and receipt
+details follow the filing content. Annual figures place the period and unit beside the value.
+Copy figure on annual and quarter detail copies the amount and its source in one action.

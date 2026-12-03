@@ -14,6 +14,52 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor func testCoreFlowKorean() throws { try coreFlow(.ko) }
     @MainActor func testCoreFlowEnglish() throws { try coreFlow(.en) }
 
+    @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Requires the VoiceOver testing service.") }
+        AuditFixture.prepareDevice(for: self)
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        let wasEnabled = voiceOver.isEnabled
+        if !wasEnabled { try voiceOver.enable() }
+        defer { if !wasEnabled { try? voiceOver.disable() } }
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
+                                      bundle: try AuditFixture.glossaryBundle(for: self))
+        var speechTrail = [try voiceOver.currentSpeech().utterance]
+        // VoiceOver can restore its previous position partway down this company.
+        for forward in [false, true] {
+            for _ in 0..<70 {
+                if speechTrail.last?.contains("Browse filings") == true { break }
+                let next = try? (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
+                guard let next else { break }
+                speechTrail.append(next)
+            }
+            if speechTrail.last?.contains("Browse filings") == true { break }
+        }
+        guard speechTrail.last?.contains("Browse filings") == true else {
+            return XCTFail("VoiceOver did not reach Browse filings: \(speechTrail)")
+        }
+        app.buttons["browse-filings"].doubleTap()
+        let quarter = identified("dart:20261116000111", in: app)
+        guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            let heard = try voiceOver.currentSpeech().utterance
+            return XCTFail("VoiceOver after activation: \(heard). \(app.debugDescription)")
+        }
+        // The speech service can return only the first utterance fragment. The
+        // filing title and start of its revenue distinguish this row from the summary.
+        let expected = quarter.label.prefix(43).filter { $0.isLetter || $0.isNumber }.lowercased()
+        XCTAssertFalse(expected.isEmpty)
+        let deadline = ContinuousClock.now + .seconds(5)
+        var speech = try voiceOver.currentSpeech().utterance
+        func matches(_ speech: String) -> Bool {
+            speech.filter { $0.isLetter || $0.isNumber }.lowercased().hasPrefix(expected)
+        }
+        while !matches(speech) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            speech = try voiceOver.currentSpeech().utterance
+        }
+        XCTAssertTrue(matches(speech), "Expected \(quarter.label), heard \(speech)")
+        XCTAssertFalse(identified("quarter-page", in: app).exists)
+    }
+
     @MainActor func testCompanyMarketAndSortControls() throws {
         // Landscape on iPad, like every other test here: the search field's dismiss button
         // differs in the portrait overlay, and the orientation was whatever the test before left.
@@ -123,6 +169,10 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(samsung.isHittable)
         let page = identified("company-page", in: app)
         XCTAssertTrue(page.exists)
+        let browse = app.buttons["browse-filings"]
+        XCTAssertTrue(browse.isHittable)
+        browse.tap()
+        XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
 
         let annualRow = identified(Self.annual, in: app)
         reveal(annualRow, in: app, column: page)
@@ -142,6 +192,12 @@ final class CoreFlowUITests: XCTestCase {
         result.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(result.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-original"].isHittable)
+        XCTAssertTrue(app.buttons["share-citation"].isHittable)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Dividend source on iPad portrait"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     enum Lang { case ko, en }
@@ -160,6 +216,10 @@ final class CoreFlowUITests: XCTestCase {
         company.tap()
 
         // An event filing, its sentences and its original.
+        let browse = app.buttons["browse-filings"]
+        XCTAssertTrue(browse.isHittable)
+        browse.tap()
+        XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
         let filingRow = identified(Self.dividend, in: app)
         reveal(filingRow, in: app, column: identified("company-page", in: app))
         filingRow.tap()
@@ -168,7 +228,7 @@ final class CoreFlowUITests: XCTestCase {
         reveal(original, in: app)
         XCTAssertTrue(original.isHittable)
         XCTAssertGreaterThanOrEqual(original.frame.height, 44)
-        XCTAssertTrue(original.label.contains(ko ? "DART에서 원문 보기" : "Open the original on DART"), original.label)
+        XCTAssertTrue(original.label.contains(ko ? "DART 원문" : "DART original"), original.label)
         goBack(from: "filing-page", in: app)
 
         // The annual report, then a figure and its earlier years.

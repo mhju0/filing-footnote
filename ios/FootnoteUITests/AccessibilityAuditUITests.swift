@@ -39,10 +39,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
 
         @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
-            guard let readyButton else {
+            if readyButton == nil && readyRow == nil {
                 return app.navigationBars.firstMatch.waitForExistence(timeout: 10)
             }
-            var elements = [app.buttons[readyButton]]
+            var elements = readyButton.map { [app.buttons[$0]] } ?? []
             if let readyRow { elements.append(app.descendants(matching: .any)[readyRow].firstMatch) }
             let expectations = elements.map {
                 XCTNSPredicateExpectation(
@@ -65,6 +65,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                arguments: ["-FootnoteSources", "open"]),
         Screen(name: "annual", route: "filing=\(samsung)|\(annual)", swipes: 3),
         Screen(name: "quarter", route: "filing=\(samsung)|\(samsungQuarter)"),
+        Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue",
+               readyRow: "quarter-figure-change"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
         Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
         Screen(name: "year-compare", route: "yearcompare=\(samsung)|revenue|2025"),
@@ -265,7 +267,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
         let lastRefusal = "refusal_incompatible_comparison"
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
-        let usesLegacyFilters = screen.readyButton == nil
+        let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
         let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
         let guideTail = screen.guidePage.map { page in
             if language == "ko" { return page == 1 ? "읽을 수 있어요" : "조언을 하지 않아요" }
@@ -285,7 +287,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                 return false
             }
             if let guideScroll, let guideTail {
-                foundGuideTail = try guideTailIsVisible(guideTail, language: language, in: app, scroll: guideScroll)
+                foundGuideTail = try textIsVisible(guideTail, language: language, in: app, frame: guideScroll.frame)
             }
             try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
@@ -331,11 +333,11 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     /// The accessibility frames stay at their initial positions as the guide scrolls.
-    @MainActor private func guideTailIsVisible(_ tail: String, language: String, in app: XCUIApplication,
-                                              scroll: XCUIElement) throws -> Bool {
+    @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
+                                          frame: CGRect) throws -> Bool {
         let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
         let window = app.frame
-        let region = scroll.frame.intersection(window)
+        let region = frame.intersection(window)
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
         request.regionOfInterest = CGRect(
@@ -404,6 +406,20 @@ final class AccessibilityAuditUITests: XCTestCase {
                     do { element = try target?.snapshot() } catch {
                         missingSnapshot = "\(issue.compactDescription): \(error.localizedDescription)"
                         return true
+                    }
+                    // iOS 27 flags the fully drawn large-title glyphs in this fixture.
+                    // Read the complete name from pixels inside the reported bounds.
+                    if pass == 0, ["company en AX", "company ko AX"].contains(config),
+                       issue.auditType == .textClipped, let element,
+                       element.identifier == "company-heading" {
+                        let korean = config == "company ko AX"
+                        let name = korean ? "삼성전자" : "Samsung Electronics"
+                        if element.label == name,
+                           (try? self.textIsVisible(name, language: korean ? "ko" : "en", in: app,
+                                                    frame: element.frame)) == true {
+                            print("AUDIT-OCR|\(config) full company heading: \(name)")
+                            return true
+                        }
                     }
                     return self.handle(issue, element: element, config, pass: pass, attempt: attempt, bars: bars,
                                        sidebar: sidebar, window: window, investorEvent: investorEvent,

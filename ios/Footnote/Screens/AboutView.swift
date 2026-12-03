@@ -103,6 +103,15 @@ struct AboutView: View {
                 .frame(minHeight: Theme.minTarget, alignment: .leading)
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("about-data")
+            ForEach(Language.allCases, id: \.self) { editionLanguage in
+                let count = Set(store.summaries.lazy.filter { $0.language == editionLanguage }.map(\.filingID)).count
+                let label = editionLanguage == .ko
+                    ? language("한국어 해설이 있는 공시", "Filings with Korean explanations")
+                    : language("영어 해설이 있는 공시", "Filings with English explanations")
+                FactRow(label: label, value: language("전체 \(store.filings.count)건 중 \(count)건",
+                                                      "\(count) of \(store.filings.count)"))
+                    .accessibilityIdentifier("about-coverage-\(editionLanguage.rawValue)")
+            }
             FactRow(label: AboutCopy.build(language), value: AboutCopy.buildValue(build, language))
                 .accessibilityIdentifier("about-build")
             FactRow(label: AboutCopy.version(language), value: Self.version)

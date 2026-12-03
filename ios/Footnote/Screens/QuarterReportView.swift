@@ -12,10 +12,10 @@ struct QuarterReportView: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                PageHeader(filing: page.filing, dataAsOf: page.dataAsOf)
+                PageHeader(filing: page.filing, dataAsOf: page.dataAsOf, company: page.company, source: page.source)
                 figures
                 related
-                SourceSection(source: page.source, filing: page.filing, company: page.company)
+                Section { FilingDetailsRow(source: page.source) }
                 GlossaryLinkSection(store: store, category: page.filing.category)
                 PageEndMarker()
             }
@@ -168,9 +168,14 @@ struct QuarterFigureView: View {
         List {
             ScreenHeader(
                 context: Titles.name(of: page.company, language: language) + Copy.dot
-                    + PageCopy.quarterLabelWithMonths(row.current, language),
+                    + PageCopy.quarterLabel(row.current, language),
                 title: row.metric.name(language))
             headline
+            if page.source.url != nil {
+                CopyFigureButton(citation: Copy.figureCitation(
+                    row.current, company: page.company, filing: page.filing, language), fillsRow: true)
+                    .headerRow()
+            }
             if let prior = row.prior {
                 Section {
                     compactRow(row.current)
@@ -233,6 +238,7 @@ struct QuarterFigureView: View {
             let headline = PageCopy.shortened(row.current, currency: page.currency, language)
             let exact = exactValue(row.current)
             BigValue(text: headline)
+            FigurePeriodCaption(figure: row.current)
             if exact != headline {
                 UnbrokenNumbers(text: PageCopy.exactAmount(exact, language))
                     .font(.subheadline)

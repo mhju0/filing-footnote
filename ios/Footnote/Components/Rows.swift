@@ -107,6 +107,7 @@ struct SelectableRow<Label: View>: View {
             NavigationLink(value: route) { label }
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier(identifier ?? value)
+                .id(value)
         }
     }
 }
@@ -135,14 +136,17 @@ struct SelectionList<Content: View>: View {
     }
 }
 
+enum FilingRowDate {
+    case monthDay, full, hidden
+}
+
 /// The tags and date above a filing's title.
 struct FilingMeta: View {
     @Environment(\.language) private var language
     let filing: Filing
     let dataAsOf: CivilDate
     var showsCategory = true
-    /// False under a day heading that already supplies the date.
-    var showsDate = true
+    var dateStyle = FilingRowDate.monthDay
 
     var body: some View {
         FlowLayout(spacing: 6, lineSpacing: 4) {
@@ -155,8 +159,10 @@ struct FilingMeta: View {
             if Freshness.isNew(filing, dataAsOf: dataAsOf) {
                 TagView(text: language("새 공시", "New"), kind: .new)
             }
-            if showsDate {
-                Text(words: Copy.unbroken(Formatting.monthDay(filing.filedOn, language: language)))
+            if dateStyle != .hidden {
+                let date = dateStyle == .full ? Formatting.fullDate(filing.filedOn, language: language)
+                                              : Copy.unbroken(Formatting.monthDay(filing.filedOn, language: language))
+                Text(words: date)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(Theme.muted)
@@ -173,7 +179,7 @@ struct FilingRow: View {
     let filing: Filing
     let dataAsOf: CivilDate
     var companyName: String?
-    var showsDate = true
+    var dateStyle = FilingRowDate.monthDay
     /// Only ever an approved summary line; nil shows no second line.
     var secondLine: String?
 
@@ -185,7 +191,7 @@ struct FilingRow: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            FilingMeta(filing: filing, dataAsOf: dataAsOf, showsDate: showsDate)
+            FilingMeta(filing: filing, dataAsOf: dataAsOf, dateStyle: dateStyle)
             Text(words: Titles.title(for: filing, language: language))
                 .font(.body)
                 .foregroundStyle(Theme.ink)

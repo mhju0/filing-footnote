@@ -21,6 +21,12 @@ struct FigureView: View {
         ScrollViewReader { proxy in
             List {
                 header
+                if let figure = page.current, let filing = page.source(of: figure), let url = URL(string: filing.sourceURL) {
+                    SourceActions(regulator: page.company.regulator, url: url) {
+                        CopyFigureButton(citation: Copy.figureCitation(
+                            figure, company: page.company, filing: filing, restated: figure.isRestated, language))
+                    }
+                }
                 if let entry = page.meaning(language) {
                     meaning(entry)
                 }
@@ -65,6 +71,7 @@ struct FigureView: View {
                     BigValue(text: headline)
                     if current.isRestated { TagView(text: PageCopy.restatedTag(language), kind: .corrected) }
                 }
+                FigurePeriodCaption(figure: current)
                 if exact != headline {
                     UnbrokenNumbers(text: PageCopy.exactAmount(exact, language))
                         .font(.subheadline)
@@ -104,6 +111,7 @@ struct FigureView: View {
             .spokenSeparators, page.metric.name(language)]
         if let current = page.current {
             parts.append(PageCopy.exact(current, language))
+            parts.append(Copy.figurePeriodAndUnit(current, language))
             if current.isRestated { parts.append(PageCopy.restatedTag(language)) }
         } else {
             parts.append(PageCopy.noFigure(language))
@@ -575,8 +583,7 @@ struct BigValue: View {
         Group {
             if language == .en {
                 Text(words: text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 UnbrokenNumbers(text: text)
             }

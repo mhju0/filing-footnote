@@ -33,7 +33,7 @@ struct FilingPageView: View {
 
     private var list: some View {
         List {
-            PageHeader(filing: page.filing, dataAsOf: page.dataAsOf)
+            PageHeader(filing: page.filing, dataAsOf: page.dataAsOf, company: page.company, source: page.source)
             if page.isOutlook {
                 Section { TintNote(text: PageCopy.outlookBanner(language)) }
             }
@@ -58,7 +58,7 @@ struct FilingPageView: View {
                 }
             }
             if !page.showsNumbersFirst { numbers }
-            SourceSection(source: page.source, filing: page.filing, company: page.company)
+            Section { FilingDetailsRow(source: page.source) }
             GlossaryLinkSection(store: store, category: page.filing.category)
             PageEndMarker()
         }

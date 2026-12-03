@@ -584,3 +584,27 @@ footer {
     margin: 0.16rem 0 0 1.15rem;
   }
 }
+
+#december > p {
+  max-width: 75ch;
+}
+
+@media (max-width: 560px) {
+  #december .screen-table td:nth-child(2)::before,
+  #december .screen-table td:nth-child(3)::before {
+    color: var(--pine);
+    font-weight: 650;
+  }
+
+  #december .screen-table td:nth-child(2)::before {
+    content: "Before · ";
+  }
+
+  #december .screen-table td:nth-child(3)::before {
+    content: "After · ";
+  }
+
+  #december .comparison {
+    grid-template-columns: 1fr;
+  }
+}

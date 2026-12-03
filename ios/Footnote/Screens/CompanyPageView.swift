@@ -7,11 +7,15 @@ import TipKit
 /// every filing on DART or SEC.
 struct CompanyPageView: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
     @Environment(\.navigate) private var navigate
     @Environment(FollowedCompanies.self) private var following
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @AccessibilityFocusState(for: .voiceOver) private var focusedFiling: String?
+    @State private var requestedFocus: String?
     @Environment(\.drawsTitleInList) private var drawsTitleInList
     private struct NoticeList: Identifiable {
         var notice: Notice?
@@ -51,14 +55,15 @@ struct CompanyPageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            list.launchScroll(proxy)
+            list(proxy).launchScroll(proxy)
         }
         .groupedScreen()
-        .navigationTitle(name)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle(typeSize.isAccessibilitySize ? "" : name)
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
         .toolbar(drawsTitleInList ? .hidden : .automatic, for: .navigationBar)
         #else
+        .navigationTitle(name)
         .navigationSubtitle(Copy.companySubtitle(page.company, dataAsOf: page.dataAsOf, language))
         #endif
         .languageToolbar()
@@ -69,11 +74,11 @@ struct CompanyPageView: View {
         }
     }
 
-    private var list: some View {
+    private func list(_ proxy: ScrollViewProxy) -> some View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
-            if !drawsTitleInList { readerActions }
+            if !drawsTitleInList { readerActions(proxy) }
             if let summary {
                 CompanySummaryCard(
                     summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
@@ -86,13 +91,13 @@ struct CompanyPageView: View {
                     if let report = page.quarterReport {
                         // The tip goes on the label: a wrapper outside the row would hide
                         // its selection tag on the Mac and shrink its button on iPad.
-                        FilingRowLink(filingID: report.filing.id) {
+                        filingLink(report.filing.id) {
                             QuarterRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
                                 .footnoteTip(reportTip(summary))
                         }
                     }
                     ForEach(page.periodicReports, id: \.filing.id) { report in
-                        FilingRowLink(filingID: report.filing.id) {
+                        filingLink(report.filing.id) {
                             PeriodicRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
                                 .footnoteTip(
                                     page.quarterReport == nil && report.filing.id == page.periodicReports.first?.filing.id
@@ -106,7 +111,7 @@ struct CompanyPageView: View {
             ForEach(Array(page.months.enumerated()), id: \.element.id) { index, month in
                 Section {
                     ForEach(month.filings) { filing in
-                        FilingRowLink(filingID: filing.id) {
+                        filingLink(filing.id) {
                             FilingRow(filing: filing, dataAsOf: page.dataAsOf, secondLine: secondLine(filing))
                         }
                     }
@@ -136,10 +141,31 @@ struct CompanyPageView: View {
         }
     }
 
-    private var readerActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) { actionButtons }.fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 0) { actionButtons }
+    private func filingLink<Label: View>(_ id: String, @ViewBuilder label: () -> Label) -> some View {
+        FilingRowLink(filingID: id, label: label)
+            .accessibilityFocused($focusedFiling, equals: id)
+            .task(id: requestedFocus) {
+                guard requestedFocus == id else { return }
+                focusedFiling = id
+                requestedFocus = nil
+            }
+            #if os(macOS)
+            .tag(id)
+            #endif
+    }
+
+    private func readerActions(_ proxy: ScrollViewProxy) -> some View {
+        FlowLayout(spacing: 16, lineSpacing: 2) {
+            actionButtons
+            if let first = page.quarterReport?.filing.id ?? page.periodicReports.first?.filing.id ?? page.months.first?.filings.first?.id {
+                Button {
+                    proxy.scrollTo(first, anchor: .top)
+                    if voiceOverEnabled { requestedFocus = first }
+                } label: {
+                    actionLabel(language("공시 목록", "Browse filings"), symbol: "list.bullet")
+                }
+                .accessibilityIdentifier("browse-filings")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(.plain)
@@ -194,9 +220,12 @@ struct CompanyPageView: View {
     /// subtitle instead. In the guide's preview the title is drawn here too, above it.
     @ViewBuilder private var header: some View {
         #if os(iOS)
-        if drawsTitleInList {
-            Text(words: name)
+        if drawsTitleInList || typeSize.isAccessibilitySize {
+            Text(verbatim: name)
                 .font(.largeTitle.bold())
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("company-heading")
                 .foregroundStyle(Theme.ink)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
