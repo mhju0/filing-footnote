@@ -50,7 +50,7 @@
           original and sharing beside the title. The first amount is still visible.
         </p>
         <p>
-          The comparisons below use the same November 19 review edition, 375 × 812-point phone, standard
+          The first six comparisons use the same November 19 review edition, 375 × 812-point phone, standard
           Large text and light appearance. Each pair shows the same language and reading position. Tap an
           image to inspect the screen.
         </p>
@@ -288,6 +288,45 @@
             </figure>
           </div>
         </details>
+        <details>
+          <summary>Accessibility XL · read the full company name</summary>
+          <div class="comparison">
+            <figure>
+              <div class="phoneframe">
+                <h4>Before</h4>
+                <a href="images/dec3-company-large-before.webp"
+                  ><img
+                    loading="lazy"
+                    width="750"
+                    height="1625"
+                    src="images/dec3-company-large-before.webp"
+                    alt="In the first large-text revision the system navigation title reads Samsung Ele… above the filing controls."
+                /></a>
+              </div>
+              <figcaption>
+                In the first large-text revision the system navigation title reads Samsung Ele… above the
+                filing controls.
+              </figcaption>
+            </figure>
+            <figure>
+              <div class="phoneframe">
+                <h4>After</h4>
+                <a href="images/dec3-company-large-after.webp"
+                  ><img
+                    loading="lazy"
+                    width="750"
+                    height="1625"
+                    src="images/dec3-company-large-after.webp"
+                    alt="The final layout wraps Samsung Electronics onto two lines. The action buttons sit lower. Both images use the test fixture at Accessibility XL."
+                /></a>
+              </div>
+              <figcaption>
+                The final layout wraps Samsung Electronics onto two lines. The action buttons sit lower.
+                Both images use the test fixture at Accessibility XL.
+              </figcaption>
+            </figure>
+          </div>
+        </details>
         <details open>
           <summary>What it takes on the mini</summary>
           <table class="screen-table">
@@ -403,7 +442,12 @@
           <a href="images/dec3-ipad.webp">Dividend filing on iPad portrait</a> The accessibility fixture has
           different values from the reviewed edition. Its Korean quarter screen shows how the amount, period
           and currency grow at Accessibility XL.
-          <a href="images/dec3-quarter-large-type.webp">Korean quarter at Accessibility XL</a>
+          <a href="images/dec3-quarter-large-type.webp">Korean quarter at Accessibility XL</a> The native
+          Accessibility XL checks covered the company, dividend, annual and quarterly filing, and both
+          figure pages in Korean and English. After a contrast-audit timeout, the company screen passed
+          separately in both languages. Apple’s audit still flagged the large company heading. The test
+          reads the complete issuer name from the pixels inside its bounds before accepting that specific
+          finding.
         </p>
         <p>
           These observations describe simulator tasks. The
