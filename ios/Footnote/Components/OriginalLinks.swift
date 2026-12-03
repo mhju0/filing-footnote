@@ -72,7 +72,7 @@ struct ExternalLinkRow: View {
                             .font(.body)
                             .foregroundStyle(Theme.pine)
                         if showsNetworkNote {
-                            Text(words: networkNote(for: url))
+                            Text(words: Self.networkNote(for: url, language))
                                 .font(.footnote)
                                 .foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -92,9 +92,81 @@ struct ExternalLinkRow: View {
         }
     }
 
-    private func networkNote(for url: URL) -> String {
+    static func networkNote(for url: URL, _ language: Language) -> String {
         let connection = language("인터넷 연결이 필요해요", "Needs an internet connection")
         guard let host = url.host else { return connection }
         return host + Copy.dot + connection
+    }
+}
+
+/// Placed outside the combined accessibility header so each action remains independently focusable.
+struct SourceActions<Action: View>: View {
+    @Environment(\.language) private var language
+    @Environment(\.openURL) private var openURL
+    let regulator: Regulator
+    let url: URL
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            FlowLayout(spacing: 22, lineSpacing: 2) {
+                Button { openURL(url) } label: {
+                    Label {
+                        Text(words: language("\(regulator.rawValue) 원문", "\(regulator.rawValue) original"))
+                    } icon: {
+                        Image(systemName: "arrow.up.right.square")
+                    }
+                    .frame(minHeight: Theme.minTarget)
+                }
+                .accessibilityHint(language("인터넷 연결이 필요해요", "Needs an internet connection"))
+                .accessibilityAddTraits(.isLink)
+                .accessibilityIdentifier("open-original")
+                action
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.pine)
+            .buttonStyle(.plain)
+            Text(words: ExternalLinkRow.networkNote(for: url, language))
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .headerRow()
+        .listRowSeparator(.hidden)
+    }
+}
+
+struct CopyFigureButton: View {
+    @Environment(\.language) private var language
+    @State private var copied = false
+    let citation: String
+
+    var body: some View {
+        Button {
+            #if os(macOS)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(citation, forType: .string)
+            #else
+            UIPasteboard.general.string = citation
+            #endif
+            copied = true
+            AccessibilityNotification.Announcement(language("복사했어요", "Figure copied")).post()
+        } label: {
+            Label {
+                Text(words: copied ? language("복사했어요", "Figure copied") : language("수치 복사", "Copy figure"))
+            } icon: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            }
+            .frame(minHeight: Theme.minTarget)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Theme.pine)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("copy-figure")
+        .task(id: copied) {
+            guard copied else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            copied = false
+        }
     }
 }

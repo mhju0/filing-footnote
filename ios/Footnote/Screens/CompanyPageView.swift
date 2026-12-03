@@ -51,7 +51,7 @@ struct CompanyPageView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            list.launchScroll(proxy)
+            list(proxy).launchScroll(proxy)
         }
         .groupedScreen()
         .navigationTitle(name)
@@ -69,11 +69,11 @@ struct CompanyPageView: View {
         }
     }
 
-    private var list: some View {
+    private func list(_ proxy: ScrollViewProxy) -> some View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
-            if !drawsTitleInList { readerActions }
+            if !drawsTitleInList { readerActions(proxy) }
             if let summary {
                 CompanySummaryCard(
                     summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
@@ -136,10 +136,15 @@ struct CompanyPageView: View {
         }
     }
 
-    private var readerActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) { actionButtons }.fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 0) { actionButtons }
+    private func readerActions(_ proxy: ScrollViewProxy) -> some View {
+        FlowLayout(spacing: 16, lineSpacing: 2) {
+            actionButtons
+            if let first = page.quarterReport?.filing.id ?? page.periodicReports.first?.filing.id ?? page.months.first?.filings.first?.id {
+                Button { proxy.scrollTo(first, anchor: .top) } label: {
+                    actionLabel(language("공시 목록", "Browse filings"), symbol: "list.bullet")
+                }
+                .accessibilityIdentifier("browse-filings")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(.plain)

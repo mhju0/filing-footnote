@@ -123,6 +123,10 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(samsung.isHittable)
         let page = identified("company-page", in: app)
         XCTAssertTrue(page.exists)
+        let browse = app.buttons["browse-filings"]
+        XCTAssertTrue(browse.isHittable)
+        browse.tap()
+        XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
 
         let annualRow = identified(Self.annual, in: app)
         reveal(annualRow, in: app, column: page)
@@ -142,6 +146,12 @@ final class CoreFlowUITests: XCTestCase {
         result.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(result.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-original"].isHittable)
+        XCTAssertTrue(app.buttons["share-citation"].isHittable)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Dividend source on iPad portrait"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     enum Lang { case ko, en }
@@ -160,6 +170,10 @@ final class CoreFlowUITests: XCTestCase {
         company.tap()
 
         // An event filing, its sentences and its original.
+        let browse = app.buttons["browse-filings"]
+        XCTAssertTrue(browse.isHittable)
+        browse.tap()
+        XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
         let filingRow = identified(Self.dividend, in: app)
         reveal(filingRow, in: app, column: identified("company-page", in: app))
         filingRow.tap()
@@ -168,7 +182,7 @@ final class CoreFlowUITests: XCTestCase {
         reveal(original, in: app)
         XCTAssertTrue(original.isHittable)
         XCTAssertGreaterThanOrEqual(original.frame.height, 44)
-        XCTAssertTrue(original.label.contains(ko ? "DART에서 원문 보기" : "Open the original on DART"), original.label)
+        XCTAssertTrue(original.label.contains(ko ? "DART 원문" : "DART original"), original.label)
         goBack(from: "filing-page", in: app)
 
         // The annual report, then a figure and its earlier years.

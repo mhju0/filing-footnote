@@ -21,7 +21,7 @@ struct AnnualReportView: View {
 
     private var list: some View {
         List {
-            PageHeader(filing: page.filing, dataAsOf: page.dataAsOf)
+            PageHeader(filing: page.filing, dataAsOf: page.dataAsOf, company: page.company, source: page.source)
             summary
             if let year = page.fiscalYear, !page.rows.isEmpty {
                 Section {
@@ -54,7 +54,7 @@ struct AnnualReportView: View {
                 }
                 .id(PageScroll.numbers)
             }
-            SourceSection(source: page.source, filing: page.filing, company: page.company)
+            Section { FilingDetailsRow(source: page.source) }
             GlossaryLinkSection(store: store, category: page.filing.category)
             PageEndMarker()
         }

@@ -13,16 +13,16 @@ struct CompaniesView: View {
 
     var body: some View {
         List {
-            // What the app does and the data date, before any control (2026-11-26 review,
-            // issue 7).
-            Text(words: Copy.appIntro(store.meta.dataAsOf, language))
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .secondaryCaption()
-                .headerRow()
-                .listRowSeparator(.hidden)
-                .accessibilityIdentifier("app-intro")
+            if !CompanySearch(query).isActive {
+                Text(words: Copy.appIntro(store.meta.dataAsOf, language))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .secondaryCaption()
+                    .headerRow()
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("app-intro")
+            }
             CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true) { company in
                 NavigationLink(value: Route.company(company.id)) {
                     CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
@@ -194,7 +194,7 @@ private struct DirectoryMatchSections: View {
                         FilingRow(
                             filing: filing, dataAsOf: store.meta.dataAsOf,
                             companyName: store.company(id: filing.companyID).map { Titles.name(of: $0, language: language) },
-                            secondLine: store.firstSummaryLine(filingID: filing.id, language: language))
+                            dateStyle: .full, secondLine: store.firstSummaryLine(filingID: filing.id, language: language))
                     }
                 }
             } header: {

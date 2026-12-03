@@ -65,6 +65,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                arguments: ["-FootnoteSources", "open"]),
         Screen(name: "annual", route: "filing=\(samsung)|\(annual)", swipes: 3),
         Screen(name: "quarter", route: "filing=\(samsung)|\(samsungQuarter)"),
+        Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
         Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
         Screen(name: "year-compare", route: "yearcompare=\(samsung)|revenue|2025"),

@@ -36,8 +36,19 @@ final class FilingPagesUITests: XCTestCase {
     @MainActor func testEventFilingShowsNumbersInReviewStateAndOpensTheOriginal() throws {
         let app = try launch("filing=\(Self.samsung)|\(Self.disposal)")
         XCTAssertTrue(app.descendants(matching: .any)["filing-page"].waitForExistence(timeout: 10))
-        // No approved summary for this filing: board 19's in-review state.
-        XCTAssertTrue(element("요약을 확인하고 있어요", in: app).exists)
+        let original = app.buttons["open-original"]
+        XCTAssertTrue(original.isHittable)
+        XCTAssertGreaterThanOrEqual(original.frame.height, 44)
+
+        original.tap()
+        // The in-app Safari view (SFSafariViewController) covers the page.
+        let safari = app.otherElements["TopBrowserBar"].firstMatch
+        let done = app.buttons["Done"].firstMatch
+        let shown = safari.waitForExistence(timeout: 10) || done.waitForExistence(timeout: 5)
+        XCTAssertTrue(shown, "the original did not open in the in-app Safari view")
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "완료", "Close", "닫기"])).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
         XCTAssertTrue(element("공시의 숫자", in: app).exists)
         XCTAssertTrue(element("처분 주식 수, 4,690주", in: app).exists)
         // An amount shows shortened; VoiceOver reads the exact value, and a tap shows it.
@@ -49,28 +60,16 @@ final class FilingPagesUITests: XCTestCase {
         amount.tap()
         XCTAssertTrue(app.staticTexts["정확한 값 11억 3,498만원"].waitForExistence(timeout: 2))
 
-        let original = app.buttons["open-original"]
-        reveal(original, in: app)
-        XCTAssertTrue(original.isHittable)
-        XCTAssertGreaterThanOrEqual(original.frame.height, 44)
-
+        let review = element("요약을 확인하고 있어요", in: app)
+        reveal(review, in: app)
+        XCTAssertTrue(review.isHittable)
         let details = app.descendants(matching: .any)["source-details"].firstMatch
-        XCTAssertTrue(details.exists)
-        XCTAssertLessThan(original.frame.minY, details.frame.minY)
         let receipt = element("접수번호, 20261029000539", in: app)
         XCTAssertFalse(receipt.exists)
         reveal(details, in: app)
         details.tap()
         reveal(receipt, in: app)
         XCTAssertTrue(receipt.exists)
-        if !original.isHittable { app.swipeDown() }
-        XCTAssertTrue(original.isHittable)
-        original.tap()
-        // The in-app Safari view (SFSafariViewController) covers the page.
-        let safari = app.otherElements["TopBrowserBar"].firstMatch
-        let done = app.buttons["Done"].firstMatch
-        let shown = safari.waitForExistence(timeout: 10) || done.waitForExistence(timeout: 5)
-        XCTAssertTrue(shown, "the original did not open in the in-app Safari view")
     }
 
     @MainActor func testApprovedSummaryShowsWithTheHowWrittenNote() throws {

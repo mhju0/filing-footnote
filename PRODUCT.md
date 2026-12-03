@@ -71,6 +71,10 @@ guessing. It explains; it does not advise or trade.
   A company shortcut opens its latest filing or the specific notice it names. Directory search accepts company
   names or tickers with a filing topic, periodic report forms, and receipt numbers.
   Readers can share a filing's title, issuer, filed date, regulator, receipt and official URL.
+- Readers can jump from a company header to its filing list. Filing pages identify the issuer
+  beside the filing date and link to the regulator. An annual or quarterly figure can be copied
+  with its exact amount, reported unit, reporting dates, accounting basis and document source.
+  About shows how many filings in the edition have at least one approved explanation in each language.
 - Comparisons: same company, metric, currency, basis and period end; no percentage when
   the baseline is zero or negative; cross-company comparisons use ratios and percentages
   only, never currency conversion, with a caveat about differing accounting standards

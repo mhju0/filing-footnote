@@ -177,6 +177,35 @@ struct CopyTests {
         }
     }
 
+    @Test func figureCitationsKeepTheReportedAmountPeriodAndOriginal() throws {
+        let store = try BundleStore(contentsOf: fixtureURL)
+        func check(_ figure: some CitableFigure, companyID: String, filingID: String, restated: Bool) throws {
+            let company = try #require(store.company(id: companyID))
+            let filing = try #require(store.filing(id: filingID))
+            for language in Language.allCases {
+                let citation = Copy.figureCitation(figure, company: company, filing: filing, restated: restated, language)
+                #expect(citation.contains(Titles.name(of: company, language: language)))
+                #expect(citation.contains(figure.metric.name(language)))
+                let unit = switch figure.unit {
+                case "USD_PER_SHARE": language("USD/주", "USD per share")
+                case "KRW_PER_SHARE": language("KRW/주", "KRW per share")
+                default: figure.unit
+                }
+                #expect(citation.split(separator: "\n").contains(Substring(Formatting.number(figure.value) + " " + unit)))
+                #expect(citation.contains(Formatting.fullDate(figure.periodStart, language: language)))
+                #expect(citation.contains(Formatting.fullDate(figure.periodEnd, language: language)))
+                #expect(citation.hasSuffix(filing.sourceURL))
+                if restated { #expect(citation.contains(PageCopy.restatedTag(language))) }
+            }
+        }
+        for figure in store.figures {
+            try check(figure, companyID: figure.companyID, filingID: figure.filingID, restated: figure.isRestated)
+        }
+        for figure in store.quarterFigures {
+            try check(figure, companyID: figure.companyID, filingID: figure.filingID, restated: false)
+        }
+    }
+
     /// Data date and preview copy approved in D91.
     @Test func dataFooterAndPreviewNote() throws {
         let date = try #require(CivilDate(iso: "2026-11-20"))

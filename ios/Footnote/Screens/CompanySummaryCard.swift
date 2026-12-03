@@ -72,10 +72,10 @@ struct CompanySummaryCard: View {
     @ViewBuilder private var year: some View {
         switch summary.year {
         case .figures(let figures):
-            if let row = figures.rows.first, row.current != nil, case .year(let fiscalYear) = figures.span {
+            if let row = figures.rows.first, row.current != nil, case .year = figures.span {
                 // The tip goes on the label, as on the report rows (CompanyPageView).
                 link(.year) {
-                    YearHero(figures: figures, row: row, fiscalYear: fiscalYear)
+                    YearHero(figures: figures, row: row)
                         .footnoteTip(tip, anchor: Self.tipAnchor, arrowEdge: Self.tipEdge)
                 }
                 .accessibilityIdentifier("summary-year")
@@ -181,7 +181,6 @@ private struct YearHero: View {
     @Environment(\.language) private var language
     let figures: AnswerFigures
     let row: AnswerFigureRow
-    let fiscalYear: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -224,7 +223,8 @@ private struct YearHero: View {
     }
 
     private var contextParts: [String] {
-        var parts = [row.metric.name(language), PageCopy.fiscalYear(fiscalYear, language)]
+        var parts = [row.metric.name(language), Formatting.period(figures.period.start, figures.period.end, language: language)]
+        if let amount = row.current { parts.append(PageCopy.unitName(amount.unit, language)) }
         if let basis = PageCopy.basisName(figures.basis, language) { parts.append(basis) }
         return parts
     }

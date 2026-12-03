@@ -96,7 +96,7 @@ extension PageCopy {
     static func quarterSpoken(_ row: QuarterFigureRow, currency: String, _ language: Language) -> String {
         let current = row.current
         let exactValue = exact(current.value, unit: current.unit, currency: current.currency ?? currency, language)
-        var parts = [row.metric.name(language), exactValue]
+        var parts = [row.metric.name(language), exactValue, Copy.figurePeriodAndUnit(current, language)]
         switch row.comparison {
         case .result(let change):
             parts.append(Formatting.percentChangeSpoken(change.percentChange, language: language))

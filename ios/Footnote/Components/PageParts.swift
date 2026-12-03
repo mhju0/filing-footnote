@@ -7,9 +7,28 @@ struct PageHeader: View {
     @Environment(\.language) private var language
     let filing: Filing
     let dataAsOf: CivilDate
+    let company: Company
+    let source: SourceDetails
 
     var body: some View {
+        header
+        if let url = source.url {
+            SourceActions(regulator: company.regulator, url: url) {
+                ShareLink(item: Copy.filingCitation(filing, company: company, source: source, url: url, language)) {
+                    Text(words: language("출처 공유", "Share citation"))
+                        .frame(minHeight: Theme.minTarget)
+                }
+                .accessibilityIdentifier("share-citation")
+            }
+        }
+    }
+
+    private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Text(words: Titles.name(of: company, language: language))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
             FlowLayout(spacing: 6, lineSpacing: 4) {
                 TagView(text: filing.category.label(language), kind: .category, symbol: filing.category.symbol)
                 if filing.isCorrected {
@@ -44,7 +63,7 @@ struct PageHeader: View {
     }
 
     private var spoken: String {
-        var parts = [FilingRow.spoken(filing, dataAsOf: dataAsOf, companyName: nil, language)]
+        var parts = [FilingRow.spoken(filing, dataAsOf: dataAsOf, companyName: Titles.name(of: company, language: language), language)]
         if filing.isCorrected { parts.append(PageCopy.corrected(language)) }
         return parts.joined(separator: ", ")
     }
@@ -331,21 +350,30 @@ struct SourceSection: View {
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("share-citation")
             }
-            DisclosureGroup {
-                FactRow(label: PageCopy.form(language), value: source.form)
-                FactRow(label: PageCopy.receiptNumber(source.regulator, language), value: source.receiptNumber,
-                        spellsOutValue: true)
-            } label: {
-                Text(words: language("공시 정보", "Filing details"))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: Theme.minTarget, alignment: .leading)
-            }
-            .rowDisclosure()
-            .tint(Theme.pine)
-            .listRowBackground(Theme.surface)
-            .accessibilityIdentifier("source-details")
+            FilingDetailsRow(source: source)
         } header: {
             SectionTitle(PageCopy.original(language))
         }
+    }
+}
+
+struct FilingDetailsRow: View {
+    @Environment(\.language) private var language
+    let source: SourceDetails
+
+    var body: some View {
+        DisclosureGroup {
+            FactRow(label: PageCopy.form(language), value: source.form)
+            FactRow(label: PageCopy.receiptNumber(source.regulator, language), value: source.receiptNumber,
+                    spellsOutValue: true)
+        } label: {
+            Text(words: language("공시 정보", "Filing details"))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: Theme.minTarget, alignment: .leading)
+        }
+        .rowDisclosure()
+        .tint(Theme.pine)
+        .listRowBackground(Theme.surface)
+        .accessibilityIdentifier("source-details")
     }
 }

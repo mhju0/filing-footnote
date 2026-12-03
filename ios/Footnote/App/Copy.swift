@@ -15,6 +15,19 @@ extension Language {
     var other: Language { self == .ko ? .en : .ko }
 }
 
+/// Annual and quarterly rows both retain the filed decimal and its reporting interval.
+protocol CitableFigure {
+    var metric: ReportedMetric { get }
+    var value: Decimal { get }
+    var unit: String { get }
+    var periodStart: CivilDate { get }
+    var periodEnd: CivilDate { get }
+    var basis: String { get }
+}
+
+extension Figure: CitableFigure {}
+extension QuarterFigure: CitableFigure {}
+
 /// Copy that depends on data. The approved wording is board 19 (state copy) and board 14
 /// (company page); every string has a Korean and an English form.
 enum Copy {
@@ -34,6 +47,24 @@ enum Copy {
         let date = filedOn(source.filedOn, language).replacingOccurrences(of: noBreak, with: " ")
         let regulator = source.regulator == .dart ? "DART" : "SEC"
         return [name + dot + title, date + dot + regulator + " " + source.receiptNumber, url.absoluteString]
+            .joined(separator: "\n")
+    }
+
+    static func figurePeriodAndUnit(_ figure: some CitableFigure, _ language: Language) -> String {
+        Formatting.period(figure.periodStart, figure.periodEnd, language: language)
+            + dot + PageCopy.unitName(figure.unit, language)
+    }
+
+    static func figureCitation(_ figure: some CitableFigure, company: Company, filing: Filing,
+                               restated: Bool = false, _ language: Language) -> String {
+        let amount = Formatting.number(figure.value) + " " + figure.unit.replacingOccurrences(
+            of: "_PER_SHARE", with: language("/주", " per share"))
+        let period = Formatting.fullDate(figure.periodStart, language: language) + " – "
+            + Formatting.fullDate(figure.periodEnd, language: language)
+        var context = [period, PageCopy.basisName(figure.basis, language) ?? figure.basis]
+        if restated { context.append(PageCopy.restatedTag(language)) }
+        return [Titles.name(of: company, language: language) + dot + figure.metric.name(language),
+                amount, context.joined(separator: dot), PageCopy.source(filing, language), filing.sourceURL]
             .joined(separator: "\n")
     }
 

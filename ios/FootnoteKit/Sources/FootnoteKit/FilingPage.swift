@@ -1,9 +1,7 @@
 import Foundation
 
 /// What an event filing's page shows, derived from a bundle (DESIGN.md, Screens; board 12A).
-/// The order is sentences, then numbers, then the original; results, dividend and buyback
-/// filings put their numbers first (D126). Every list is already capped and ordered, so the
-/// view only lays it out.
+/// Results, dividend and buyback filings put their numbers above the sentences (D126).
 public struct FilingPage: Sendable {
     /// DESIGN.md: up to six numbers per filing page.
     public static let maxNumbers = 6
