@@ -177,6 +177,12 @@ struct CopyTests {
         }
     }
 
+    @Test func citationsDistinguishConsolidationBases() {
+        for language in Language.allCases {
+            #expect(Copy.citationBasis("consolidated", language) != Copy.citationBasis("consolidated_entity_total", language))
+        }
+    }
+
     @Test func figureCitationsKeepTheReportedAmountPeriodAndOriginal() throws {
         let store = try BundleStore(contentsOf: fixtureURL)
         func check(_ figure: some CitableFigure, companyID: String, filingID: String, restated: Bool) throws {

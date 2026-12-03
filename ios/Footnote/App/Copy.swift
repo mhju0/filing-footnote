@@ -55,13 +55,20 @@ enum Copy {
             + dot + PageCopy.unitName(figure.unit, language)
     }
 
+    static func citationBasis(_ basis: String, _ language: Language) -> String {
+        if basis == "consolidated_entity_total" {
+            return language("연결 기준(기업 전체)", "Consolidated (entity total)")
+        }
+        return PageCopy.basisName(basis, language) ?? basis
+    }
+
     static func figureCitation(_ figure: some CitableFigure, company: Company, filing: Filing,
                                restated: Bool = false, _ language: Language) -> String {
         let amount = Formatting.number(figure.value) + " " + figure.unit.replacingOccurrences(
             of: "_PER_SHARE", with: language("/주", " per share"))
         let period = Formatting.fullDate(figure.periodStart, language: language) + " – "
             + Formatting.fullDate(figure.periodEnd, language: language)
-        var context = [period, PageCopy.basisName(figure.basis, language) ?? figure.basis]
+        var context = [period, citationBasis(figure.basis, language)]
         if restated { context.append(PageCopy.restatedTag(language)) }
         return [Titles.name(of: company, language: language) + dot + figure.metric.name(language),
                 amount, context.joined(separator: dot), PageCopy.source(filing, language), filing.sourceURL]

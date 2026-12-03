@@ -16,7 +16,8 @@ struct PageHeader: View {
             SourceActions(regulator: company.regulator, url: url) {
                 ShareLink(item: Copy.filingCitation(filing, company: company, source: source, url: url, language)) {
                     Text(words: language("출처 공유", "Share citation"))
-                        .frame(minHeight: Theme.minTarget)
+                        .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("share-citation")
             }

@@ -117,6 +117,7 @@ struct SourceActions<Action: View>: View {
                         Image(systemName: "arrow.up.right.square")
                     }
                     .frame(minHeight: Theme.minTarget)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityHint(language("인터넷 연결이 필요해요", "Needs an internet connection"))
                 .accessibilityAddTraits(.isLink)
@@ -158,6 +159,7 @@ struct CopyFigureButton: View {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
             }
             .frame(minHeight: Theme.minTarget)
+            .contentShape(Rectangle())
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Theme.pine)
