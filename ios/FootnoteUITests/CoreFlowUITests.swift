@@ -37,10 +37,11 @@ final class CoreFlowUITests: XCTestCase {
         guard speechTrail.last?.contains("Browse filings") == true else {
             return XCTFail("VoiceOver did not reach Browse filings: \(speechTrail)")
         }
-        app.doubleTap()
+        app.buttons["browse-filings"].doubleTap()
         let quarter = identified("dart:20261116000111", in: app)
         guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
-            return XCTFail("The filing shortcut did not scroll to the quarter.")
+            let heard = try voiceOver.currentSpeech().utterance
+            return XCTFail("VoiceOver after activation: \(heard). \(app.debugDescription)")
         }
         // The speech service can return only the first utterance fragment. The
         // filing title and start of its revenue distinguish this row from the summary.

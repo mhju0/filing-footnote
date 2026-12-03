@@ -48,7 +48,7 @@ column shows the newest event filing of the company or of 소식 / News, never a
 
 - SF system fonts only. Numbers use tabular figures.
 - Layout floor is iPhone mini (375 pt wide). Targets are at least 44 pt.
-- Korean wraps only between words (`keep-all` behaviour).
+- Korean normally wraps between words (`keep-all` behaviour). At accessibility sizes the company heading keeps the reader’s font size. An issuer name wider than the column may wrap between Hangul syllables so the full legal name remains visible.
 - Direction is a ▲ or ▼ glyph plus a word ("▲ 6.4% 늘었어요", "▼ 3.45% 줄었어요"), in the
   text colour, never colour alone (D106, replacing the G1 sign-and-word rule). No change
   shows no glyph ("0.00% 변동 없어요"). VoiceOver reads words, not the glyph: "증가" /
