@@ -39,10 +39,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
 
         @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
-            guard let readyButton else {
+            if readyButton == nil && readyRow == nil {
                 return app.navigationBars.firstMatch.waitForExistence(timeout: 10)
             }
-            var elements = [app.buttons[readyButton]]
+            var elements = readyButton.map { [app.buttons[$0]] } ?? []
             if let readyRow { elements.append(app.descendants(matching: .any)[readyRow].firstMatch) }
             let expectations = elements.map {
                 XCTNSPredicateExpectation(
@@ -65,7 +65,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                arguments: ["-FootnoteSources", "open"]),
         Screen(name: "annual", route: "filing=\(samsung)|\(annual)", swipes: 3),
         Screen(name: "quarter", route: "filing=\(samsung)|\(samsungQuarter)"),
-        Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue"),
+        Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue",
+               readyRow: "quarter-figure-change"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
         Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
         Screen(name: "year-compare", route: "yearcompare=\(samsung)|revenue|2025"),
@@ -266,7 +267,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
         let lastRefusal = "refusal_incompatible_comparison"
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
-        let usesLegacyFilters = screen.readyButton == nil
+        let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
         let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
         let guideTail = screen.guidePage.map { page in
             if language == "ko" { return page == 1 ? "읽을 수 있어요" : "조언을 하지 않아요" }
