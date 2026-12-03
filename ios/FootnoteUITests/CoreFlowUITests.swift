@@ -14,7 +14,7 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor func testCoreFlowKorean() throws { try coreFlow(.ko) }
     @MainActor func testCoreFlowEnglish() throws { try coreFlow(.en) }
 
-    @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() throws {
+    @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("Requires the VoiceOver testing service.") }
         AuditFixture.prepareDevice(for: self)
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
@@ -30,14 +30,16 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(quarter.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let expected = quarter.label.filter { $0.isLetter || $0.isNumber }.lowercased()
         XCTAssertFalse(expected.isEmpty)
-        var speech = ""
-        let focused = NSPredicate { _, _ in
-            speech = (try? voiceOver.currentSpeech().utterance) ?? ""
-            return speech.filter { $0.isLetter || $0.isNumber }.lowercased().contains(expected)
+        let deadline = ContinuousClock.now + .seconds(5)
+        var speech = try voiceOver.currentSpeech().utterance
+        func matches(_ speech: String) -> Bool {
+            speech.filter { $0.isLetter || $0.isNumber }.lowercased().contains(expected)
         }
-        let moved = XCTNSPredicateExpectation(predicate: focused, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed,
-                       "Expected \(quarter.label), heard \(speech)")
+        while !matches(speech) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            speech = try voiceOver.currentSpeech().utterance
+        }
+        XCTAssertTrue(matches(speech), "Expected \(quarter.label), heard \(speech)")
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
 
