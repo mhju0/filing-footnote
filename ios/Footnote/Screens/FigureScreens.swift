@@ -71,10 +71,7 @@ struct FigureView: View {
                     BigValue(text: headline)
                     if current.isRestated { TagView(text: PageCopy.restatedTag(language), kind: .corrected) }
                 }
-                Text(words: Copy.figurePeriodAndUnit(current, language))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                FigurePeriodCaption(figure: current)
                 if exact != headline {
                     UnbrokenNumbers(text: PageCopy.exactAmount(exact, language))
                         .font(.subheadline)

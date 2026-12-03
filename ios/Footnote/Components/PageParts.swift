@@ -378,3 +378,26 @@ struct FilingDetailsRow: View {
         .accessibilityIdentifier("source-details")
     }
 }
+
+/// Keeps the period and unit together while allowing each its own line at larger sizes.
+struct FigurePeriodCaption<Figure: CitableFigure>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.language) private var language
+    let figure: Figure
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: Formatting.period(figure.periodStart, figure.periodEnd, language: language))
+                    Text(verbatim: PageCopy.unitName(figure.unit, language))
+                }
+            } else {
+                Text(words: Copy.figurePeriodAndUnit(figure, language))
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.muted)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}

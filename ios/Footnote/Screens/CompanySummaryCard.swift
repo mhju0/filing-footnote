@@ -189,7 +189,7 @@ private struct YearHero: View {
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(contextParts, id: \.self) { part in
-                            Text(words: part)
+                            Text(verbatim: part)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -197,9 +197,8 @@ private struct YearHero: View {
                     PhraseFlow(phrases: SummarySource.phrases(contextParts))
                 }
             }
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
-                .secondaryCaption()
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
             if let current = row.current {
                 let headline = AskCopy.shortened(current, language)
                 let exact = AskCopy.exact(current, language)

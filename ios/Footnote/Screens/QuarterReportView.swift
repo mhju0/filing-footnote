@@ -238,10 +238,7 @@ struct QuarterFigureView: View {
             let headline = PageCopy.shortened(row.current, currency: page.currency, language)
             let exact = exactValue(row.current)
             BigValue(text: headline)
-            Text(words: Copy.figurePeriodAndUnit(row.current, language))
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            FigurePeriodCaption(figure: row.current)
             if exact != headline {
                 UnbrokenNumbers(text: PageCopy.exactAmount(exact, language))
                     .font(.subheadline)
