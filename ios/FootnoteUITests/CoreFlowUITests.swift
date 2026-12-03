@@ -14,6 +14,28 @@ final class CoreFlowUITests: XCTestCase {
     @MainActor func testCoreFlowKorean() throws { try coreFlow(.ko) }
     @MainActor func testCoreFlowEnglish() throws { try coreFlow(.en) }
 
+    @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("Requires the VoiceOver testing service.") }
+        AuditFixture.prepareDevice(for: self)
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
+                                      bundle: try AuditFixture.glossaryBundle(for: self))
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        let wasEnabled = voiceOver.isEnabled
+        if !wasEnabled { try voiceOver.enable() }
+        defer { if !wasEnabled { try? voiceOver.disable() } }
+        let browse = app.buttons["browse-filings"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        browse.tap()
+        if try voiceOver.currentSpeech().utterance.contains("Browse filings") {
+            app.doubleTap()
+        }
+        let quarter = identified("dart:20261116000111", in: app)
+        XCTAssertTrue(quarter.isHittable)
+        let speech = try voiceOver.currentSpeech().utterance
+        XCTAssertTrue(speech.contains("2026") && speech.localizedCaseInsensitiveContains("report"), speech)
+        XCTAssertFalse(identified("quarter-page", in: app).exists)
+    }
+
     @MainActor func testCompanyMarketAndSortControls() throws {
         // Landscape on iPad, like every other test here: the search field's dismiss button
         // differs in the portrait overlay, and the orientation was whatever the test before left.

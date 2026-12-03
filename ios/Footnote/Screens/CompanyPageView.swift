@@ -12,6 +12,9 @@ struct CompanyPageView: View {
     @Environment(\.filingSelection) private var selection
     @Environment(\.navigate) private var navigate
     @Environment(FollowedCompanies.self) private var following
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @AccessibilityFocusState(for: .voiceOver) private var focusedFiling: String?
+    @State private var requestedFocus: String?
     @Environment(\.drawsTitleInList) private var drawsTitleInList
     private struct NoticeList: Identifiable {
         var notice: Notice?
@@ -86,13 +89,13 @@ struct CompanyPageView: View {
                     if let report = page.quarterReport {
                         // The tip goes on the label: a wrapper outside the row would hide
                         // its selection tag on the Mac and shrink its button on iPad.
-                        FilingRowLink(filingID: report.filing.id) {
+                        filingLink(report.filing.id) {
                             QuarterRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
                                 .footnoteTip(reportTip(summary))
                         }
                     }
                     ForEach(page.periodicReports, id: \.filing.id) { report in
-                        FilingRowLink(filingID: report.filing.id) {
+                        filingLink(report.filing.id) {
                             PeriodicRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
                                 .footnoteTip(
                                     page.quarterReport == nil && report.filing.id == page.periodicReports.first?.filing.id
@@ -106,7 +109,7 @@ struct CompanyPageView: View {
             ForEach(Array(page.months.enumerated()), id: \.element.id) { index, month in
                 Section {
                     ForEach(month.filings) { filing in
-                        FilingRowLink(filingID: filing.id) {
+                        filingLink(filing.id) {
                             FilingRow(filing: filing, dataAsOf: page.dataAsOf, secondLine: secondLine(filing))
                         }
                     }
@@ -136,11 +139,24 @@ struct CompanyPageView: View {
         }
     }
 
+    private func filingLink<Label: View>(_ id: String, @ViewBuilder label: () -> Label) -> some View {
+        FilingRowLink(filingID: id, label: label)
+            .accessibilityFocused($focusedFiling, equals: id)
+            .task(id: requestedFocus) {
+                guard requestedFocus == id else { return }
+                focusedFiling = id
+                requestedFocus = nil
+            }
+    }
+
     private func readerActions(_ proxy: ScrollViewProxy) -> some View {
         FlowLayout(spacing: 16, lineSpacing: 2) {
             actionButtons
             if let first = page.quarterReport?.filing.id ?? page.periodicReports.first?.filing.id ?? page.months.first?.filings.first?.id {
-                Button { proxy.scrollTo(first, anchor: .top) } label: {
+                Button {
+                    proxy.scrollTo(first, anchor: .top)
+                    if voiceOverEnabled { requestedFocus = first }
+                } label: {
                     actionLabel(language("공시 목록", "Browse filings"), symbol: "list.bullet")
                 }
                 .accessibilityIdentifier("browse-filings")
