@@ -178,13 +178,25 @@ struct BalancedText: View {
 /// The hero: the year's revenue rounded, the exact amount under it, the change from the
 /// year before with its glyph, and the report it comes from.
 private struct YearHero: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.language) private var language
     let figures: AnswerFigures
     let row: AnswerFigureRow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PhraseFlow(phrases: SummarySource.phrases(contextParts))
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(contextParts, id: \.self) { part in
+                            Text(words: part)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                } else {
+                    PhraseFlow(phrases: SummarySource.phrases(contextParts))
+                }
+            }
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .secondaryCaption()
