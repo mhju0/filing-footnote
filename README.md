@@ -12,41 +12,31 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** the release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
+**Status:** a personal project. It is not on the App Store. The release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
 section can share a citation with its date, regulator identifier and official link.
+An About screen, opened from the end of the glossary, from the note under every summary and from the Mac app menu, explains how a summary is made, where the data comes from and which refusal reasons the app can give ([D130]).
 
 ## Screenshots
 
-Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved.
+Taken on 2026-11-30 in the iPhone simulator, from a preview bundle: real filings, with only the summaries the owner has approved.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/iphone-company-summary-ko.png" alt="Samsung Electronics' company page in Korean. A summary card shows 2025 revenue rounded, the exact amount below it, the change from the year before and the source report, then the latest quarter's revenue, operating income and net income against the same quarter a year earlier."></td>
-<td width="50%"><img src="docs/screenshots/iphone-company-summary-en.png" alt="The same company page in English: revenue of 333.61 trillion won for fiscal 2025, up 10.88 percent from the year before, then the July to September quarter."></td>
+<td width="33%"><img src="docs/screenshots/iphone-results-ko-20261130.png" alt="Hyundai Motor's preliminary results filing in Korean. Revenue, operating income, net income and net income attributable to owners for July to September 2026, each with the same quarter a year earlier and the percentage change."></td>
+<td width="33%"><img src="docs/screenshots/iphone-results-en-20261130.png" alt="The same preliminary results filing in English."></td>
+<td width="33%"><img src="docs/screenshots/iphone-questions-ko-20261130.png" alt="Hyundai Motor's company page in Korean with six fixed questions to ask about the company, followed by its periodic reports."></td>
 </tr>
 <tr>
-<td>Company page with the summary card, Korean</td>
-<td>The same page in English</td>
+<td>Filing figures against the same quarter last year, Korean</td>
+<td>The same filing in English</td>
+<td>Fixed questions on a company page</td>
 </tr>
 </table>
 
-<table>
-<tr>
-<td width="33%"><img src="docs/screenshots/iphone-filing-source-sentences-ko.png" alt="Hyundai Motor's treasury share disposal filing in Korean. Under each summary line the source sentence disclosure is open and quotes the filing's own Korean sentence."></td>
-<td width="33%"><img src="docs/screenshots/iphone-glossary-ko.png" alt="The Korean glossary: a search field, frequently used terms such as revenue, operating income and earnings per share, then terms in Korean alphabetical order with a section index."></td>
-<td width="33%"><img src="docs/screenshots/iphone-first-run-guide-ko.png" alt="Page three of the first-run guide in Korean, showing a live, scaled-down Kia company page above a short explanation of what the company page holds."></td>
-</tr>
-<tr>
-<td>Filing page, source&nbsp;sentences&nbsp;open</td>
-<td>Glossary</td>
-<td>First-run guide, page 3 of 4</td>
-</tr>
-</table>
-
-![The Mac app in dark appearance with three columns: the company list by market, Hyundai Motor's company page with its summary card and six fixed questions, and a filing with its source sentences open](docs/screenshots/mac-filing-source-sentences-ko-dark.png)
+Earlier captures from 2026-11-26, taken before the first-run guide went to two pages ([D128]) and before a source sentence opened from the summary line itself ([D129]): [company page, Korean](docs/screenshots/iphone-company-summary-ko.png), [company page, English](docs/screenshots/iphone-company-summary-en.png), [glossary](docs/screenshots/iphone-glossary-ko.png) and the [Mac app](docs/screenshots/mac-filing-source-sentences-ko-dark.png).
 
 Older screens (2026-11-20, development bundle) are in [docs/screenshots/footnote/](docs/screenshots/footnote/). A [walkthrough video](https://github.com/mhju0/filing-footnote/releases/tag/walkthrough-2026-11-20) (2&nbsp;min&nbsp;23&nbsp;s) was recorded on 2026-11-20, before the summary card, source sentences and first-run guide were&nbsp;added.
 
@@ -146,7 +136,7 @@ Run the accessibility audits on a freshly booted simulator; a long run on one si
 
 ## Current numbers
 
-Measured on 2026-11-29 at commit `f71cf30` (`main`).
+Measured on 2026-12-03 at commit `f664d2b` (`main`), unless a row says it was measured at `f71cf30` on 2026-11-29.
 
 | Number | Value | Source |
 |---|---|---|
@@ -155,13 +145,13 @@ Measured on 2026-11-29 at commit `f71cf30` (`main`).
 | Approved&nbsp;summaries | 234 Korean–English pairs over 194 filings: 204 written by the model, 30 from templates; 1,332&nbsp;lines | `backend/data/summaries/approved.jsonl` |
 | Approved&nbsp;lines&nbsp;with&nbsp;a&nbsp;digit | 7, each a year, round or form name the filing uses | `approved.jsonl`; D111 |
 | Left&nbsp;out&nbsp;by&nbsp;the&nbsp;owner | 6 event filings; 5 sections of 4 annual reports, whose filings and figures still ship | `excluded_filings.jsonl` ([D109], [D113]); `excluded_sections.jsonl` ([D114]) |
-| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl` |
-| Faithfulness&nbsp;eval | see the table above, rerun at this commit | `make faithfulness-eval` |
-| Backend&nbsp;offline&nbsp;tests | 1,901 passed, 56&nbsp;skipped | `scripts/check.sh` (`make test`) |
-| FootnoteKit&nbsp;tests | 196 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
-| App&nbsp;unit&nbsp;tests | 74 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
-| UI&nbsp;test&nbsp;methods | 42 | counted in `ios/FootnoteUITests/`; not run for this count |
-| Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift` |
+| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl`. Measured at `f71cf30` on 2026-11-29; the release export was not re-run |
+| Faithfulness&nbsp;eval | see the table above; rerun on 2026-12-03 with the same numbers | `make faithfulness-eval` |
+| Backend&nbsp;offline&nbsp;tests | 1,954 passed, 57&nbsp;skipped | `scripts/check.sh` (`make test`) |
+| FootnoteKit&nbsp;tests | 203 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
+| App&nbsp;unit&nbsp;tests | 90 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
+| UI&nbsp;test&nbsp;methods | 49 | counted in `ios/FootnoteUITests/`; not run for this count |
+| Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift`. Measured at `f71cf30` on 2026-11-29; the audit was not re-run |
 | Comparison&nbsp;cases | 112 | `contracts/comparison-cases.json` |
 | Groq&nbsp;limits&nbsp;in&nbsp;code | 768 output tokens per call; 7,000 DART source characters | `summaries.py` `_MAX_TOKENS`; `model.py` `MAX_SOURCE_CHARS` |
 
@@ -229,3 +219,6 @@ No license is granted for use, copying, modification, or distribution of this co
 [D112]: docs/DECISIONS.md#d112--neutrality-guard-follow-up-to-d111-outlook-forms-plant-labels-judgement-words--2026-11-28
 [D113]: docs/DECISIONS.md#d113--round-4-approvals-and-five-event-filings-left-out-of-the-release--2026-11-29-accepted
 [D114]: docs/DECISIONS.md#d114--owner-excluded-annual-report-sections--2026-11-29-accepted
+[D128]: docs/DECISIONS.md#d128--a-two-page-first-run-guide--2026-11-29-accepted
+[D129]: docs/DECISIONS.md#d129--lighter-source-rows-the-sentence-opens-its-source--2026-11-29-accepted
+[D130]: docs/DECISIONS.md#d130--an-about-screen-how-a-summary-is-made-the-data-and-the-refusal-reasons--2026-11-29-accepted
