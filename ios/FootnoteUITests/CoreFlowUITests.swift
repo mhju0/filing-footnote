@@ -32,7 +32,10 @@ final class CoreFlowUITests: XCTestCase {
         let quarter = identified("dart:20261116000111", in: app)
         XCTAssertTrue(quarter.isHittable)
         let speech = try voiceOver.currentSpeech().utterance
-        XCTAssertTrue(speech.contains("2026") && speech.localizedCaseInsensitiveContains("report"), speech)
+        let expected = quarter.label.filter { $0.isLetter || $0.isNumber }.lowercased()
+        let spoken = speech.filter { $0.isLetter || $0.isNumber }.lowercased()
+        XCTAssertFalse(expected.isEmpty)
+        XCTAssertTrue(spoken.contains(expected), "Expected \(quarter.label), heard \(speech)")
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
 
