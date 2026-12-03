@@ -26,16 +26,18 @@ final class CoreFlowUITests: XCTestCase {
         let browse = app.buttons["browse-filings"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         browse.tap()
-        if try voiceOver.currentSpeech().utterance.contains("Browse filings") {
-            app.doubleTap()
-        }
         let quarter = identified("dart:20261116000111", in: app)
-        XCTAssertTrue(quarter.isHittable)
-        let speech = try voiceOver.currentSpeech().utterance
+        XCTAssertTrue(quarter.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let expected = quarter.label.filter { $0.isLetter || $0.isNumber }.lowercased()
-        let spoken = speech.filter { $0.isLetter || $0.isNumber }.lowercased()
         XCTAssertFalse(expected.isEmpty)
-        XCTAssertTrue(spoken.contains(expected), "Expected \(quarter.label), heard \(speech)")
+        var speech = ""
+        let focused = NSPredicate { _, _ in
+            speech = (try? voiceOver.currentSpeech().utterance) ?? ""
+            return speech.filter { $0.isLetter || $0.isNumber }.lowercased().contains(expected)
+        }
+        let moved = XCTNSPredicateExpectation(predicate: focused, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed,
+                       "Expected \(quarter.label), heard \(speech)")
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
 
