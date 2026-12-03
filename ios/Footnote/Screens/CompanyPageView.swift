@@ -7,6 +7,7 @@ import TipKit
 /// every filing on DART or SEC.
 struct CompanyPageView: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
@@ -57,11 +58,12 @@ struct CompanyPageView: View {
             list(proxy).launchScroll(proxy)
         }
         .groupedScreen()
-        .navigationTitle(name)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle(typeSize.isAccessibilitySize ? "" : name)
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
         .toolbar(drawsTitleInList ? .hidden : .automatic, for: .navigationBar)
         #else
+        .navigationTitle(name)
         .navigationSubtitle(Copy.companySubtitle(page.company, dataAsOf: page.dataAsOf, language))
         #endif
         .languageToolbar()
@@ -218,9 +220,11 @@ struct CompanyPageView: View {
     /// subtitle instead. In the guide's preview the title is drawn here too, above it.
     @ViewBuilder private var header: some View {
         #if os(iOS)
-        if drawsTitleInList {
+        if drawsTitleInList || typeSize.isAccessibilitySize {
             Text(words: name)
                 .font(.largeTitle.bold())
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(Theme.ink)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
