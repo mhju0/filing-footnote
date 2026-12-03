@@ -26,8 +26,13 @@ final class CoreFlowUITests: XCTestCase {
         let browse = app.buttons["browse-filings"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         browse.tap()
+        let shortcutSpeech = try voiceOver.currentSpeech().utterance
+        XCTAssertTrue(shortcutSpeech.contains("Browse filings"), shortcutSpeech)
+        browse.doubleTap()
         let quarter = identified("dart:20261116000111", in: app)
-        XCTAssertTrue(quarter.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            return XCTFail("The filing shortcut did not scroll to the quarter.")
+        }
         let expected = quarter.label.filter { $0.isLetter || $0.isNumber }.lowercased()
         XCTAssertFalse(expected.isEmpty)
         let deadline = ContinuousClock.now + .seconds(5)
