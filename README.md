@@ -48,6 +48,10 @@ Taken on 2026-11-30 in the iPhone simulator, from a preview bundle: real filings
 
 The second row was taken on 2026-12-03 at commit f664d2b in the iPhone simulator, from a preview bundle with filings up to 2026-11-19.
 
+<img src="docs/screenshots/mac-filing-summary-ko-dark-20261203.png" alt="The Mac app in Korean, dark mode: the company list on the left, Samsung Electronics' company page in the middle, and on the right its August 21, 2026 share buyback decision with the filing's figures (shares, amount, period, board date) and three approved summary lines." width="720">
+
+The Mac app on 2026-12-03, from the same bundle. That bundle predates source sentences, so they are not shown here; the earlier Mac capture below shows them.
+
 Earlier captures from 2026-11-26, taken before the first-run guide went to two pages ([D128]) and before a source sentence opened from the summary line itself ([D129]): [company page, Korean](docs/screenshots/iphone-company-summary-ko.png), [company page, English](docs/screenshots/iphone-company-summary-en.png), [glossary](docs/screenshots/iphone-glossary-ko.png) and the [Mac app](docs/screenshots/mac-filing-source-sentences-ko-dark.png).
 
 Older screens (2026-11-20, development bundle) are in [docs/screenshots/footnote/](docs/screenshots/footnote/). A [walkthrough video](https://github.com/mhju0/filing-footnote/releases/tag/walkthrough-2026-11-20) (2&nbsp;min&nbsp;23&nbsp;s) was recorded on 2026-11-20, before the summary card, source sentences and first-run guide were&nbsp;added.
