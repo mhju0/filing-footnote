@@ -12,15 +12,16 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** the release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
+**Status:** a personal project. It is not on the App Store. The release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
 section can share a citation with its date, regulator identifier and official link.
+An About screen, opened from the end of the glossary, from the note under every summary and from the Mac app menu, explains how a summary is made, where the data comes from and which refusal reasons the app can give ([D130]).
 
 ## Screenshots
 
-Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved.
+Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from a preview bundle: real filings, with only the summaries the owner has approved. These images have not been retaken since. Two screens have changed in the app: the first-run guide now has two pages ([D128]) and a source sentence opens from the summary line itself, with a "Show all sources" control in the header ([D129]).
 
 <table>
 <tr>
@@ -42,7 +43,7 @@ Taken on 2026-11-26 on the iPhone 17 simulator (iOS 26.5) and the Mac app, from 
 <tr>
 <td>Filing page, source&nbsp;sentences&nbsp;open</td>
 <td>Glossary</td>
-<td>First-run guide, page 3 of 4</td>
+<td>First-run guide, page 3 of 4 (the guide is now two pages)</td>
 </tr>
 </table>
 
@@ -146,7 +147,7 @@ Run the accessibility audits on a freshly booted simulator; a long run on one si
 
 ## Current numbers
 
-Measured on 2026-11-29 at commit `f71cf30` (`main`).
+Measured on 2026-12-03 at commit `f664d2b` (`main`), unless a row says it was measured at `f71cf30` on 2026-11-29.
 
 | Number | Value | Source |
 |---|---|---|
@@ -155,13 +156,13 @@ Measured on 2026-11-29 at commit `f71cf30` (`main`).
 | Approved&nbsp;summaries | 234 Korean–English pairs over 194 filings: 204 written by the model, 30 from templates; 1,332&nbsp;lines | `backend/data/summaries/approved.jsonl` |
 | Approved&nbsp;lines&nbsp;with&nbsp;a&nbsp;digit | 7, each a year, round or form name the filing uses | `approved.jsonl`; D111 |
 | Left&nbsp;out&nbsp;by&nbsp;the&nbsp;owner | 6 event filings; 5 sections of 4 annual reports, whose filings and figures still ship | `excluded_filings.jsonl` ([D109], [D113]); `excluded_sections.jsonl` ([D114]) |
-| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl` |
-| Faithfulness&nbsp;eval | see the table above, rerun at this commit | `make faithfulness-eval` |
-| Backend&nbsp;offline&nbsp;tests | 1,901 passed, 56&nbsp;skipped | `scripts/check.sh` (`make test`) |
-| FootnoteKit&nbsp;tests | 196 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
-| App&nbsp;unit&nbsp;tests | 74 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
-| UI&nbsp;test&nbsp;methods | 42 | counted in `ios/FootnoteUITests/`; not run for this count |
-| Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift` |
+| Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl`. Measured at `f71cf30` on 2026-11-29; the release export was not re-run |
+| Faithfulness&nbsp;eval | see the table above; rerun on 2026-12-03 with the same numbers | `make faithfulness-eval` |
+| Backend&nbsp;offline&nbsp;tests | 1,954 passed, 57&nbsp;skipped | `scripts/check.sh` (`make test`) |
+| FootnoteKit&nbsp;tests | 203 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
+| App&nbsp;unit&nbsp;tests | 90 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
+| UI&nbsp;test&nbsp;methods | 49 | counted in `ios/FootnoteUITests/`; not run for this count |
+| Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift`. Measured at `f71cf30` on 2026-11-29; the audit was not re-run |
 | Comparison&nbsp;cases | 112 | `contracts/comparison-cases.json` |
 | Groq&nbsp;limits&nbsp;in&nbsp;code | 768 output tokens per call; 7,000 DART source characters | `summaries.py` `_MAX_TOKENS`; `model.py` `MAX_SOURCE_CHARS` |
 
@@ -229,3 +230,6 @@ No license is granted for use, copying, modification, or distribution of this co
 [D112]: docs/DECISIONS.md#d112--neutrality-guard-follow-up-to-d111-outlook-forms-plant-labels-judgement-words--2026-11-28
 [D113]: docs/DECISIONS.md#d113--round-4-approvals-and-five-event-filings-left-out-of-the-release--2026-11-29-accepted
 [D114]: docs/DECISIONS.md#d114--owner-excluded-annual-report-sections--2026-11-29-accepted
+[D128]: docs/DECISIONS.md#d128--a-two-page-first-run-guide--2026-11-29-accepted
+[D129]: docs/DECISIONS.md#d129--lighter-source-rows-the-sentence-opens-its-source--2026-11-29-accepted
+[D130]: docs/DECISIONS.md#d130--an-about-screen-how-a-summary-is-made-the-data-and-the-refusal-reasons--2026-11-29-accepted
