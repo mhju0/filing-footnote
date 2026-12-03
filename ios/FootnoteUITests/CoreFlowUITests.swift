@@ -23,12 +23,19 @@ final class CoreFlowUITests: XCTestCase {
         defer { if !wasEnabled { try? voiceOver.disable() } }
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
                                       bundle: try AuditFixture.glossaryBundle(for: self))
-        var shortcutSpeech = try voiceOver.currentSpeech().utterance
-        for _ in 0..<30 where !shortcutSpeech.contains("Browse filings") {
-            shortcutSpeech = try voiceOver.moveForward().utterance
+        var speechTrail = [try voiceOver.currentSpeech().utterance]
+        // VoiceOver can restore its previous position partway down this company.
+        for forward in [false, true] {
+            for _ in 0..<70 {
+                if speechTrail.last?.contains("Browse filings") == true { break }
+                let next = try? (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
+                guard let next, next != speechTrail.last else { break }
+                speechTrail.append(next)
+            }
+            if speechTrail.last?.contains("Browse filings") == true { break }
         }
-        guard shortcutSpeech.contains("Browse filings") else {
-            return XCTFail("VoiceOver did not reach Browse filings. Last utterance: \(shortcutSpeech)")
+        guard speechTrail.last?.contains("Browse filings") == true else {
+            return XCTFail("VoiceOver did not reach Browse filings: \(speechTrail)")
         }
         app.doubleTap()
         let quarter = identified("dart:20261116000111", in: app)
