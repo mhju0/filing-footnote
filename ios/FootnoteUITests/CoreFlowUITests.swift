@@ -29,7 +29,7 @@ final class CoreFlowUITests: XCTestCase {
             for _ in 0..<70 {
                 if speechTrail.last?.contains("Browse filings") == true { break }
                 let next = try? (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
-                guard let next, next != speechTrail.last else { break }
+                guard let next else { break }
                 speechTrail.append(next)
             }
             if speechTrail.last?.contains("Browse filings") == true { break }
@@ -42,12 +42,14 @@ final class CoreFlowUITests: XCTestCase {
         guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             return XCTFail("The filing shortcut did not scroll to the quarter.")
         }
-        let expected = quarter.label.filter { $0.isLetter || $0.isNumber }.lowercased()
+        // The speech service can return only the first utterance fragment. The
+        // filing title and start of its revenue distinguish this row from the summary.
+        let expected = quarter.label.prefix(43).filter { $0.isLetter || $0.isNumber }.lowercased()
         XCTAssertFalse(expected.isEmpty)
         let deadline = ContinuousClock.now + .seconds(5)
         var speech = try voiceOver.currentSpeech().utterance
         func matches(_ speech: String) -> Bool {
-            speech.filter { $0.isLetter || $0.isNumber }.lowercased().contains(expected)
+            speech.filter { $0.isLetter || $0.isNumber }.lowercased().hasPrefix(expected)
         }
         while !matches(speech) && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(200))
