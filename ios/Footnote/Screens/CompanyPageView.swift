@@ -147,6 +147,9 @@ struct CompanyPageView: View {
                 focusedFiling = id
                 requestedFocus = nil
             }
+            #if os(macOS)
+            .tag(id)
+            #endif
     }
 
     private func readerActions(_ proxy: ScrollViewProxy) -> some View {
