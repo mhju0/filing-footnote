@@ -60,6 +60,12 @@ def _reviewed_event_receipts(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def is_reviewed_event_edition(model: str | None, prompt: str | None) -> bool:
+    return model == REVIEWED_EVENT_MODEL and prompt in _reviewed_event_receipts(
+        REVIEWED_EVENT_RECEIPTS
+    )
+
+
 def reviewed_event_prompt(
     filing_id: str,
     lang: str,
@@ -426,6 +432,7 @@ class SummaryRow:
     approved_sha256: str | None = None
     model: str | None = None
     prompt_version: str | None = None
+    lexicon_version: int | None = None
     approved_via: str | None = None
 
 
@@ -448,7 +455,7 @@ def reviewed_event_pair_input_sha256(
             row.prompt_version, row.approved_via, row.approved_sha256,
             template_category=template_category,
         )
-        if prompt is None:
+        if prompt is None or row.lexicon_version != lexicon_version:
             return None
         key = summary_input_sha256(
             source, REVIEWED_EVENT_MODEL, row.section, prompt, lexicon_version

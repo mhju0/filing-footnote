@@ -576,6 +576,7 @@ def _summary_row(row: Mapping[str, Any]) -> SummaryRow:
         review_state=row["review_state"], input_sha256=row["input_sha256"],
         approved_sha256=row.get("approved_sha256"),
         model=row.get("model"), prompt_version=row.get("prompt_version"),
+        lexicon_version=row.get("lexicon_version"),
         approved_via=row.get("approved_via"),
     )  # fmt: skip
 

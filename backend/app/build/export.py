@@ -121,6 +121,7 @@ from app.build.model import (
     approval_sha256,
     canonical_decimal,
     event_source_text,
+    is_reviewed_event_edition,
     latest_annual_ids,
     require_canonical,
     required_summaries,
@@ -260,6 +261,9 @@ def build_bundle(
     """Select, convert and verify every row; raise :class:`BuildError` on any problem.
     ``sources`` holds the faithfulness records the summary lines' source sentences come from;
     none means no line has one, which only a development build or a preview accepts."""
+    if is_reviewed_event_edition(options.llm_model, options.event_prompt_version):
+        raise BuildError(["reviewed event editions use per-pair receipts and cannot be set "
+                          "as the export's model and event prompt"])
     build = _Build(data, options, PinnedResponses(pinned_dirs))
     if sources is not None:
         build.faithfulness = sources
@@ -1226,9 +1230,10 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             not_approved += 1
             continue
         key = (summary.filing_id, summary.lang, summary.section)
-        current = reviewed.get((summary.filing_id, summary.section)) or current_input_sha256(
-            build, summary.filing_id, summary.section
-        )
+        if is_reviewed_event_edition(summary.model, summary.prompt_version):
+            current = reviewed.get((summary.filing_id, summary.section))
+        else:
+            current = current_input_sha256(build, summary.filing_id, summary.section)
         if summary.input_sha256 != current:
             # Approved for other source text, prompt, model or word lists: never shipped.
             stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")

@@ -209,6 +209,13 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
     assert any("both languages from the same reviewed edition" in p for p in problems)
     summaries.write_staged(path, mixed_rows)
     assert _run(bare, path, out, "--release") == 1
+    assert _run(bare, path, out, "--release", "--llm-model", "codex",
+                "--event-prompt-version", version) == 1
+    reviewed[0]["lexicon_version"] = lexicon + 1
+    summaries.write_staged(path, rows)
+    assert verify.approval_problems(shipped, rows, meta, filings)
+    assert _run(bare, path, out, "--release") == 1
+    reviewed[0]["lexicon_version"] = lexicon
     reviewed[0]["approved_via"] = "cli"
     assert verify.approval_problems(shipped, rows, meta)
     summaries.write_staged(path, rows)
