@@ -162,6 +162,7 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
                   and t.source_text is not None)
     rows = summaries.read_jsonl(path)
     reviewed = [row for row in rows if row["filing_id"] == target.filing_id]
+    original_en = next(row.copy() for row in reviewed if row["lang"] == "en")
     assert len(reviewed) == 2
     version = "codex-study-edition-2026-12-03"
     lexicon = load_lexicon().version
@@ -195,8 +196,19 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
         filings = {row["id"]: dict(row) for row in db.execute("SELECT * FROM filings")}
     assert verify.approval_problems(shipped, rows, meta, filings) == []
     if target.filing_id.startswith("dart:"):
-        filings[target.filing_id]["category"] = "unit_sales"
-        assert verify.approval_problems(shipped, rows, meta, filings)
+        changed = {**filings, target.filing_id: {**filings[target.filing_id],
+                                               "category": "unit_sales"}}
+        assert verify.approval_problems(shipped, rows, meta, changed)
+    mixed_rows = [original_en if row["filing_id"] == target.filing_id and row["lang"] == "en"
+                  else row for row in rows]
+    mixed_shipped = [dict(row) for row in shipped]
+    for row in mixed_shipped:
+        if row["filing_id"] == target.filing_id and row["lang"] == "en":
+            row["input_sha256"] = original_en["input_sha256"]
+    problems = verify.approval_problems(mixed_shipped, mixed_rows, meta, filings)
+    assert any("both languages from the same reviewed edition" in p for p in problems)
+    summaries.write_staged(path, mixed_rows)
+    assert _run(bare, path, out, "--release") == 1
     reviewed[0]["approved_via"] = "cli"
     assert verify.approval_problems(shipped, rows, meta)
     summaries.write_staged(path, rows)

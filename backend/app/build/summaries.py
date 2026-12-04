@@ -86,9 +86,8 @@ from app.build.model import (
     SummaryRow,
     annual_sections,
     annual_source_text,
-    approval_sha256,
     event_source_text,
-    reviewed_event_input_sha256,
+    reviewed_event_pair_input_sha256,
     section_prompt_version,
     summary_input_sha256,
 )
@@ -1071,28 +1070,6 @@ def _cached_keys(
     return {key for key, found in langs.items() if found >= set(LANGS)}
 
 
-def _has_reviewed_pair(
-    target: Target, reviewed: Mapping[tuple[str, str, str], SummaryRow]
-) -> bool:
-    inputs = set()
-    for lang in LANGS:
-        row = reviewed.get((target.filing_id, lang, target.section))
-        if row is None:
-            return False
-        key = reviewed_event_input_sha256(
-            row, target.source_text, load_lexicon().version,
-            template_category=template_category(target.filing_id.split(":", 1)[0], target.category),
-        )
-        if key is None or key != row.input_sha256:
-            return False
-        if row.approved_sha256 != approval_sha256(
-            key, lang, target.section, row.line1, row.line2, row.line3
-        ):
-            return False
-        inputs.add(key)
-    return len(inputs) == 1
-
-
 async def generate(
     client: LLMClient | None,
     targets: Sequence[Target],
@@ -1115,15 +1092,18 @@ async def generate(
     staged = read_jsonl(staged_path)
     approved = read_jsonl(approved_path)
     cached = _cached_keys(staged, approved, retry_withheld)
-    reviewed = {
-        _row_key(row): _summary_row(row)
-        for row in approved
-        if row.get("review_state") == "approved" and row.get("model") == REVIEWED_EVENT_MODEL
-    }
+    reviewed: dict[tuple[str, str], list[SummaryRow]] = defaultdict(list)
+    for row in approved:
+        if row.get("review_state") == "approved" and row.get("model") == REVIEWED_EVENT_MODEL:
+            reviewed[(row["filing_id"], row["section"])].append(_summary_row(row))
     rows = {_row_key(row): row for row in staged}
     result = GenerateResult()
     for target in targets:
-        if _has_reviewed_pair(target, reviewed):
+        reviewed_rows = reviewed.get((target.filing_id, target.section))
+        if reviewed_rows and reviewed_event_pair_input_sha256(
+            reviewed_rows, target.source_text, load_lexicon().version,
+            template_category=template_category(target.filing_id.split(":", 1)[0], target.category),
+        ):
             result.cached += 1
             if not dry_run:
                 stats.record("generate", "hit", target.filing_id, target.section,

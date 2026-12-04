@@ -72,6 +72,7 @@ from app.build.bundle import BUILD_META_COLUMNS, TABLES, content_sha256
 from app.build.model import (
     DECIMAL_VALUE_KINDS,
     EVENT_PROMPT_VERSION,
+    LANGS,
     SUMMARY_SECTIONS,
     THREE_LINE_SECTIONS,
     approval_sha256,
@@ -816,17 +817,12 @@ def read_approvals(path: Path) -> list[dict[str, Any]]:
 
 def _current_versions(
     row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
-    lexicon_version: int, table_category: bool,
+    lexicon_version: int, reviewed: str | None,
 ) -> tuple[str, str, int]:
     """The (model, prompt version, lexicon version) a current approval of ``section`` records:
     the template's or review edition's for an event, else this bundle's model and prompt."""
     if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
         return (TEMPLATE_MODEL, TEMPLATE_VERSION, lexicon_version)
-    reviewed = reviewed_event_prompt(
-        row["filing_id"], row["lang"], section, row.get("model"), row.get("prompt_version"),
-        row.get("approved_via"), row.get("approved_sha256"),
-        template_category=table_category,
-    )
     if reviewed is not None:
         return (row["model"], reviewed, lexicon_version)
     prompt = section_prompt_version(section, meta["prompt_version"], EVENT_PROMPT_VERSION)
@@ -855,6 +851,7 @@ def approval_problems(
         if len(rows) > 1
     ]
     lexicon = load_lexicon().version
+    reviewed_pairs: dict[tuple[str, str], list[tuple[str, str, str, str]]] = defaultdict(list)
     for s in summaries:
         rows = by_key.get((s["filing_id"], s["lang"], s["section"]), [])
         if len(rows) > 1:
@@ -872,11 +869,26 @@ def approval_problems(
         possible_template = bool(filing and template_category(
             s["filing_id"].split(":", 1)[0], filing["category"]
         ))
-        current = _current_versions(rows[0], s["section"], meta, lexicon, possible_template)
+        approval = rows[0]
+        reviewed = reviewed_event_prompt(
+            s["filing_id"], s["lang"], s["section"], approval.get("model"),
+            approval.get("prompt_version"), approval.get("approved_via"), bound,
+            template_category=possible_template,
+        )
+        current = _current_versions(approval, s["section"], meta, lexicon, reviewed)
         if recorded != current:
             problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} was approved "
                             f"for model, prompt and lexicon {recorded}, this build uses "
                             f"{current} (stale)")  # fmt: skip
+        elif reviewed is not None:
+            reviewed_pairs[(s["filing_id"], s["section"])].append(
+                (s["lang"], s["input_sha256"], reviewed, approval["approved_via"])
+            )
+    for (filing_id, section), pair in sorted(reviewed_pairs.items()):
+        if {row[0] for row in pair} != set(LANGS) or len({row[1:] for row in pair}) != 1:
+            problems.append(
+                f"{filing_id}: {section} must have both languages from the same reviewed edition"
+            )
     return problems
 
 

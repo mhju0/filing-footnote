@@ -429,21 +429,35 @@ class SummaryRow:
     approved_via: str | None = None
 
 
-def reviewed_event_input_sha256(
-    approved: SummaryRow, source: str | None, lexicon_version: int, *, template_category: bool
+def reviewed_event_pair_input_sha256(
+    rows: Sequence[SummaryRow], source: str | None, lexicon_version: int,
+    *, template_category: bool,
 ) -> str | None:
-    if source is None:
+    if source is None or len(rows) != len(LANGS) or {row.lang for row in rows} != set(LANGS):
         return None
-    prompt = reviewed_event_prompt(
-        approved.filing_id, approved.lang, approved.section, approved.model,
-        approved.prompt_version, approved.approved_via, approved.approved_sha256,
-        template_category=template_category,
-    )
-    if prompt is None:
+    first = rows[0]
+    if any(
+        (row.filing_id, row.section, row.prompt_version, row.approved_via)
+        != (first.filing_id, first.section, first.prompt_version, first.approved_via)
+        for row in rows[1:]
+    ):
         return None
-    return summary_input_sha256(
-        source, REVIEWED_EVENT_MODEL, approved.section, prompt, lexicon_version
-    )
+    for row in rows:
+        prompt = reviewed_event_prompt(
+            row.filing_id, row.lang, row.section, row.model,
+            row.prompt_version, row.approved_via, row.approved_sha256,
+            template_category=template_category,
+        )
+        if prompt is None:
+            return None
+        key = summary_input_sha256(
+            source, REVIEWED_EVENT_MODEL, row.section, prompt, lexicon_version
+        )
+        if row.input_sha256 != key or row.approved_sha256 != approval_sha256(
+            key, row.lang, row.section, row.line1, row.line2, row.line3
+        ):
+            return None
+    return first.input_sha256
 
 
 @dataclass(frozen=True)

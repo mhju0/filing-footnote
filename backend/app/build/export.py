@@ -107,6 +107,7 @@ from app.build.model import (
     FACT_VALUE_KINDS,
     LANGS,
     PROMPT_VERSION,
+    REVIEWED_EVENT_MODEL,
     SUMMARY_SECTIONS,
     AnnualFilingRow,
     BuildError,
@@ -123,7 +124,7 @@ from app.build.model import (
     latest_annual_ids,
     require_canonical,
     required_summaries,
-    reviewed_event_input_sha256,
+    reviewed_event_pair_input_sha256,
     summary_input_sha256,
 )
 from app.build.templates import event_summary_key, template_category
@@ -1155,23 +1156,13 @@ def _companies(build: _Build, companies: dict[tuple[str, str], CompanyRow]) -> l
     return rows
 
 
-def current_input_sha256(
-    build: _Build, filing_id: str, section: str, approved: SummaryRow | None = None
-) -> str | None:
+def current_input_sha256(build: _Build, filing_id: str, section: str) -> str | None:
     """The key a summary of this filing and section has now (the summary build's cache key,
     :func:`app.build.model.summary_input_sha256`, or the template's for a templated event,
     :func:`app.build.templates.event_summary_key`), or None when there is no source text."""
     if build.filing_kinds[filing_id] == "event":
         event = build.events[filing_id]
-        source = event_source_text(event)
-        if approved is not None:
-            reviewed_key = reviewed_event_input_sha256(
-                approved, source, load_lexicon().version,
-                template_category=template_category(event.regulator, event.category),
-            )
-            if reviewed_key is not None:
-                return reviewed_key
-        return event_summary_key(event, source, build.options.llm_model,
+        return event_summary_key(event, event_source_text(event), build.options.llm_model,
                                  build.options.event_prompt_version,
                                  load_lexicon().version)  # fmt: skip
     source = annual_source_text(build.annual[filing_id].filing, section)
@@ -1193,6 +1184,24 @@ def guard_source(build: _Build, filing_id: str, section: str) -> Source | None:
     return None if text is None else Source(filing.title, text)
 
 
+def _reviewed_event_keys(build: _Build) -> dict[tuple[str, str], str]:
+    reviewed: dict[tuple[str, str], list[SummaryRow]] = defaultdict(list)
+    for row in build.data.summaries:
+        if (row.model == REVIEWED_EVENT_MODEL and row.review_state == "approved"
+                and build.filing_kinds.get(row.filing_id) == "event"):
+            reviewed[(row.filing_id, row.section)].append(row)
+    keys = {}
+    for pair, rows in reviewed.items():
+        event = build.events[pair[0]]
+        key = reviewed_event_pair_input_sha256(
+            rows, event_source_text(event), load_lexicon().version,
+            template_category=template_category(event.regulator, event.category),
+        )
+        if key is not None:
+            keys[pair] = key
+    return keys
+
+
 def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     names = {row[0]: [row[3], row[4]] for row in company_rows}
     left_out = _owner_excluded_sections(build)
@@ -1201,6 +1210,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     not_approved = 0
     stale: list[str] = []
     unbound: list[str] = []
+    reviewed = _reviewed_event_keys(build)
     for summary in sorted(
         build.data.summaries, key=lambda s: (s.filing_id, s.lang, s.section, s.review_state)
     ):
@@ -1216,8 +1226,10 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             not_approved += 1
             continue
         key = (summary.filing_id, summary.lang, summary.section)
-        if summary.input_sha256 != current_input_sha256(build, summary.filing_id,
-                                                        summary.section, summary):  # fmt: skip
+        current = reviewed.get((summary.filing_id, summary.section)) or current_input_sha256(
+            build, summary.filing_id, summary.section
+        )
+        if summary.input_sha256 != current:
             # Approved for other source text, prompt, model or word lists: never shipped.
             stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
             continue
