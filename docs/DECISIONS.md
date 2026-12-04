@@ -2841,3 +2841,43 @@ Filing matches show their full date. The company header jumps to its existing li
 reports and events. Event filings show the issuer and offer the original and citation beside
 the title. Annual and quarterly figures can be copied with their exact reporting interval
 and source. About counts filings with approved explanations separately for each language. [ADR 0011](adr/0011-reading-and-citing-a-figure.md)
+
+## D134 · Faithfulness lexicon 2: paraphrases the December study edition exposed · 2026-12-05
+
+The aligner flagged eight lines of the owner-approved December study edition as unsupported
+(D97). Seven are true paraphrases whose words the lexicon did not tie together; the eighth
+(Alphabet's "different interest rates and maturities") summarises a notes table and no
+lexicon can fairly support it. It stays flagged and needs wording or the owner's `accept`.
+No approved wording changed, and nothing was accepted.
+
+- **Entries added** to `contracts/faithfulness-lexicon.json` (class `term`, so each only
+  counts toward a line's overlap and a missing one makes the line partly, never unsupported):
+  `term.provisional` (잠정, 가마감 / preliminary, provisional, tentative; 잠정 was not a
+  concept before, so this is new and the owner may veto it), `term.increase` and
+  `term.decrease` (증가, 늘었 ... / 감소, 줄었 ... and the English verbs the direction check
+  already knows), `term.change` (변경, 변동, 바뀔 / change), `term.same_month` (동월 /
+  same month) and `term.community_chest_of_korea` (사회복지공동모금회 / Community Chest of
+  Korea, its official English name). The last one is one entry so the "Korea" inside the
+  English name is not read as the place.
+- **D램 is a sign.** A Korean form must be pure Hangul and an English form folds to a bare
+  "d", so `D램` (DRAM) goes in `signs`, the only route without a code change. The product
+  check stays strict: a DRAM line over a NAND-only source is still unsupported (tested).
+- **Not added.** `같은 달` cannot be a Korean form: the scanner refuses a match across a
+  space when one part is a single syllable (이 중 동일 must not become 중동). Changing that
+  is a code change and needs a new aligner version. Rivals are unchanged: increase and
+  decrease are not rivals, so a flipped direction still caps a line at partly (D97).
+- **Version.** The aligner stays `f3-2026-11-26` and the faithfulness lexicon `version` goes
+  from 1 to 2 (records carry it). A new aligner version would fail `verify --preview` on the
+  owner-approved `study.sqlite` and the export golden, because `build_meta.aligner_version`
+  must equal the running one (checked: `aligner_version 'f3-2026-11-26' is not 'f4-test'`),
+  and that bundle is not rebuilt. `ReleaseGate.current()` matches on aligner version only, so
+  a record made under lexicon 1 still counts as current: **a release must rerun
+  `make faithfulness` first.** The eval pin changed with this entry: of the 73 lines, the two
+  faithful lgchem lines (줄었지만 / 늘었다고) are now supported; the unsupported row, its
+  precision 14/14 and recall 14/24 are unchanged; flagged precision 20/26 → 20/24, and on the
+  test split 6/12 → 6/10. D97's earlier figures stay as written.
+- **Result** on the 126 approved lines of the study edition (supported / partly / unsupported):
+  70 / 48 / 8 before, 75 / 49 / 2 after; no line got worse. Samsung EN 1, Kia KO 3 and EN 3,
+  Hyundai KO 2 and EN 2, and SK hynix EN 1 are no longer unsupported (Samsung EN 1, Hyundai
+  2 and SK hynix EN 1 are partly, which does not block under the default policy). The two
+  Alphabet lines remain.

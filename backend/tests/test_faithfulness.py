@@ -99,6 +99,61 @@ def test_a_term_inside_a_compound_and_a_hanja_country() -> None:
     assert ids == ["place.japan", "term.special", "term.dividend"]
 
 
+def test_equivalences_added_for_the_december_study_edition() -> None:
+    """D134: each pair resolves to one id in either language."""
+    lexicon = f.load_lexicon()
+
+    def ids(text: str) -> list[str]:
+        return [term for term, _, _ in f.scan_terms(text, lexicon)]
+
+    assert ids("D램") == ids("디램") == ids("DRAM") == ["product.dram"]
+    assert ids("미국 D램 팹") == ["place.us", "product.dram"]
+    # The English name is one entry, so its Korea is not read as the place.
+    assert ids("사회복지공동모금회") == ids("Community Chest of Korea")
+    assert ids("Community Chest of Korea") == ["term.community_chest_of_korea"]
+    assert ids("Korea and the Community Chest of Korea") == [
+        "place.korea", "term.community_chest_of_korea"]  # fmt: skip
+    assert ids("잠정치") == ids("가마감수치") == ids("preliminary") == ids("provisional")
+    assert ids("preliminary") == ["term.provisional"]
+    assert ids("감소") == ids("줄었다") == ids("decrease") == ids("fell") == ["term.decrease"]
+    assert ids("증가") == ids("늘었다") == ids("increase") == ids("rose") == ["term.increase"]
+    assert ids("전년 동월") == ["term.same_month"] == ids("same month")
+    assert ids("변경") == ids("변동") == ids("바뀔") == ids("change") == ["term.change"]
+    assert ids("동월") == ids("same month")
+
+
+def test_the_dram_sign_does_not_loosen_the_product_check() -> None:
+    source = "Filing text:\n당사는 오하이오주에 D램 생산공장을 추진한 사실이 없습니다."
+    lines = {"en": ["The company said it has not decided on a DRAM plant in Ohio."]}
+    assert verdicts(lines, source)["en"] != [f.UNSUPPORTED]
+    other = "Filing text:\n당사는 오하이오주에 낸드 생산공장을 추진한 사실이 없습니다."
+    assert verdicts(lines, other)["en"] == [f.UNSUPPORTED]  # NAND is not DRAM
+
+
+def test_a_provisional_caveat_is_supported_by_the_filing_wording() -> None:
+    source = ("Filing text:\n※ 동 정보는 잠정치로서 향후 확정치와는 다를 수 있음.\n"
+              "※ 상기 내용은 가마감수치로 변경될 수 있음.")  # fmt: skip
+    lines = {"ko": ["회사는 잠정 수치가 바뀔 수 있다고 밝혔어요."],
+             "en": ["The company said the preliminary figures may change."]}  # fmt: skip
+    assert verdicts(lines, source) == {"ko": [f.SUPPORTED], "en": [f.SUPPORTED]}
+
+
+def test_a_year_on_year_decrease_in_other_words_is_not_dropped() -> None:
+    source = "Filing text:\n- '26년 11월 전 세계 시장서 총 331,494대 판매, 전년 동월 대비 5.9% 감소"
+    lines = {"ko": ["회사는 전 세계 시장 판매 대수가 줄었다고 밝혔어요."],
+             "en": ["The company said worldwide sales fell from the same month a year earlier."]}  # fmt: skip
+    assert verdicts(lines, source)["ko"] == [f.SUPPORTED]
+    flipped = {"ko": ["회사는 전 세계 판매가 전년 동월 대비 늘었다고 밝혔어요."]}
+    assert verdicts(flipped, source)["ko"] != [f.SUPPORTED]  # direction still matters
+
+
+def test_the_donation_recipient_is_the_same_organization_in_both_languages() -> None:
+    source = "Filing text:\n1. 제목 사회복지공동모금회 연말성금 출연"
+    lines = {"ko": ["회사는 사회복지공동모금회에 연말성금을 출연하기로 했어요."],
+             "en": ["The company disclosed a year-end donation to the Community Chest of Korea."]}  # fmt: skip
+    assert verdicts(lines, source)["en"] != [f.UNSUPPORTED]
+
+
 def test_an_acronym_the_source_spells_out_is_supported() -> None:
     source = ("Filing text:\nEach Global Note will be payable to Cede & Co., as nominee of The "
               "Depository Trust Company.")  # fmt: skip
@@ -446,11 +501,12 @@ def test_accept_writes_one_entry_per_line(tmp_path) -> None:
 
 
 def test_the_eval_reproduces_the_recorded_numbers() -> None:
-    """The numbers in D97 and the case study. Change them only with a new aligner version."""
+    """The numbers of D97 as updated by D134 (lexicon 2). Change them only with a new aligner
+    version or a new version of contracts/faithfulness-lexicon.json."""
     result = f.run_eval()
     assert len(result.pairs) == 73
     assert result.confusion() == {
-        "supported": {"supported": 39, "partly": 6, "unsupported": 0},
+        "supported": {"supported": 41, "partly": 4, "unsupported": 0},
         "partly": {"supported": 3, "partly": 1, "unsupported": 0},
         "unsupported": {"supported": 5, "partly": 5, "unsupported": 14},
     }
@@ -459,5 +515,5 @@ def test_the_eval_reproduces_the_recorded_numbers() -> None:
     assert result.subset(split="dev").precision_recall(unsupported) == (10, 10, 15)
     assert result.subset(split="test").precision_recall(unsupported) == (4, 4, 9)
     flagged = frozenset({f.PARTLY, f.UNSUPPORTED})
-    assert result.precision_recall(flagged) == (20, 26, 28)
-    assert result.subset(split="test").precision_recall(flagged) == (6, 12, 11)
+    assert result.precision_recall(flagged) == (20, 24, 28)
+    assert result.subset(split="test").precision_recall(flagged) == (6, 10, 11)

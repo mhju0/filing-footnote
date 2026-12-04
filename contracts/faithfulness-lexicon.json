@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "Terms the faithfulness check (app.build.faithfulness) resolves to one id in either language, so a Korean line can be checked against English source text and the reverse. A place or product a summary line names must appear in its source text under the same id; a term only counts toward the line's overlap. Words under ignore contain a form but mean something else (부산물 is a by-product, not Busan) and are skipped; a form under ambiguous has a second common meaning (인도 is India and delivery), so the check notes it instead of blocking on it when the source is in the other language. Terms in one rivals group exclude each other: a line that says cancel where its source sentence says dispose names a different action. Signs map currency signs and the Hanja place abbreviations of Korean headlines (美, 中) to their entry. D97.",
+  "version": 2,
+  "description": "Terms the faithfulness check (app.build.faithfulness) resolves to one id in either language, so a Korean line can be checked against English source text and the reverse. A place or product a summary line names must appear in its source text under the same id; a term only counts toward the line's overlap. Words under ignore contain a form but mean something else (부산물 is a by-product, not Busan) and are skipped; a form under ambiguous has a second common meaning (인도 is India and delivery), so the check notes it instead of blocking on it when the source is in the other language. Terms in one rivals group exclude each other: a line that says cancel where its source sentence says dispose names a different action. Signs map currency signs, the Hanja place abbreviations of Korean headlines (美, 中) and a mixed Latin-Hangul form (D램, which no Korean form can hold) to their entry. D97, D134.",
   "classes": {
     "place": "strict",
     "product": "strict",
@@ -10,7 +10,7 @@
   "ignore": ["부산물", "인도일", "인도받", "인도하", "인도한", "인도할", "인도된", "인도조건", "인도기준", "인도시점", "인도장소", "제약조건", "제약사항", "대전환", "이사장"],
   "ambiguous": ["인도"],
   "rivals": [["term.acquire", "term.dispose", "term.cancel"], ["term.appoint", "term.resign"], ["term.merger", "term.spin_off"], ["term.rights_offering", "term.bonus_issue"], ["term.quarterly", "term.special"]],
-  "signs": {"US$": "currency.usd", "C$": "currency.cad", "$": "currency.usd", "€": "currency.eur", "¥": "currency.jpy", "£": "currency.gbp", "₩": "currency.krw", "美": "place.us", "中": "place.china", "韓": "place.korea", "英": "place.uk", "日": "place.japan"},
+  "signs": {"US$": "currency.usd", "C$": "currency.cad", "$": "currency.usd", "€": "currency.eur", "¥": "currency.jpy", "£": "currency.gbp", "₩": "currency.krw", "D램": "product.dram", "美": "place.us", "中": "place.china", "韓": "place.korea", "英": "place.uk", "日": "place.japan"},
   "entries": [
     {"id": "place.korea", "class": "place", "ko": ["한국", "대한민국", "국내"], "en": ["Korea", "South Korea", "Republic of Korea", "Korean"]},
     {"id": "place.us", "class": "place", "ko": ["미국"], "en": ["United States", "US", "U.S.", "USA", "America", "American"]},
@@ -193,6 +193,12 @@
     {"id": "term.operating_income", "class": "term", "ko": ["영업이익"], "en": ["operating income", "operating profit"]},
     {"id": "term.net_income", "class": "term", "ko": ["당기순이익", "순이익"], "en": ["net income", "net profit"]},
     {"id": "term.ai", "class": "term", "ko": ["인공지능"], "en": ["AI", "artificial intelligence"]},
+    {"id": "term.provisional", "class": "term", "ko": ["잠정", "가마감"], "en": ["preliminary", "provisional", "tentative"]},
+    {"id": "term.increase", "class": "term", "ko": ["증가", "늘었", "늘어", "늘고", "상승"], "en": ["increase", "increased", "increases", "increasing", "rose", "rise", "rises", "rising", "grew", "grow", "grows", "growth"]},
+    {"id": "term.decrease", "class": "term", "ko": ["감소", "줄었", "줄어", "줄고", "하락"], "en": ["decrease", "decreased", "decreases", "decreasing", "decline", "declined", "declines", "fell", "fall", "falls", "falling", "drop", "dropped"]},
+    {"id": "term.change", "class": "term", "ko": ["변경", "변동", "바뀔", "바뀐", "바뀌"], "en": ["change", "changed", "changes", "changing"]},
+    {"id": "term.same_month", "class": "term", "ko": ["동월"], "en": ["same month"]},
+    {"id": "term.community_chest_of_korea", "class": "term", "ko": ["사회복지공동모금회"], "en": ["Community Chest of Korea"]},
     {"id": "term.data_center", "class": "term", "ko": ["데이터센터"], "en": ["data center", "data centers", "datacenter"]}
   ]
 }
