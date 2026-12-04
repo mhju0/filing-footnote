@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.build import approve, export, faithfulness, source, summaries, verify
+from app.build import model as summary_model
 from app.build.model import (
     EVENT_PROMPT_VERSION,
     PROMPT_VERSION,
@@ -152,7 +153,7 @@ def test_a_stale_approved_row_fails_the_release_and_is_named(tmp_path, capsys) -
     assert "do not match the current source text" in err
 
 
-def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path) -> None:
+def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monkeypatch) -> None:
     data = _sourced()
     path = tmp_path / "approved.jsonl"
     bare = _write_approved(path, data)
@@ -172,6 +173,12 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path) -> N
                                               version, lexicon),
         )
         row["approved_sha256"] = approve.row_approval_sha256(row)
+    receipts = tmp_path / "receipts.json"
+    approvals = {target.filing_id: {row["lang"]: row["approved_sha256"] for row in reviewed}}
+    receipts.write_text(json.dumps({
+        version: {"approved_via": reviewed[0]["approved_via"], "approvals": approvals},
+    }))
+    monkeypatch.setattr(summary_model, "REVIEWED_EVENT_RECEIPTS", receipts)
     summaries.write_staged(path, rows)
     out = tmp_path / "footnote.sqlite"
     assert _run(bare, path, out, "--release") == 0

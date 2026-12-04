@@ -821,7 +821,8 @@ def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, A
     if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
         return (TEMPLATE_MODEL, TEMPLATE_VERSION, lexicon_version)
     reviewed = reviewed_event_prompt(
-        section, row.get("model"), row.get("prompt_version"), row.get("approved_via")
+        row["filing_id"], row["lang"], section, row.get("model"), row.get("prompt_version"),
+        row.get("approved_via"), row.get("approved_sha256"),
     )
     if reviewed is not None:
         return (row["model"], reviewed, lexicon_version)

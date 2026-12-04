@@ -127,7 +127,7 @@ from app.build.model import (
     reviewed_event_prompt,
     summary_input_sha256,
 )
-from app.build.templates import event_summary_key
+from app.build.templates import event_summary_key, event_template
 from app.build.verify import (
     BASIS,
     DEFAULT_PINNED_DIR,
@@ -1165,9 +1165,11 @@ def current_input_sha256(
     if build.filing_kinds[filing_id] == "event":
         event = build.events[filing_id]
         source = event_source_text(event)
-        if approved is not None:
+        if approved is not None and approved.model == REVIEWED_EVENT_MODEL:
             prompt = reviewed_event_prompt(
-                section, approved.model, approved.prompt_version, approved.approved_via
+                filing_id, approved.lang, section, approved.model, approved.prompt_version,
+                approved.approved_via, approved.approved_sha256,
+                has_template=event_template(event) is not None,
             )
             if prompt is not None:
                 if source is None:

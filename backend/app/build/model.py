@@ -7,12 +7,14 @@ Every amount is a ``Decimal``; the bundle stores it as a canonical decimal strin
 from __future__ import annotations
 
 import datetime
+import functools
 import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, Rounded
+from pathlib import Path
 
 # ASCII digits only: ``\d`` would also accept other scripts' digits.
 CANONICAL_DECIMAL_RE = re.compile(r"^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$")
@@ -35,10 +37,7 @@ PROMPT_VERSION = "m6-2026-11-18-b"
 # PROMPT_VERSION, so a change to the event prompt alone keeps every annual summary (D78).
 EVENT_PROMPT_VERSION = "m6-2026-11-19-a"
 REVIEWED_EVENT_MODEL = "codex"
-REVIEWED_EVENT_PROMPTS = frozenset({
-    "codex-study-edition-2026-12-03",
-    "codex-release-edition-2026-12-05",
-})
+REVIEWED_EVENT_RECEIPTS = Path(__file__).parents[2] / "data/summaries/reviewed-event-receipts.json"
 
 LANGS = ("ko", "en")
 # A quarterly report (I11) is a figures source only and is never summarised.
@@ -56,16 +55,32 @@ def section_prompt_version(section: str, prompt_version: str, event_prompt_versi
     return event_prompt_version if section in SUMMARY_SECTIONS["event"] else prompt_version
 
 
+@functools.cache
+def _reviewed_event_receipts(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def reviewed_event_prompt(
-    section: str, model: str | None, prompt: str | None, provenance: str | None
+    filing_id: str,
+    lang: str,
+    section: str,
+    model: str | None,
+    prompt: str | None,
+    provenance: str | None,
+    approval: str | None,
+    *,
+    has_template: bool = False,
 ) -> str | None:
-    """Recognise event editions recorded through the exact-text review workflow."""
+    """Find an exact approval in a pinned review receipt for an event edition."""
+    if section not in SUMMARY_SECTIONS["event"] or model != REVIEWED_EVENT_MODEL:
+        return None
+    receipt = _reviewed_event_receipts(REVIEWED_EVENT_RECEIPTS).get(prompt)
     if (
-        section in SUMMARY_SECTIONS["event"]
-        and model == REVIEWED_EVENT_MODEL
-        and prompt in REVIEWED_EVENT_PROMPTS
-        and isinstance(provenance, str)
-        and re.fullmatch(r"review:[0-9a-f]{64}", provenance)
+        receipt
+        and approval
+        and provenance == receipt["approved_via"]
+        and approval == receipt["approvals"].get(filing_id, {}).get(lang)
+        and (not has_template or filing_id in receipt.get("retain_over_template", ()))
     ):
         return prompt
     return None
