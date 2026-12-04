@@ -7,12 +7,14 @@ Every amount is a ``Decimal``; the bundle stores it as a canonical decimal strin
 from __future__ import annotations
 
 import datetime
+import functools
 import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, Rounded
+from pathlib import Path
 
 # ASCII digits only: ``\d`` would also accept other scripts' digits.
 CANONICAL_DECIMAL_RE = re.compile(r"^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$")
@@ -34,6 +36,8 @@ PROMPT_VERSION = "m6-2026-11-18-b"
 # The event prompt's version, which keys the event ``summary`` section in place of
 # PROMPT_VERSION, so a change to the event prompt alone keeps every annual summary (D78).
 EVENT_PROMPT_VERSION = "m6-2026-11-19-a"
+REVIEWED_EVENT_MODEL = "codex"
+REVIEWED_EVENT_RECEIPTS = Path(__file__).parents[2] / "data/summaries/reviewed-event-receipts.json"
 
 LANGS = ("ko", "en")
 # A quarterly report (I11) is a figures source only and is never summarised.
@@ -49,6 +53,52 @@ THREE_LINE_SECTIONS = frozenset({"summary"})
 def section_prompt_version(section: str, prompt_version: str, event_prompt_version: str) -> str:
     """The prompt version in the cache key of ``section``: the event one for an event section."""
     return event_prompt_version if section in SUMMARY_SECTIONS["event"] else prompt_version
+
+
+@functools.cache
+def _reviewed_event_receipts(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def is_reviewed_event_edition(model: str | None, prompt: str | None) -> bool:
+    return model == REVIEWED_EVENT_MODEL and prompt in _reviewed_event_receipts(
+        REVIEWED_EVENT_RECEIPTS
+    )
+
+
+def is_reviewed_event_approval(filing_id: str, lang: str, approval: str) -> bool:
+    return any(
+        receipt["approvals"].get(filing_id, {}).get(lang) == approval
+        for receipt in _reviewed_event_receipts(REVIEWED_EVENT_RECEIPTS).values()
+    )
+
+
+def reviewed_event_prompt(
+    filing_id: str,
+    lang: str,
+    section: str,
+    model: str | None,
+    prompt: str | None,
+    provenance: str | None,
+    approval: str | None,
+    lexicon_version: int,
+    *,
+    template_category: bool = False,
+) -> str | None:
+    """Find an exact approval in a pinned review receipt for an event edition."""
+    if section not in SUMMARY_SECTIONS["event"] or model != REVIEWED_EVENT_MODEL:
+        return None
+    receipt = _reviewed_event_receipts(REVIEWED_EVENT_RECEIPTS).get(prompt)
+    if (
+        receipt
+        and approval
+        and provenance == receipt["approved_via"]
+        and lexicon_version == receipt["lexicon_version"]
+        and approval == receipt["approvals"].get(filing_id, {}).get(lang)
+        and (not template_category or filing_id in receipt.get("retain_over_template", ()))
+    ):
+        return prompt
+    return None
 
 
 class BuildError(Exception):
@@ -389,6 +439,42 @@ class SummaryRow:
     input_sha256: str
     # approval_sha256 of the lines when the owner approved them; None when the row has none.
     approved_sha256: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    lexicon_version: int | None = None
+    approved_via: str | None = None
+
+
+def reviewed_event_pair_input_sha256(
+    rows: Sequence[SummaryRow], source: str | None, lexicon_version: int,
+    *, template_category: bool,
+) -> str | None:
+    if source is None or len(rows) != len(LANGS) or {row.lang for row in rows} != set(LANGS):
+        return None
+    first = rows[0]
+    if any(
+        (row.filing_id, row.section, row.prompt_version, row.approved_via)
+        != (first.filing_id, first.section, first.prompt_version, first.approved_via)
+        for row in rows[1:]
+    ):
+        return None
+    for row in rows:
+        prompt = reviewed_event_prompt(
+            row.filing_id, row.lang, row.section, row.model,
+            row.prompt_version, row.approved_via, row.approved_sha256,
+            lexicon_version,
+            template_category=template_category,
+        )
+        if prompt is None or row.lexicon_version != lexicon_version:
+            return None
+        key = summary_input_sha256(
+            source, REVIEWED_EVENT_MODEL, row.section, prompt, lexicon_version
+        )
+        if row.input_sha256 != key or row.approved_sha256 != approval_sha256(
+            key, row.lang, row.section, row.line1, row.line2, row.line3
+        ):
+            return None
+    return first.input_sha256
 
 
 @dataclass(frozen=True)

@@ -72,15 +72,19 @@ from app.build.bundle import BUILD_META_COLUMNS, TABLES, content_sha256
 from app.build.model import (
     DECIMAL_VALUE_KINDS,
     EVENT_PROMPT_VERSION,
+    LANGS,
     SUMMARY_SECTIONS,
     THREE_LINE_SECTIONS,
     approval_sha256,
     canonical_decimal,
+    is_reviewed_event_approval,
+    is_reviewed_event_edition,
     require_canonical,
     required_summaries,
+    reviewed_event_prompt,
     section_prompt_version,
 )
-from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
+from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION, template_category
 from app.clients.dart import DartApiError, DartClient
 from app.clients.dart_events import (
     load_facts_contract,
@@ -788,7 +792,7 @@ def check_bundle(
         if faithfulness_gate is not None:
             problems += faithfulness_gate.problems(summaries)
         if approvals is not None:
-            problems += approval_problems(summaries, approvals, meta)
+            problems += approval_problems(summaries, approvals, meta, filings)
     if meta["aligner_version"] != faithfulness.ALIGNER_VERSION:
         problems.append(f"aligner_version {meta['aligner_version']!r} is not "
                         f"{faithfulness.ALIGNER_VERSION!r}")  # fmt: skip
@@ -813,12 +817,16 @@ def read_approvals(path: Path) -> list[dict[str, Any]]:
     return [r for r in read_jsonl(path) if r.get("review_state") == "approved"]
 
 
-def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
-                      lexicon_version: int) -> tuple[str, str, int]:  # fmt: skip
+def _current_versions(
+    row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
+    lexicon_version: int, reviewed: str | None,
+) -> tuple[str, str, int]:
     """The (model, prompt version, lexicon version) a current approval of ``section`` records:
-    the template's for a templated event, else this bundle's model and prompt versions."""
+    the template's or review edition's for an event, else this bundle's model and prompt."""
     if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
         return (TEMPLATE_MODEL, TEMPLATE_VERSION, lexicon_version)
+    if reviewed is not None:
+        return (row["model"], reviewed, lexicon_version)
     prompt = section_prompt_version(section, meta["prompt_version"], EVENT_PROMPT_VERSION)
     return (meta["llm_model"], prompt, lexicon_version)
 
@@ -827,6 +835,7 @@ def approval_problems(
     summaries: Sequence[Mapping[str, Any]],
     approvals: Sequence[Mapping[str, Any]],
     meta: Mapping[str, Any],
+    filings: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """Problems that tie the bundle's summaries to ``approved.jsonl`` (D118):
 
@@ -844,6 +853,7 @@ def approval_problems(
         if len(rows) > 1
     ]
     lexicon = load_lexicon().version
+    reviewed_pairs: dict[tuple[str, str], list[tuple[str, str, str, str]]] = defaultdict(list)
     for s in summaries:
         rows = by_key.get((s["filing_id"], s["lang"], s["section"]), [])
         if len(rows) > 1:
@@ -857,11 +867,40 @@ def approval_problems(
                             "the lines of an owner-approved row (approved_sha256)")  # fmt: skip
             continue
         recorded = tuple(rows[0].get(k) for k in ("model", "prompt_version", "lexicon_version"))
-        current = _current_versions(rows[0], s["section"], meta, lexicon)
+        filing = filings.get(s["filing_id"]) if filings is not None else None
+        approval = rows[0]
+        reviewed = None
+        if filing and filing["kind"] == "event":
+            reviewed = reviewed_event_prompt(
+                s["filing_id"], s["lang"], s["section"], approval.get("model"),
+                approval.get("prompt_version"), approval.get("approved_via"), bound,
+                lexicon,
+                template_category=template_category(
+                    s["filing_id"].split(":", 1)[0], filing["category"]
+                ),
+            )
+        if reviewed is None and (
+            is_reviewed_event_edition(approval.get("model"), approval.get("prompt_version"))
+            or is_reviewed_event_approval(s["filing_id"], s["lang"], bound)
+        ):
+            problems.append(
+                f"{s['filing_id']}: {s['lang']}/{s['section']} does not match a review receipt"
+            )
+            continue
+        current = _current_versions(approval, s["section"], meta, lexicon, reviewed)
         if recorded != current:
             problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} was approved "
                             f"for model, prompt and lexicon {recorded}, this build uses "
                             f"{current} (stale)")  # fmt: skip
+        elif reviewed is not None:
+            reviewed_pairs[(s["filing_id"], s["section"])].append(
+                (s["lang"], s["input_sha256"], reviewed, approval["approved_via"])
+            )
+    for (filing_id, section), pair in sorted(reviewed_pairs.items()):
+        if {row[0] for row in pair} != set(LANGS) or len({row[1:] for row in pair}) != 1:
+            problems.append(
+                f"{filing_id}: {section} must have both languages from the same reviewed edition"
+            )
     return problems
 
 

@@ -107,6 +107,7 @@ from app.build.model import (
     FACT_VALUE_KINDS,
     LANGS,
     PROMPT_VERSION,
+    REVIEWED_EVENT_MODEL,
     SUMMARY_SECTIONS,
     AnnualFilingRow,
     BuildError,
@@ -114,17 +115,21 @@ from app.build.model import (
     CompanyRow,
     EventRow,
     FinancialRow,
+    SummaryRow,
     annual_sections,
     annual_source_text,
     approval_sha256,
     canonical_decimal,
     event_source_text,
+    is_reviewed_event_approval,
+    is_reviewed_event_edition,
     latest_annual_ids,
     require_canonical,
     required_summaries,
+    reviewed_event_pair_input_sha256,
     summary_input_sha256,
 )
-from app.build.templates import event_summary_key
+from app.build.templates import event_summary_key, template_category
 from app.build.verify import (
     BASIS,
     DEFAULT_PINNED_DIR,
@@ -257,6 +262,9 @@ def build_bundle(
     """Select, convert and verify every row; raise :class:`BuildError` on any problem.
     ``sources`` holds the faithfulness records the summary lines' source sentences come from;
     none means no line has one, which only a development build or a preview accepts."""
+    if is_reviewed_event_edition(options.llm_model, options.event_prompt_version):
+        raise BuildError(["reviewed event editions use per-pair receipts and cannot be set "
+                          "as the export's model and event prompt"])
     build = _Build(data, options, PinnedResponses(pinned_dirs))
     if sources is not None:
         build.faithfulness = sources
@@ -1181,6 +1189,24 @@ def guard_source(build: _Build, filing_id: str, section: str) -> Source | None:
     return None if text is None else Source(filing.title, text)
 
 
+def _reviewed_event_keys(build: _Build) -> dict[tuple[str, str], str]:
+    reviewed: dict[tuple[str, str], list[SummaryRow]] = defaultdict(list)
+    for row in build.data.summaries:
+        if (row.model == REVIEWED_EVENT_MODEL and row.review_state == "approved"
+                and build.filing_kinds.get(row.filing_id) == "event"):
+            reviewed[(row.filing_id, row.section)].append(row)
+    keys = {}
+    for pair, rows in reviewed.items():
+        event = build.events[pair[0]]
+        key = reviewed_event_pair_input_sha256(
+            rows, event_source_text(event), load_lexicon().version,
+            template_category=template_category(event.regulator, event.category),
+        )
+        if key is not None:
+            keys[pair] = key
+    return keys
+
+
 def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     names = {row[0]: [row[3], row[4]] for row in company_rows}
     left_out = _owner_excluded_sections(build)
@@ -1189,6 +1215,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
     not_approved = 0
     stale: list[str] = []
     unbound: list[str] = []
+    reviewed = _reviewed_event_keys(build)
     for summary in sorted(
         build.data.summaries, key=lambda s: (s.filing_id, s.lang, s.section, s.review_state)
     ):
@@ -1204,15 +1231,24 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             not_approved += 1
             continue
         key = (summary.filing_id, summary.lang, summary.section)
-        if summary.input_sha256 != current_input_sha256(build, summary.filing_id,
-                                                        summary.section):  # fmt: skip
-            # Approved for other source text, prompt, model or word lists: never shipped.
-            stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
-            continue
-        if summary.approved_sha256 != approval_sha256(
+        reviewed_edition = is_reviewed_event_edition(summary.model, summary.prompt_version)
+        if reviewed_edition:
+            current = reviewed.get((summary.filing_id, summary.section))
+        else:
+            current = current_input_sha256(build, summary.filing_id, summary.section)
+        bound = summary.approved_sha256 == approval_sha256(
             summary.input_sha256, summary.lang, summary.section,
             summary.line1, summary.line2, summary.line3,
-        ):  # fmt: skip
+        )
+        if reviewed_edition and bound:
+            bound = is_reviewed_event_approval(
+                summary.filing_id, summary.lang, summary.approved_sha256
+            )
+        if summary.input_sha256 != current and (not reviewed_edition or bound):
+            # Preview may omit stale approvals. An edited reviewed pair fails the binding check.
+            stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
+            continue
+        if not bound:
             # Not the lines the owner approved, or no approval hash at all: never shipped.
             unbound.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
             continue
