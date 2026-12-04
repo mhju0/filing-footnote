@@ -38,7 +38,7 @@ jobs:
   app:
     name: App
     needs: scope
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     # The app uses Xcode 27 SDK API (FoundationModels). 27.2 is the Xcode the gate runs on.
     runs-on: ${{ needs.scope.outputs.run == 'true' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 20
