@@ -5,10 +5,6 @@ name: App
 # Mac from the same sources (ADR 0008).
 on:
   pull_request:
-    paths:
-      - ios/**
-      - contracts/**
-      - .github/workflows/ios.yml
   workflow_dispatch:
 
 permissions:
@@ -19,18 +15,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: App change scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Detect app changes
+        id: changed
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            paths="$(git diff --name-only HEAD^1 HEAD -- ios/ contracts/ .github/workflows/ios.yml)"
+            [ -n "$paths" ] || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   app:
+    name: App
+    needs: scope
+    if: ${{ always() }}
     # The app uses Xcode 27 SDK API (FoundationModels). 27.2 is the Xcode the gate runs on.
-    runs-on: xcode-27
+    runs-on: ${{ needs.scope.outputs.run == 'true' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Validate app change scope
+        if: needs.scope.result != 'success'
+        run: exit 1
+      - name: Record app test skip
+        if: needs.scope.outputs.run == 'false'
+        run: echo "No app, contract or App workflow changes."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.run == 'true'
       - name: FootnoteKit tests
+        if: needs.scope.outputs.run == 'true'
         run: swift test --package-path ios/FootnoteKit
       # Without a data bundle, a Debug build copies the FootnoteKit test fixture.
       - name: Build the Mac app and run FootnoteTests
+        if: needs.scope.outputs.run == 'true'
         run: |
           xcodebuild test \
             -project ios/Footnote.xcodeproj \

@@ -6,7 +6,7 @@
 The product is a local, single-user iPhone reader for DART/SEC annual filings.
 Its public service is the [recorded walkthrough](https://mhju0.github.io/filing-digest/),
 served from `main:/docs` by GitHub Pages. There is no hosted application API.
-See [maintenance boundaries](../MAINTENANCE.md), [architecture](../ARCHITECTURE.md),
+See [maintenance boundaries](../history/MAINTENANCE.md), [architecture](../history/filing-digest-architecture.md),
 and [visual system](../design/DESIGN.md).
 
 Acceptance was established before implementation:

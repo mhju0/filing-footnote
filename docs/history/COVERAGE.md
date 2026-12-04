@@ -53,7 +53,7 @@ Expanding Digest does not automatically qualify additional Agent answers.
 
 ## Repeat the qualification
 
-Use the ingestion commands in the [README](../README.md#ingest-data) against a
+Use the ingestion commands in the [README](../../README.md#the-backend) against a
 new disposable database. Record the exact filing identity: `--ticker` selects the
 latest available annual filing and may select a different one later. Compare
 stored values with the regulator response for that identity, check complete

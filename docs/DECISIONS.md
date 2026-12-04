@@ -471,7 +471,7 @@ On 2026-09-09 the owner approved D49's remediation sequence and requested compan
 expansion immediately. The bounded SEC pilot succeeded after generic heading
 repairs; LG Chem additionally exposed doubled XML attribute quotes. Ten new
 companies passed regulator-value and bilingual retrieval checks in isolation,
-then were added without changing original rows. See [coverage](COVERAGE.md).
+then were added without changing original rows. See [coverage](history/COVERAGE.md).
 
 The approved follow-up includes financial-expression guard regressions, loopback
 network defaults, host validation, locked dependencies, migration/restore tests,
@@ -2881,3 +2881,13 @@ No approved wording changed, and nothing was accepted.
   Hyundai KO 2 and EN 2, and SK hynix EN 1 are no longer unsupported (Samsung EN 1, Hyundai
   2 and SK hynix EN 1 are partly, which does not block under the default policy). The two
   Alphabet lines remain.
+
+## D135 · Accept the shipped D124 and D125 layout changes · 2026-12-05 (`ACCEPTED`)
+
+The owner endorsed the launch audit recommendations on December 5. D124 shipped in
+[#96](https://github.com/mhju0/filing-footnote/pull/96): device language on first launch,
+the guide's language control, directory search and toolbars, the default filing detail,
+and accessibility treatment for captions and exact amounts. D125 shipped in
+[#99](https://github.com/mhju0/filing-footnote/pull/99): unbroken Korean headline amounts,
+the company list on iPad portrait launch, and navigation from pushed detail screens.
+Both PRs precede the current main revision.
