@@ -2,7 +2,7 @@
 # (single source of truth) -- do NOT add [project.dependencies] here.
 [project]
 name = "filing-footnote-backend"
-version = "0.5.2"
+version = "1.0.0"
 description = "Filing Footnote backend - DART/SEC ingest and the app data build"
 requires-python = "==3.11.*"
 

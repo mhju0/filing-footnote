@@ -39,7 +39,7 @@ staged.jsonl ── owner: app.build.approve ──► approved.jsonl
 | `build/verify.py` | Checks every figure and fact against the pinned responses; checks a finished file with `--release` |
 | `compare/calculator.py` | The reference comparison calculator: year over year, operating margin, cross-company rates and the six refusal reasons. FootnoteKit's `Calculator` is a port of it |
 
-The backend package and the app still carry version 0.5.2; the
+The backend package and the app use version 1.0.0. The
 v0.5.2 portfolio architecture of Filing Digest is kept in
 [history/filing-digest-architecture.md](history/filing-digest-architecture.md).
 

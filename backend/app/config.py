@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # SEC EDGAR -- requires a User-Agent with contact info (name + email).
     sec_base_url: str = "https://data.sec.gov"
-    sec_user_agent: str = "filing-footnote/0.5.2 your-contact@example.com"
+    sec_user_agent: str = "filing-footnote/1.0.0 your-contact@example.com"
 
     database_url: str = (
         "postgresql+psycopg://filing_footnote:filing_footnote_dev@localhost:5433/filing_footnote"

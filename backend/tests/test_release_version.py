@@ -26,9 +26,9 @@ def test_product_release_version_is_consistent() -> None:
     )
     readme = (REPOSITORY_ROOT / "README.md").read_text()
     status = next(line for line in readme.splitlines() if line.startswith("**Status:**"))
-    assert f"version number, {release_version}," in status
+    assert f"Version {release_version} " in status
     assert (
-        f"v{release_version} portfolio architecture"
+        f"version {release_version}."
         in (REPOSITORY_ROOT / "docs" / "ARCHITECTURE.md").read_text()
     )
     project = (
