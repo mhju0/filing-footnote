@@ -195,6 +195,7 @@ The decision log is long. These entries carry most of the design:
 | [PRODUCT.md](PRODUCT.md) | What the product is, who it is for, and its rules |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, data flow, bundle contract, release gates |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, data build, tests |
+| [Roadmap](docs/ROADMAP.md) | Internal release and reader evaluation |
 | [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Constraints, decisions, failures with real filings, summary quality |
 | [docs/design/DESIGN.md](docs/design/DESIGN.md) | Visual system and screens |
 | [Reader review](docs/research/2026-12-02-reader-review/index.html) and [competitor research](docs/research/2026-12-02-reader-review/competitors.md) | Six native before-and-after comparisons, a simpler company-page prototype, and findings from thirteen services |
@@ -202,6 +203,12 @@ The decision log is long. These entries carry most of the design:
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 
 The code was written by AI coding agents (Claude Code and Codex; each commit carries an `Agent:` trailer) working to the owner's product decisions, design picks and approvals. Footnote grew out of two earlier projects by the same owner, Filing Digest and Filing Agent; DECISIONS.md entries before [D59], ADRs 0001 to 0003 and [docs/history/](docs/history/) describe Filing Digest.
+
+## My role
+
+I set the filing scope and the rules for what Footnote says about each company. I approved the filing categories and coverage, chose Groq's free tier for generation, and approved templates for table filings and fixed questions for the company page. [D76], [D68], [D78], [D99].
+
+I approved the summary wording that ships in both languages. I also decided when the neutrality guard should allow a label from a filing and which filings or sections to leave without summaries. [D111], [D113], [D114], [D131].
 
 ## License
 
@@ -238,3 +245,4 @@ No license is granted for use, copying, modification, or distribution of this co
 [D128]: docs/DECISIONS.md#d128--a-two-page-first-run-guide--2026-11-29-accepted
 [D129]: docs/DECISIONS.md#d129--lighter-source-rows-the-sentence-opens-its-source--2026-11-29-accepted
 [D130]: docs/DECISIONS.md#d130--an-about-screen-how-a-summary-is-made-the-data-and-the-refusal-reasons--2026-11-29-accepted
+[D131]: docs/DECISIONS.md#d131--the-owners-attestation-for-the-cdd0466-approvals-launch-version-100-testflight-internal-only--2026-11-30-accepted

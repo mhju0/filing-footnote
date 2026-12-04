@@ -25,7 +25,7 @@ operation require an explicit owner decision to reopen development.
 - The October 3 Gemini Flash-Lite evaluation passed 24 cases over that corpus;
   questions cover Apple, Microsoft and Samsung Electronics only. Fourteen are
   full-answer cases and ten are retrieval cases. Hit@1/Hit@3/MRR measure retrieval,
-  not general financial accuracy. See [evaluation method](../backend/evals/README.md).
+  not general financial accuracy. See [evaluation method](https://github.com/mhju0/filing-footnote/blob/896f3b82d499fe39b55547154c0aeae1c07be58f/backend/evals/README.md).
 - Offline and database CI checks are separate from live provider evaluation.
   iOS UI tests use mock transport. Physical-device/full accessibility and fresh
   live/cold-start readiness are not certified by this patch release.
@@ -34,7 +34,7 @@ operation require an explicit owner decision to reopen development.
 
 ## Before a live interview
 
-Follow [DEVELOPMENT.md](DEVELOPMENT.md). Verify backend health, expected ingested
+Follow [DEVELOPMENT.md](filing-digest-development.md). Verify backend health, expected ingested
 corpus and one real provider response; use the simulator on loopback when practical.
 Show a qualitative answer, citation excerpt and original filing, then a structured
 figure. Arbitrary questions are not guaranteed to trigger a rehearsed failure state.
@@ -51,7 +51,7 @@ recruiting records.
 
 ## Evidence and licensing
 
-See [release closeout](audits/2026-10-06-maintenance.md), the [roadmap](ROADMAP.md),
+See [release closeout](../audits/2026-10-06-maintenance.md), the [roadmap](ROADMAP.md),
 and historical qualification in [RELEASE_READINESS.md](RELEASE_READINESS.md).
 This is a portfolio source release, not an App Store release or a new hosted API.
 The repository remains all rights reserved for portfolio review.
