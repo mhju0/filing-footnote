@@ -868,16 +868,17 @@ def approval_problems(
             continue
         recorded = tuple(rows[0].get(k) for k in ("model", "prompt_version", "lexicon_version"))
         filing = filings.get(s["filing_id"]) if filings is not None else None
-        possible_template = bool(filing and template_category(
-            s["filing_id"].split(":", 1)[0], filing["category"]
-        ))
         approval = rows[0]
-        reviewed = reviewed_event_prompt(
-            s["filing_id"], s["lang"], s["section"], approval.get("model"),
-            approval.get("prompt_version"), approval.get("approved_via"), bound,
-            lexicon,
-            template_category=possible_template,
-        )
+        reviewed = None
+        if filing and filing["kind"] == "event":
+            reviewed = reviewed_event_prompt(
+                s["filing_id"], s["lang"], s["section"], approval.get("model"),
+                approval.get("prompt_version"), approval.get("approved_via"), bound,
+                lexicon,
+                template_category=template_category(
+                    s["filing_id"].split(":", 1)[0], filing["category"]
+                ),
+            )
         if reviewed is None and (
             is_reviewed_event_edition(approval.get("model"), approval.get("prompt_version"))
             or is_reviewed_event_approval(s["filing_id"], s["lang"], bound)

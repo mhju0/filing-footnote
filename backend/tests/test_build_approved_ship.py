@@ -200,6 +200,10 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
         meta = db.execute("SELECT * FROM build_meta").fetchone()
         filings = {row["id"]: dict(row) for row in db.execute("SELECT * FROM filings")}
     assert verify.approval_problems(shipped, rows, meta, filings) == []
+    misclassified = {**filings, target.filing_id: {**filings[target.filing_id],
+                                                 "kind": "quarterly"}}
+    assert any("does not match a review receipt" in p
+               for p in verify.approval_problems(shipped, rows, meta, misclassified))
     if target.filing_id.startswith("dart:"):
         changed = {**filings, target.filing_id: {**filings[target.filing_id],
                                                "category": "unit_sales"}}
