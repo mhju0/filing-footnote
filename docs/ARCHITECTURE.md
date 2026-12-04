@@ -35,7 +35,8 @@ staged.jsonl ── owner: app.build.approve ──► approved.jsonl
 | `build/faithfulness.py` | Finds the source sentences behind each summary line and marks it supported, partly or unsupported, with places, products and currencies from `contracts/faithfulness-lexicon.json`; writes the report `verify --release` reads, and runs the eval (D97) |
 | `build/quality.py` | Read-only counts from the summary files: guard results, retries, reviewer flags, approvals, calls and tokens |
 | `build/model.py`, `build/source.py` | Regulator-neutral rows read from the build database, the canonical decimal form, the scope rules (`ANNUAL_SCOPE`, `annual_sections`) and summary cache keys |
-| `build/export.py`, `build/bundle.py`, `build/glossary.py` | Writes the bundle and its report; owns the schema and the content fingerprint |
+| `build/export.py`, `build/export_periodic.py`, `build/export_events.py`, `build/export_summaries.py` | Export CLI and bundle assembly, with separate selection and verification for periodic figures, event facts and approved summaries |
+| `build/export_sqlite.py`, `build/bundle.py`, `build/glossary.py` | Write the SQLite bundle and report, define the schema and fingerprint, and load the glossary |
 | `build/verify.py` | Checks every figure and fact against the pinned responses; checks a finished file with `--release` |
 | `compare/calculator.py` | The reference comparison calculator: year over year, operating margin, cross-company rates and the six refusal reasons. FootnoteKit's `Calculator` is a port of it |
 
