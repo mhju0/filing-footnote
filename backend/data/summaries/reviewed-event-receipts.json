@@ -79,6 +79,7 @@
       }
     },
     "approved_via": "review:966fcea03ea1f2f3e70ca3f1d2c9dfc783c50de725beba0c657112ad5d086f70",
+    "lexicon_version": 2,
     "retain_over_template": [
       "dart:20261201800588",
       "dart:20261201800598"

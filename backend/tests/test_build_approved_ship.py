@@ -7,6 +7,7 @@ import dataclasses
 import json
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -178,7 +179,11 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
     receipts = tmp_path / "receipts.json"
     approvals = {target.filing_id: {row["lang"]: row["approved_sha256"] for row in reviewed}}
     receipts.write_text(json.dumps({
-        version: {"approved_via": reviewed[0]["approved_via"], "approvals": approvals},
+        version: {
+            "approved_via": reviewed[0]["approved_via"],
+            "approvals": approvals,
+            "lexicon_version": lexicon,
+        },
     }))
     monkeypatch.setattr(summary_model, "REVIEWED_EVENT_RECEIPTS", receipts)
     summaries.write_staged(path, rows)
@@ -216,6 +221,16 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
     assert verify.approval_problems(shipped, rows, meta, filings)
     assert _run(bare, path, out, "--release") == 1
     reviewed[0]["lexicon_version"] = lexicon
+    relabeled = [
+        {**row, "model": MODEL, "prompt_version": EVENT_PROMPT_VERSION}
+        if row["filing_id"] == target.filing_id else row for row in rows
+    ]
+    assert verify.approval_problems(shipped, relabeled, meta, filings)
+    with monkeypatch.context() as bumped:
+        bumped.setattr(verify, "load_lexicon", lambda: SimpleNamespace(version=lexicon + 1))
+        relabeled = [{**row, "lexicon_version":lexicon + 1} for row in rows]
+        problems = verify.approval_problems(shipped, relabeled, meta, filings)
+        assert any("does not match a review receipt" in p for p in problems)
     reviewed[0]["approved_via"] = "cli"
     assert verify.approval_problems(shipped, rows, meta)
     summaries.write_staged(path, rows)

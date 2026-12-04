@@ -66,6 +66,13 @@ def is_reviewed_event_edition(model: str | None, prompt: str | None) -> bool:
     )
 
 
+def is_reviewed_event_approval(filing_id: str, lang: str, approval: str) -> bool:
+    return any(
+        receipt["approvals"].get(filing_id, {}).get(lang) == approval
+        for receipt in _reviewed_event_receipts(REVIEWED_EVENT_RECEIPTS).values()
+    )
+
+
 def reviewed_event_prompt(
     filing_id: str,
     lang: str,
@@ -74,6 +81,7 @@ def reviewed_event_prompt(
     prompt: str | None,
     provenance: str | None,
     approval: str | None,
+    lexicon_version: int,
     *,
     template_category: bool = False,
 ) -> str | None:
@@ -85,6 +93,7 @@ def reviewed_event_prompt(
         receipt
         and approval
         and provenance == receipt["approved_via"]
+        and lexicon_version == receipt["lexicon_version"]
         and approval == receipt["approvals"].get(filing_id, {}).get(lang)
         and (not template_category or filing_id in receipt.get("retain_over_template", ()))
     ):
@@ -453,6 +462,7 @@ def reviewed_event_pair_input_sha256(
         prompt = reviewed_event_prompt(
             row.filing_id, row.lang, row.section, row.model,
             row.prompt_version, row.approved_via, row.approved_sha256,
+            lexicon_version,
             template_category=template_category,
         )
         if prompt is None or row.lexicon_version != lexicon_version:

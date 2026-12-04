@@ -77,6 +77,7 @@ from app.build.model import (
     THREE_LINE_SECTIONS,
     approval_sha256,
     canonical_decimal,
+    is_reviewed_event_approval,
     is_reviewed_event_edition,
     require_canonical,
     required_summaries,
@@ -874,10 +875,12 @@ def approval_problems(
         reviewed = reviewed_event_prompt(
             s["filing_id"], s["lang"], s["section"], approval.get("model"),
             approval.get("prompt_version"), approval.get("approved_via"), bound,
+            lexicon,
             template_category=possible_template,
         )
-        if reviewed is None and is_reviewed_event_edition(
-            approval.get("model"), approval.get("prompt_version")
+        if reviewed is None and (
+            is_reviewed_event_edition(approval.get("model"), approval.get("prompt_version"))
+            or is_reviewed_event_approval(s["filing_id"], s["lang"], bound)
         ):
             problems.append(
                 f"{s['filing_id']}: {s['lang']}/{s['section']} does not match a review receipt"
