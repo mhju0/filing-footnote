@@ -3,7 +3,7 @@ import SwiftUI
 
 /// An event filing's page (board 12A): header, the outlook banner (outlook only), the
 /// sentences, the numbers, the original. Results, dividend and buyback filings show their
-/// numbers above the sentences (D126), since the sentences hold no digits.
+/// figures above the summaries (D126).
 struct FilingPageView: View {
     @Environment(\.language) private var language
     let store: BundleStore
