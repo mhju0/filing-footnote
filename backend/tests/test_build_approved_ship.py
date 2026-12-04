@@ -241,7 +241,9 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
     summaries.write_staged(path, edited)
     assert _run(bare, path, out, "--preview") == 1
     reviewed[0]["approved_via"] = "cli"
-    assert verify.approval_problems(shipped, rows, meta)
+    problems = verify.approval_problems(shipped, rows, meta, filings)
+    assert any(f"{reviewed[0]['lang']}/summary does not match a review receipt" in p
+               for p in problems)
     summaries.write_staged(path, rows)
     assert _run(bare, path, out, "--release") == 1
 
