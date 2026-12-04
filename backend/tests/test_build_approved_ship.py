@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from app.build import export, faithfulness, source, summaries, verify
-from app.build.model import EVENT_PROMPT_VERSION, PROMPT_VERSION, BuildInput
+from app.build import approve, export, faithfulness, source, summaries, verify
+from app.build import model as summary_model
+from app.build.model import (
+    EVENT_PROMPT_VERSION,
+    PROMPT_VERSION,
+    BuildInput,
+    summary_input_sha256,
+)
 from app.build.summaries import select_targets
 from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
 from app.llm.neutrality_guard import load_lexicon
@@ -145,6 +153,99 @@ def test_a_stale_approved_row_fails_the_release_and_is_named(tmp_path, capsys) -
     err = capsys.readouterr().err
     assert f"{stale['filing_id']} {stale['lang']}/{stale['section']}" in err
     assert "do not match the current source text" in err
+
+
+def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monkeypatch) -> None:
+    data = _sourced()
+    path = tmp_path / "approved.jsonl"
+    bare = _write_approved(path, data)
+    target = next(t for t in select_targets(data, AS_OF) if t.section == "summary"
+                  and t.source_text is not None)
+    rows = summaries.read_jsonl(path)
+    reviewed = [row for row in rows if row["filing_id"] == target.filing_id]
+    original_en = next(row.copy() for row in reviewed if row["lang"] == "en")
+    assert len(reviewed) == 2
+    version = "codex-study-edition-2026-12-03"
+    lexicon = load_lexicon().version
+    for row in reviewed:
+        row.update(
+            model="codex",
+            prompt_version=version,
+            approved_via="review:" + "a" * 64,
+            input_sha256=summary_input_sha256(target.source_text, "codex", "summary",
+                                              version, lexicon),
+        )
+        row["approved_sha256"] = approve.row_approval_sha256(row)
+    receipts = tmp_path / "receipts.json"
+    approvals = {target.filing_id: {row["lang"]: row["approved_sha256"] for row in reviewed}}
+    receipts.write_text(json.dumps({
+        version: {
+            "approved_via": reviewed[0]["approved_via"],
+            "approvals": approvals,
+            "lexicon_version": lexicon,
+        },
+    }))
+    monkeypatch.setattr(summary_model, "REVIEWED_EVENT_RECEIPTS", receipts)
+    summaries.write_staged(path, rows)
+    plan, _ = asyncio.run(summaries.generate(
+        None, [target], model=MODEL, approved_path=path,
+        staged_path=tmp_path / "staged.jsonl", dry_run=True,
+    ))
+    assert plan.cached == 1 and not plan.planned and not plan.templated
+    out = tmp_path / "footnote.sqlite"
+    assert _run(bare, path, out, "--release") == 0
+    with sqlite3.connect(out) as db:
+        db.row_factory = sqlite3.Row
+        shipped = list(db.execute("SELECT * FROM filing_summaries"))
+        meta = db.execute("SELECT * FROM build_meta").fetchone()
+        filings = {row["id"]: dict(row) for row in db.execute("SELECT * FROM filings")}
+    assert verify.approval_problems(shipped, rows, meta, filings) == []
+    misclassified = {**filings, target.filing_id: {**filings[target.filing_id],
+                                                 "kind": "quarterly"}}
+    assert any("does not match a review receipt" in p
+               for p in verify.approval_problems(shipped, rows, meta, misclassified))
+    if target.filing_id.startswith("dart:"):
+        changed = {**filings, target.filing_id: {**filings[target.filing_id],
+                                               "category": "unit_sales"}}
+        assert verify.approval_problems(shipped, rows, meta, changed)
+    mixed_rows = [original_en if row["filing_id"] == target.filing_id and row["lang"] == "en"
+                  else row for row in rows]
+    mixed_shipped = [dict(row) for row in shipped]
+    for row in mixed_shipped:
+        if row["filing_id"] == target.filing_id and row["lang"] == "en":
+            row["input_sha256"] = original_en["input_sha256"]
+    problems = verify.approval_problems(mixed_shipped, mixed_rows, meta, filings)
+    assert any("both languages from the same reviewed edition" in p for p in problems)
+    summaries.write_staged(path, mixed_rows)
+    assert _run(bare, path, out, "--release") == 1
+    assert _run(bare, path, out, "--release", "--llm-model", "codex",
+                "--event-prompt-version", version) == 1
+    reviewed[0]["lexicon_version"] = lexicon + 1
+    summaries.write_staged(path, rows)
+    assert verify.approval_problems(shipped, rows, meta, filings)
+    assert _run(bare, path, out, "--release") == 1
+    reviewed[0]["lexicon_version"] = lexicon
+    relabeled = [
+        {**row, "model": MODEL, "prompt_version": EVENT_PROMPT_VERSION}
+        if row["filing_id"] == target.filing_id else row for row in rows
+    ]
+    assert verify.approval_problems(shipped, relabeled, meta, filings)
+    with monkeypatch.context() as bumped:
+        bumped.setattr(verify, "load_lexicon", lambda: SimpleNamespace(version=lexicon + 1))
+        relabeled = [{**row, "lexicon_version":lexicon + 1} for row in rows]
+        problems = verify.approval_problems(shipped, relabeled, meta, filings)
+        assert any("does not match a review receipt" in p for p in problems)
+    edited = [
+        {**row, "line1": row["line1"] + " Edited."} if row is reviewed[0] else row for row in rows
+    ]
+    summaries.write_staged(path, edited)
+    assert _run(bare, path, out, "--preview") == 1
+    reviewed[0]["approved_via"] = "cli"
+    problems = verify.approval_problems(shipped, rows, meta, filings)
+    assert any(f"{reviewed[0]['lang']}/summary does not match a review receipt" in p
+               for p in problems)
+    summaries.write_staged(path, rows)
+    assert _run(bare, path, out, "--release") == 1
 
 
 def test_a_release_names_every_stale_row_not_just_the_first_ten(tmp_path, capsys) -> None:

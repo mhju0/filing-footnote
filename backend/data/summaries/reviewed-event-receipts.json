@@ -1,0 +1,88 @@
+{
+  "codex-study-edition-2026-12-03": {
+    "approvals": {
+      "dart:20261119800168": {
+        "en": "bfcc90c3b7edac9b5e6f7ade129de8822eec0b156d7ef1507819844a8e2c4c66",
+        "ko": "c99f9d7160c5b3362e7644de7c80e0fa50fd2acd98a9dc86c3451cb1b9309ae0"
+      },
+      "dart:20261119800427": {
+        "en": "ca5de9bcfc09156e6a48feec199b64d1dfd0c543fd0570634946f4d8b3c59571",
+        "ko": "429c7b03d5a08055ee8b2d7ba6c4c2e9f1f0dd8270fedaec1e33cfc08adeeb13"
+      },
+      "dart:20261119800519": {
+        "en": "d120c93b056d85d88263cc9738b60326318af26e9bb55d7acdad45694431d4fe",
+        "ko": "f5bfb98781b68342a6535c34c70adb4cc8c7c6fda804f57c5ba5c25d964beafe"
+      },
+      "dart:20261120800332": {
+        "en": "ba2634b701ff4d40a4364e0818217dc0ef8f1577566a4521a4386d79e86c93d1",
+        "ko": "3e54b4cb9222d44943216d1491dbde16746cd28e1116e58727ead776bf98b81d"
+      },
+      "dart:20261120800721": {
+        "en": "ee0eb1da8690b6517e5957e4bc4ee5625e1d84787644264fee71c9e76688855d",
+        "ko": "4d199e349030eac8c13ad7d280bc023b2ace537cff86b6eb6eb58b77ec1a9a40"
+      },
+      "dart:20261125800544": {
+        "en": "77612ebb80c4f0045b313420c6872c9044e7e793d1dd2b43197f853459d90274",
+        "ko": "9c62a64d401ab6c8d45ceb88762a7ecb0772108f9c66778069d50b963aafd121"
+      },
+      "dart:20261125800766": {
+        "en": "509d8074870a88a3fe56ef546a44542924bf5e11099a27b94df41601198a856f",
+        "ko": "1a449c0fad3b07c5b20022897e62820ac2a129c8e2bf9eeb92364d7f4478e2bb"
+      },
+      "dart:20261126800186": {
+        "en": "be3ef5f806e1f12d0fcb5b87f1ce1209a1d0b7aaef5c380fb795d3c011343125",
+        "ko": "dd72dee7c2d412a4fcba72a7de1c410117e1b126958b6401e230d28003191288"
+      },
+      "dart:20261127800969": {
+        "en": "5c3c7fb62c548c6d6cc7480ec289ad2c12254c6d4c7280674ca1fd2d704ca80e",
+        "ko": "8e039f0509e4d6d259fbccba8e9be41df3eb963b4a3341d08047053eda00c0a7"
+      },
+      "dart:20261127800973": {
+        "en": "1fdb0b60495395bf0fdb408cd60d6b91f2a4580dedab0db3ab0725af7193be41",
+        "ko": "bf0f715ddecac8dceeeaf6622b559a455c3512988f4779b829a02e6879970f93"
+      },
+      "dart:20261127801094": {
+        "en": "a9f750957b7ab5e3c77b155ebb132c36d6051c1cb4f813223a7403be579f1440",
+        "ko": "926d69a576dc8400d26943afc22873c2052b095116d154dff41e13bbbdd754f9"
+      },
+      "dart:20261130800361": {
+        "en": "81a5ba4a53755ff2cb6b36e9a050a5137cf3ec0c66ce7aac87829987f2b98cd0",
+        "ko": "963e5c9c9048f13632198a073ebce761923a484b1859b1482f95ec34233a4a38"
+      },
+      "dart:20261201800476": {
+        "en": "a55da77ae2632ec15b5e4dde4ff4d0f65d6e086afce2acb39e8c581be19fe132",
+        "ko": "5946b823224588ff933926c35446e36f3b9911845274e073527169f3f000b6f0"
+      },
+      "dart:20261201800481": {
+        "en": "aff3761d3ce6510924d40373036e9a3665537e05966f6ed3f0ad880568152644",
+        "ko": "12aa4fcd762ffffca902b03f26b6540efc0130ca617bda24bb45b6b2d2de898a"
+      },
+      "dart:20261201800588": {
+        "en": "e3b2b95e764993883731de170e1aa9d2b5df8104223d301b9240e98579f0857e",
+        "ko": "50bdfe06241c3a44f1dbaedbab74905814b4e68ee08ce18f0a36ff32a9857e9c"
+      },
+      "dart:20261201800598": {
+        "en": "e0bdaa5bc4253ba738ecfe4abadbbb18c954cfb185f76de5f6d22dd4db110e8c",
+        "ko": "645a2038282fb00e824d8fe89eb695ef5288f304ecbf74da26d469b740d6c4cc"
+      },
+      "dart:20261201800674": {
+        "en": "fc22de368146aa55a55a63fbbc3d3b6983fb4da46aadd3781dd2c891c44d9bab",
+        "ko": "e8f9fe11885aba4376e63b82c8740afa05b49396a55a759b00db38c06ec34e5f"
+      },
+      "sec:0001045810-26-000090": {
+        "en": "5e116586505e99442ce47315d7ff2336d9ef7a542665260182e60a4ead161b01",
+        "ko": "3e086b06641d9f49b5db763e88df0c04ccb8203b2a8015317cd8ab2c27596daa"
+      },
+      "sec:0001628280-26-075541": {
+        "en": "92a86bb295a15f15dde8fedb4b83705a3e81dbc78cd18b75d832ce05d3bdd704",
+        "ko": "d960ac6ef1f0fc86b37ea0c7673a2d6fae5b8b599bcf092eac0cf38deafd87e8"
+      }
+    },
+    "approved_via": "review:966fcea03ea1f2f3e70ca3f1d2c9dfc783c50de725beba0c657112ad5d086f70",
+    "lexicon_version": 2,
+    "retain_over_template": [
+      "dart:20261201800588",
+      "dart:20261201800598"
+    ]
+  }
+}

@@ -354,10 +354,14 @@ def _source_text(event: EventRow, prefix: str, facts: Sequence[EventFactRow]) ->
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def template_category(regulator: str, category: str | None) -> bool:
+    return regulator.upper() == "DART" and category in TEMPLATED
+
+
 def event_template(event: EventRow) -> TemplateSummary | None:
     """The template summary of ``event``, or None when its category has no template or the
     facts the template needs did not parse (the model then writes the summary)."""
-    if event.regulator != "DART" or event.category not in TEMPLATED:
+    if not template_category(event.regulator, event.category):
         return None
     usable = [f for f in event.facts if f.error is None]
     for prefix in TEMPLATED[event.category]:
