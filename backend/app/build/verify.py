@@ -78,6 +78,7 @@ from app.build.model import (
     canonical_decimal,
     require_canonical,
     required_summaries,
+    reviewed_event_prompt,
     section_prompt_version,
 )
 from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
@@ -816,9 +817,14 @@ def read_approvals(path: Path) -> list[dict[str, Any]]:
 def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
                       lexicon_version: int) -> tuple[str, str, int]:  # fmt: skip
     """The (model, prompt version, lexicon version) a current approval of ``section`` records:
-    the template's for a templated event, else this bundle's model and prompt versions."""
+    the template's or review edition's for an event, else this bundle's model and prompt."""
     if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
         return (TEMPLATE_MODEL, TEMPLATE_VERSION, lexicon_version)
+    reviewed = reviewed_event_prompt(
+        section, row.get("model"), row.get("prompt_version"), row.get("approved_via")
+    )
+    if reviewed is not None:
+        return (row["model"], reviewed, lexicon_version)
     prompt = section_prompt_version(section, meta["prompt_version"], EVENT_PROMPT_VERSION)
     return (meta["llm_model"], prompt, lexicon_version)
 

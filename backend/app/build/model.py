@@ -34,6 +34,11 @@ PROMPT_VERSION = "m6-2026-11-18-b"
 # The event prompt's version, which keys the event ``summary`` section in place of
 # PROMPT_VERSION, so a change to the event prompt alone keeps every annual summary (D78).
 EVENT_PROMPT_VERSION = "m6-2026-11-19-a"
+REVIEWED_EVENT_MODEL = "codex"
+REVIEWED_EVENT_PROMPTS = frozenset({
+    "codex-study-edition-2026-12-03",
+    "codex-release-edition-2026-12-05",
+})
 
 LANGS = ("ko", "en")
 # A quarterly report (I11) is a figures source only and is never summarised.
@@ -49,6 +54,21 @@ THREE_LINE_SECTIONS = frozenset({"summary"})
 def section_prompt_version(section: str, prompt_version: str, event_prompt_version: str) -> str:
     """The prompt version in the cache key of ``section``: the event one for an event section."""
     return event_prompt_version if section in SUMMARY_SECTIONS["event"] else prompt_version
+
+
+def reviewed_event_prompt(
+    section: str, model: str | None, prompt: str | None, provenance: str | None
+) -> str | None:
+    """Recognise event editions recorded through the exact-text review workflow."""
+    if (
+        section in SUMMARY_SECTIONS["event"]
+        and model == REVIEWED_EVENT_MODEL
+        and prompt in REVIEWED_EVENT_PROMPTS
+        and isinstance(provenance, str)
+        and re.fullmatch(r"review:[0-9a-f]{64}", provenance)
+    ):
+        return prompt
+    return None
 
 
 class BuildError(Exception):
@@ -389,6 +409,9 @@ class SummaryRow:
     input_sha256: str
     # approval_sha256 of the lines when the owner approved them; None when the row has none.
     approved_sha256: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    approved_via: str | None = None
 
 
 @dataclass(frozen=True)

@@ -9,8 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from app.build import export, faithfulness, source, summaries, verify
-from app.build.model import EVENT_PROMPT_VERSION, PROMPT_VERSION, BuildInput
+from app.build import approve, export, faithfulness, source, summaries, verify
+from app.build.model import (
+    EVENT_PROMPT_VERSION,
+    PROMPT_VERSION,
+    BuildInput,
+    summary_input_sha256,
+)
 from app.build.summaries import select_targets
 from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
 from app.llm.neutrality_guard import load_lexicon
@@ -145,6 +150,40 @@ def test_a_stale_approved_row_fails_the_release_and_is_named(tmp_path, capsys) -
     err = capsys.readouterr().err
     assert f"{stale['filing_id']} {stale['lang']}/{stale['section']}" in err
     assert "do not match the current source text" in err
+
+
+def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path) -> None:
+    data = _sourced()
+    path = tmp_path / "approved.jsonl"
+    bare = _write_approved(path, data)
+    target = next(t for t in select_targets(data, AS_OF) if t.section == "summary"
+                  and t.source_text is not None)
+    rows = summaries.read_jsonl(path)
+    reviewed = [row for row in rows if row["filing_id"] == target.filing_id]
+    assert len(reviewed) == 2
+    version = "codex-study-edition-2026-12-03"
+    lexicon = load_lexicon().version
+    for row in reviewed:
+        row.update(
+            model="codex",
+            prompt_version=version,
+            approved_via="review:" + "a" * 64,
+            input_sha256=summary_input_sha256(target.source_text, "codex", "summary",
+                                              version, lexicon),
+        )
+        row["approved_sha256"] = approve.row_approval_sha256(row)
+    summaries.write_staged(path, rows)
+    out = tmp_path / "footnote.sqlite"
+    assert _run(bare, path, out, "--release") == 0
+    with sqlite3.connect(out) as db:
+        db.row_factory = sqlite3.Row
+        shipped = list(db.execute("SELECT * FROM filing_summaries"))
+        meta = db.execute("SELECT * FROM build_meta").fetchone()
+    assert verify.approval_problems(shipped, rows, meta) == []
+    reviewed[0]["approved_via"] = "cli"
+    assert verify.approval_problems(shipped, rows, meta)
+    summaries.write_staged(path, rows)
+    assert _run(bare, path, out, "--release") == 1
 
 
 def test_a_release_names_every_stale_row_not_just_the_first_ten(tmp_path, capsys) -> None:

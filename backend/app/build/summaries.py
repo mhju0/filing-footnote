@@ -575,6 +575,8 @@ def read_approved(path: Path = APPROVED_PATH) -> list[SummaryRow]:
             line1=row["line1"], line2=row.get("line2"), line3=row.get("line3"),
             review_state=row["review_state"], input_sha256=row["input_sha256"],
             approved_sha256=row.get("approved_sha256"),
+            model=row.get("model"), prompt_version=row.get("prompt_version"),
+            approved_via=row.get("approved_via"),
         )  # fmt: skip
         for row in read_jsonl(path)
         if row.get("review_state") == "approved"

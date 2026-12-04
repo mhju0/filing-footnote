@@ -107,6 +107,7 @@ from app.build.model import (
     FACT_VALUE_KINDS,
     LANGS,
     PROMPT_VERSION,
+    REVIEWED_EVENT_MODEL,
     SUMMARY_SECTIONS,
     AnnualFilingRow,
     BuildError,
@@ -114,6 +115,7 @@ from app.build.model import (
     CompanyRow,
     EventRow,
     FinancialRow,
+    SummaryRow,
     annual_sections,
     annual_source_text,
     approval_sha256,
@@ -122,6 +124,7 @@ from app.build.model import (
     latest_annual_ids,
     require_canonical,
     required_summaries,
+    reviewed_event_prompt,
     summary_input_sha256,
 )
 from app.build.templates import event_summary_key
@@ -1153,13 +1156,26 @@ def _companies(build: _Build, companies: dict[tuple[str, str], CompanyRow]) -> l
     return rows
 
 
-def current_input_sha256(build: _Build, filing_id: str, section: str) -> str | None:
+def current_input_sha256(
+    build: _Build, filing_id: str, section: str, approved: SummaryRow | None = None
+) -> str | None:
     """The key a summary of this filing and section has now (the summary build's cache key,
     :func:`app.build.model.summary_input_sha256`, or the template's for a templated event,
     :func:`app.build.templates.event_summary_key`), or None when there is no source text."""
     if build.filing_kinds[filing_id] == "event":
         event = build.events[filing_id]
-        return event_summary_key(event, event_source_text(event), build.options.llm_model,
+        source = event_source_text(event)
+        if approved is not None:
+            prompt = reviewed_event_prompt(
+                section, approved.model, approved.prompt_version, approved.approved_via
+            )
+            if prompt is not None:
+                if source is None:
+                    return None
+                return summary_input_sha256(
+                    source, REVIEWED_EVENT_MODEL, section, prompt, load_lexicon().version
+                )
+        return event_summary_key(event, source, build.options.llm_model,
                                  build.options.event_prompt_version,
                                  load_lexicon().version)  # fmt: skip
     source = annual_source_text(build.annual[filing_id].filing, section)
@@ -1205,7 +1221,7 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             continue
         key = (summary.filing_id, summary.lang, summary.section)
         if summary.input_sha256 != current_input_sha256(build, summary.filing_id,
-                                                        summary.section):  # fmt: skip
+                                                        summary.section, summary):  # fmt: skip
             # Approved for other source text, prompt, model or word lists: never shipped.
             stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
             continue
