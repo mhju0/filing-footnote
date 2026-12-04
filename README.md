@@ -12,7 +12,7 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** a personal project. It is not on the App Store. The release data bundle builds and passes `verify --release` at data date 2026-11-19 (18 companies). The app and backend still carry the predecessor's version number, 0.5.2, until Footnote's first tagged release.
+**Status:** Version 1.0.0 is for internal Owner TestFlight. The bundled December 5, 2026 edition covers 18 companies.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source

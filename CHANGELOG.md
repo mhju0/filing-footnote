@@ -1,17 +1,13 @@
 # Changelog
 
-## Filing Footnote 0.1.0 (unreleased)
+## Filing Footnote 1.0.0
 
-Filing Footnote merges Filing Digest and Filing Agent into one offline app.
-Nothing in this section has shipped yet.
-
-In progress on 2026-11-19: summaries and glossary wording await owner approval,
-the release bundle is not built and the walkthrough is not recorded.
+First internal TestFlight release of Filing Footnote. The offline bundle covers filings
+through December 5, 2026, and ships with source-checked bilingual owner approvals.
 
 **Changed**
 - README, AGENTS.md and DESIGN.md describe Filing Footnote. The Ledger visual
   system is replaced by the Pine, Saffron and Ink palette.
-- The macOS iOS job in CI runs only on manual dispatch.
 - CI builds the Mac app and runs FootnoteKit and FootnoteTests on pull requests that
   touch `ios/` or `contracts/`; the backend job no longer runs again on `main` after a
   merge, and skips its steps on documentation-only pull requests (D116).
