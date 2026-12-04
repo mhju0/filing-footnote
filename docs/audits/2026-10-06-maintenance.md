@@ -11,7 +11,7 @@ GitHub Pages walkthrough; the local backend is not deployed publicly.
   checks, not universal citations or sentence-level semantic proof.
 - README gives the three-company, 14-answer/10-retrieval evaluation scope and
   selective extraction limits.
-- Added [maintenance policy](../MAINTENANCE.md) and closed active feature work in
+- Added [maintenance policy](../history/MAINTENANCE.md) and closed active feature work in
   the roadmap. Updated product version metadata consistently to v0.5.2.
 - Existing separate contact/privacy page and recordings are retained.
 

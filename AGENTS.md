@@ -20,7 +20,7 @@ Execution: LOCAL
 Xcode builds/tests and simulator boots via `~/.agents/bin/heavy xcode -- <cmd>`; one simulator at a time; never the user's own simulators.
 
 ## Gotchas
-- Generated prose contains no digits. Figures are rendered from structured data, exact decimals, never float (keep `Decimal` in Financial Facts).
+- Generated prose uses digits only in source-backed labels permitted by [D111](docs/DECISIONS.md#d111--neutrality-guard-labels-report-type-endings-legal-%EB%A7%A4%EC%88%98%EB%A7%A4%EB%8F%84--2026-11-28) and D112. Figures come from structured data and use exact decimals (keep `Decimal` in Financial Facts).
 - Be neutral: no hype or judgement words, no predictions, no advice. State what the filing says and attribute it to the company.
 - Only summaries the owner approved ship.
 - `filing-agent` and `filing-digest` are read-only partner repos; change nothing there. Pinned links in `docs/agent-notes.md`.

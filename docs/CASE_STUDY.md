@@ -366,7 +366,7 @@ recorded result or decision.
 **Retrieval and embeddings.** Digest embedded filing chunks with KURE-v1 and searched them
 with pgvector (D3), and Gemini wrote the answer. Its last live evaluation, on 2026-10-03,
 passed 24 of 24 cases about three companies. Its hit and rank measures covered retrieval,
-not general financial accuracy ([MAINTENANCE.md](MAINTENANCE.md)). Footnote has no server:
+not general financial accuracy ([MAINTENANCE.md](history/MAINTENANCE.md)). Footnote has no server:
 the app reads one bundled file ([ADR 0006](adr/0006-bundled-sqlite-with-exact-decimals.md)).
 Nothing in the ingest, build, export or verify path imported Digest's FastAPI service, so
 [D94](DECISIONS.md) deleted the service, search, embeddings and the eval harness that called its API. The

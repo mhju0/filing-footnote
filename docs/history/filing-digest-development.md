@@ -98,7 +98,7 @@ companies (Samsung Electronics, SK Hynix, NAVER, Hyundai Motor) and four SEC
 companies (Apple, Microsoft, NVIDIA, Tesla). That database is local and is not
 distributed with the repository; a fresh checkout starts empty. As of September
 9, 2026, the owner's qualified local corpus adds ten companies beyond that
-screenshot set; see [coverage](../COVERAGE.md).
+screenshot set; see [coverage](COVERAGE.md).
 
 ### Validate
 
