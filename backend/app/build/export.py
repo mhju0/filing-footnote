@@ -121,6 +121,7 @@ from app.build.model import (
     approval_sha256,
     canonical_decimal,
     event_source_text,
+    is_reviewed_event_approval,
     is_reviewed_event_edition,
     latest_annual_ids,
     require_canonical,
@@ -1239,6 +1240,10 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             summary.input_sha256, summary.lang, summary.section,
             summary.line1, summary.line2, summary.line3,
         )
+        if reviewed_edition and bound:
+            bound = is_reviewed_event_approval(
+                summary.filing_id, summary.lang, summary.approved_sha256
+            )
         if summary.input_sha256 != current and (not reviewed_edition or bound):
             # Preview may omit stale approvals. An edited reviewed pair fails the binding check.
             stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
