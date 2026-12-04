@@ -1,4 +1,34 @@
 {
+  "codex-release-edition-2026-12-05": {
+    "approvals": {
+      "dart:20261120800332": {
+        "en": "b335fe767808448717800a2fb15e9ef54feefbfc206f81e4e54f5e49b92bdf3f",
+        "ko": "eca4523f6edd8216e524860cc86e0ff05c8b6f5de628349f2ba18c1b82cd247f"
+      },
+      "dart:20261127800973": {
+        "en": "65618088faeddf4f3bd3f02566fae5cc4df540ef23fa1638dba26c627c997eee",
+        "ko": "d56557f9792c592859b98231e210eab2acb1f9c51dd8526e4abfe16c4e87e320"
+      },
+      "sec:0000104169-26-000168": {
+        "en": "3ca90bdb3283932917abb46330594524bc1bbe438a8f5128c704fd2f12c4627b",
+        "ko": "e4be2e00c20efcd05785bf1958441ef0b98d386f8ef01c0d1f4deb605bd90921"
+      },
+      "sec:0001193125-26-475973": {
+        "en": "e0913baaca5f24786e6d4277a8c2412f8517952648d1cb151a0042a70c386757",
+        "ko": "1f79a7d561d31a343d571d10528ad2137167439c6c1df169e1a3443d166971d6"
+      },
+      "sec:0001628280-26-075541": {
+        "en": "3732d3657a8bf128a2534b38cfe150303c2f42bf13886e63870c27c3ee7225b9",
+        "ko": "7e7c48a5439b80a59e3c67b7493a551baaf565e2975652827b0b8e1b174ddd98"
+      },
+      "sec:0001628280-26-077324": {
+        "en": "2a34bca91c0c1076808ae4b0696c0bf898a8e34224b96515444302ea0cf9e831",
+        "ko": "6f7dee2ad74aa72493e04c0b72a5b9f6b868b9aca9fe306b8d5a72ee18b02099"
+      }
+    },
+    "approved_via": "review:dc39ba91d84049b7108015f41358e6d0d43da781ed411f0e7796b1e657ea2491",
+    "lexicon_version": 2
+  },
   "codex-study-edition-2026-12-03": {
     "approvals": {
       "dart:20261119800168": {
