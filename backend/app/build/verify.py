@@ -81,7 +81,7 @@ from app.build.model import (
     reviewed_event_prompt,
     section_prompt_version,
 )
-from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION
+from app.build.templates import TEMPLATE_MODEL, TEMPLATE_VERSION, template_category
 from app.clients.dart import DartApiError, DartClient
 from app.clients.dart_events import (
     load_facts_contract,
@@ -789,7 +789,7 @@ def check_bundle(
         if faithfulness_gate is not None:
             problems += faithfulness_gate.problems(summaries)
         if approvals is not None:
-            problems += approval_problems(summaries, approvals, meta)
+            problems += approval_problems(summaries, approvals, meta, filings)
     if meta["aligner_version"] != faithfulness.ALIGNER_VERSION:
         problems.append(f"aligner_version {meta['aligner_version']!r} is not "
                         f"{faithfulness.ALIGNER_VERSION!r}")  # fmt: skip
@@ -814,8 +814,10 @@ def read_approvals(path: Path) -> list[dict[str, Any]]:
     return [r for r in read_jsonl(path) if r.get("review_state") == "approved"]
 
 
-def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
-                      lexicon_version: int) -> tuple[str, str, int]:  # fmt: skip
+def _current_versions(
+    row: Mapping[str, Any], section: str, meta: Mapping[str, Any],
+    lexicon_version: int, table_category: bool,
+) -> tuple[str, str, int]:
     """The (model, prompt version, lexicon version) a current approval of ``section`` records:
     the template's or review edition's for an event, else this bundle's model and prompt."""
     if row.get("model") == TEMPLATE_MODEL and section in SUMMARY_SECTIONS["event"]:
@@ -823,6 +825,7 @@ def _current_versions(row: Mapping[str, Any], section: str, meta: Mapping[str, A
     reviewed = reviewed_event_prompt(
         row["filing_id"], row["lang"], section, row.get("model"), row.get("prompt_version"),
         row.get("approved_via"), row.get("approved_sha256"),
+        template_category=table_category,
     )
     if reviewed is not None:
         return (row["model"], reviewed, lexicon_version)
@@ -834,6 +837,7 @@ def approval_problems(
     summaries: Sequence[Mapping[str, Any]],
     approvals: Sequence[Mapping[str, Any]],
     meta: Mapping[str, Any],
+    filings: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """Problems that tie the bundle's summaries to ``approved.jsonl`` (D118):
 
@@ -864,7 +868,11 @@ def approval_problems(
                             "the lines of an owner-approved row (approved_sha256)")  # fmt: skip
             continue
         recorded = tuple(rows[0].get(k) for k in ("model", "prompt_version", "lexicon_version"))
-        current = _current_versions(rows[0], s["section"], meta, lexicon)
+        filing = filings.get(s["filing_id"]) if filings is not None else None
+        possible_template = bool(filing and template_category(
+            s["filing_id"].split(":", 1)[0], filing["category"]
+        ))
+        current = _current_versions(rows[0], s["section"], meta, lexicon, possible_template)
         if recorded != current:
             problems.append(f"{s['filing_id']}: summary {s['lang']}/{s['section']} was approved "
                             f"for model, prompt and lexicon {recorded}, this build uses "

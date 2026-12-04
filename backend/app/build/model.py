@@ -69,7 +69,7 @@ def reviewed_event_prompt(
     provenance: str | None,
     approval: str | None,
     *,
-    has_template: bool = False,
+    template_category: bool = False,
 ) -> str | None:
     """Find an exact approval in a pinned review receipt for an event edition."""
     if section not in SUMMARY_SECTIONS["event"] or model != REVIEWED_EVENT_MODEL:
@@ -80,7 +80,7 @@ def reviewed_event_prompt(
         and approval
         and provenance == receipt["approved_via"]
         and approval == receipt["approvals"].get(filing_id, {}).get(lang)
-        and (not has_template or filing_id in receipt.get("retain_over_template", ()))
+        and (not template_category or filing_id in receipt.get("retain_over_template", ()))
     ):
         return prompt
     return None
@@ -427,6 +427,23 @@ class SummaryRow:
     model: str | None = None
     prompt_version: str | None = None
     approved_via: str | None = None
+
+
+def reviewed_event_input_sha256(
+    approved: SummaryRow, source: str | None, lexicon_version: int, *, template_category: bool
+) -> str | None:
+    if source is None:
+        return None
+    prompt = reviewed_event_prompt(
+        approved.filing_id, approved.lang, approved.section, approved.model,
+        approved.prompt_version, approved.approved_via, approved.approved_sha256,
+        template_category=template_category,
+    )
+    if prompt is None:
+        return None
+    return summary_input_sha256(
+        source, REVIEWED_EVENT_MODEL, approved.section, prompt, lexicon_version
+    )
 
 
 @dataclass(frozen=True)

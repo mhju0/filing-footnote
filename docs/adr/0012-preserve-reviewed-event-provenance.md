@@ -13,4 +13,9 @@ cannot be reproduced from the capped corpus field. Alphabet's prior lines need a
 source-aligned pair. Those two study pairs are outside the receipt used for carry-forward.
 
 The receipt explicitly retains the two already-approved December unit-sales pairs for Kia
-and Hyundai. All other table filings follow the template rule in [D78](../DECISIONS.md#d78--table-filings-get-their-figures-from-the-table-and-a-template-summary--2026-11-19-accepted).
+and Hyundai. For the categories eligible for DART templates, reviewed editions may carry
+only the named exceptions. Generation, export and standalone verification apply that rule
+using the filing regulator and category. Other table filings follow
+[D78](../DECISIONS.md#d78--table-filings-get-their-figures-from-the-table-and-a-template-summary--2026-11-19-accepted).
+Generation skips a reviewed pair when both receipts and current input keys match, keeping
+repeat runs within the free-tier budget.

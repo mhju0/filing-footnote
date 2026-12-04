@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import sqlite3
@@ -180,13 +181,22 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
     }))
     monkeypatch.setattr(summary_model, "REVIEWED_EVENT_RECEIPTS", receipts)
     summaries.write_staged(path, rows)
+    plan, _ = asyncio.run(summaries.generate(
+        None, [target], model=MODEL, approved_path=path,
+        staged_path=tmp_path / "staged.jsonl", dry_run=True,
+    ))
+    assert plan.cached == 1 and not plan.planned and not plan.templated
     out = tmp_path / "footnote.sqlite"
     assert _run(bare, path, out, "--release") == 0
     with sqlite3.connect(out) as db:
         db.row_factory = sqlite3.Row
         shipped = list(db.execute("SELECT * FROM filing_summaries"))
         meta = db.execute("SELECT * FROM build_meta").fetchone()
-    assert verify.approval_problems(shipped, rows, meta) == []
+        filings = {row["id"]: dict(row) for row in db.execute("SELECT * FROM filings")}
+    assert verify.approval_problems(shipped, rows, meta, filings) == []
+    if target.filing_id.startswith("dart:"):
+        filings[target.filing_id]["category"] = "unit_sales"
+        assert verify.approval_problems(shipped, rows, meta, filings)
     reviewed[0]["approved_via"] = "cli"
     assert verify.approval_problems(shipped, rows, meta)
     summaries.write_staged(path, rows)

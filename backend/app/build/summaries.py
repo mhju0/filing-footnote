@@ -79,13 +79,16 @@ from app.build.model import (
     EVENT_PROMPT_VERSION,
     LANGS,
     PROMPT_VERSION,
+    REVIEWED_EVENT_MODEL,
     THREE_LINE_SECTIONS,
     BuildInput,
     CompanyRow,
     SummaryRow,
     annual_sections,
     annual_source_text,
+    approval_sha256,
     event_source_text,
+    reviewed_event_input_sha256,
     section_prompt_version,
     summary_input_sha256,
 )
@@ -94,6 +97,7 @@ from app.build.templates import (
     TEMPLATE_VERSION,
     TemplateSummary,
     event_template,
+    template_category,
     template_input_sha256,
 )
 from app.llm.base import ChatMessage, LLMClient, LLMResult
@@ -566,18 +570,22 @@ def write_staged(path: Path, rows: Iterable[Mapping[str, Any]]) -> None:
     os.replace(tmp, path)
 
 
+def _summary_row(row: Mapping[str, Any]) -> SummaryRow:
+    return SummaryRow(
+        filing_id=row["filing_id"], lang=row["lang"], section=row["section"],
+        line1=row["line1"], line2=row.get("line2"), line3=row.get("line3"),
+        review_state=row["review_state"], input_sha256=row["input_sha256"],
+        approved_sha256=row.get("approved_sha256"),
+        model=row.get("model"), prompt_version=row.get("prompt_version"),
+        approved_via=row.get("approved_via"),
+    )  # fmt: skip
+
+
 def read_approved(path: Path = APPROVED_PATH) -> list[SummaryRow]:
     """Approved rows for the exporter (M9 writes the file). Rows in any other state are left
     out; the exporter's own rule that only ``approved`` rows ship still applies."""
     return [
-        SummaryRow(
-            filing_id=row["filing_id"], lang=row["lang"], section=row["section"],
-            line1=row["line1"], line2=row.get("line2"), line3=row.get("line3"),
-            review_state=row["review_state"], input_sha256=row["input_sha256"],
-            approved_sha256=row.get("approved_sha256"),
-            model=row.get("model"), prompt_version=row.get("prompt_version"),
-            approved_via=row.get("approved_via"),
-        )  # fmt: skip
+        _summary_row(row)
         for row in read_jsonl(path)
         if row.get("review_state") == "approved"
     ]
@@ -1063,6 +1071,28 @@ def _cached_keys(
     return {key for key, found in langs.items() if found >= set(LANGS)}
 
 
+def _has_reviewed_pair(
+    target: Target, reviewed: Mapping[tuple[str, str, str], SummaryRow]
+) -> bool:
+    inputs = set()
+    for lang in LANGS:
+        row = reviewed.get((target.filing_id, lang, target.section))
+        if row is None:
+            return False
+        key = reviewed_event_input_sha256(
+            row, target.source_text, load_lexicon().version,
+            template_category=template_category(target.filing_id.split(":", 1)[0], target.category),
+        )
+        if key is None or key != row.input_sha256:
+            return False
+        if row.approved_sha256 != approval_sha256(
+            key, lang, target.section, row.line1, row.line2, row.line3
+        ):
+            return False
+        inputs.add(key)
+    return len(inputs) == 1
+
+
 async def generate(
     client: LLMClient | None,
     targets: Sequence[Target],
@@ -1083,10 +1113,22 @@ async def generate(
     stats = CallStats(model=model, log_path=None if dry_run else calls_path,
                       call_interval=call_interval)  # fmt: skip
     staged = read_jsonl(staged_path)
-    cached = _cached_keys(staged, read_jsonl(approved_path), retry_withheld)
+    approved = read_jsonl(approved_path)
+    cached = _cached_keys(staged, approved, retry_withheld)
+    reviewed = {
+        _row_key(row): _summary_row(row)
+        for row in approved
+        if row.get("review_state") == "approved" and row.get("model") == REVIEWED_EVENT_MODEL
+    }
     rows = {_row_key(row): row for row in staged}
     result = GenerateResult()
     for target in targets:
+        if _has_reviewed_pair(target, reviewed):
+            result.cached += 1
+            if not dry_run:
+                stats.record("generate", "hit", target.filing_id, target.section,
+                             model=REVIEWED_EVENT_MODEL)  # fmt: skip
+            continue
         if target.template is not None:
             key = template_input_sha256(target.template, load_lexicon().version)
         elif target.source_text is None:

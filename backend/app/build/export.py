@@ -107,7 +107,6 @@ from app.build.model import (
     FACT_VALUE_KINDS,
     LANGS,
     PROMPT_VERSION,
-    REVIEWED_EVENT_MODEL,
     SUMMARY_SECTIONS,
     AnnualFilingRow,
     BuildError,
@@ -124,10 +123,10 @@ from app.build.model import (
     latest_annual_ids,
     require_canonical,
     required_summaries,
-    reviewed_event_prompt,
+    reviewed_event_input_sha256,
     summary_input_sha256,
 )
-from app.build.templates import event_summary_key, event_template
+from app.build.templates import event_summary_key, template_category
 from app.build.verify import (
     BASIS,
     DEFAULT_PINNED_DIR,
@@ -1165,18 +1164,13 @@ def current_input_sha256(
     if build.filing_kinds[filing_id] == "event":
         event = build.events[filing_id]
         source = event_source_text(event)
-        if approved is not None and approved.model == REVIEWED_EVENT_MODEL:
-            prompt = reviewed_event_prompt(
-                filing_id, approved.lang, section, approved.model, approved.prompt_version,
-                approved.approved_via, approved.approved_sha256,
-                has_template=event_template(event) is not None,
+        if approved is not None:
+            reviewed_key = reviewed_event_input_sha256(
+                approved, source, load_lexicon().version,
+                template_category=template_category(event.regulator, event.category),
             )
-            if prompt is not None:
-                if source is None:
-                    return None
-                return summary_input_sha256(
-                    source, REVIEWED_EVENT_MODEL, section, prompt, load_lexicon().version
-                )
+            if reviewed_key is not None:
+                return reviewed_key
         return event_summary_key(event, source, build.options.llm_model,
                                  build.options.event_prompt_version,
                                  load_lexicon().version)  # fmt: skip
