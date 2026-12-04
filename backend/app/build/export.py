@@ -1230,18 +1230,20 @@ def _summaries(build: _Build, company_rows: list[tuple]) -> list[tuple]:
             not_approved += 1
             continue
         key = (summary.filing_id, summary.lang, summary.section)
-        if is_reviewed_event_edition(summary.model, summary.prompt_version):
+        reviewed_edition = is_reviewed_event_edition(summary.model, summary.prompt_version)
+        if reviewed_edition:
             current = reviewed.get((summary.filing_id, summary.section))
         else:
             current = current_input_sha256(build, summary.filing_id, summary.section)
-        if summary.input_sha256 != current:
-            # Approved for other source text, prompt, model or word lists: never shipped.
-            stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
-            continue
-        if summary.approved_sha256 != approval_sha256(
+        bound = summary.approved_sha256 == approval_sha256(
             summary.input_sha256, summary.lang, summary.section,
             summary.line1, summary.line2, summary.line3,
-        ):  # fmt: skip
+        )
+        if summary.input_sha256 != current and (not reviewed_edition or bound):
+            # Preview may omit stale approvals. An edited reviewed pair fails the binding check.
+            stale.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
+            continue
+        if not bound:
             # Not the lines the owner approved, or no approval hash at all: never shipped.
             unbound.append(f"{summary.filing_id} {summary.lang}/{summary.section}")
             continue

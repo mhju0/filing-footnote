@@ -231,6 +231,11 @@ def test_a_reviewed_event_keeps_its_original_input_and_provenance(tmp_path, monk
         relabeled = [{**row, "lexicon_version":lexicon + 1} for row in rows]
         problems = verify.approval_problems(shipped, relabeled, meta, filings)
         assert any("does not match a review receipt" in p for p in problems)
+    edited = [
+        {**row, "line1": row["line1"] + " Edited."} if row is reviewed[0] else row for row in rows
+    ]
+    summaries.write_staged(path, edited)
+    assert _run(bare, path, out, "--preview") == 1
     reviewed[0]["approved_via"] = "cli"
     assert verify.approval_problems(shipped, rows, meta)
     summaries.write_staged(path, rows)
