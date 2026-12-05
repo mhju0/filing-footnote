@@ -12,7 +12,7 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** a personal project, not on the App Store, with no release plan. Version 1.0.0 runs only on the owner's own devices through TestFlight. Its bundled December 5, 2026 edition covers 18 companies.
+**Status:** a personal project, not on the App Store, with no release plan. Version 1.0.0 is installed only on the owner's own devices. Its bundled December 5, 2026 edition covers 18 companies.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
@@ -195,7 +195,7 @@ The decision log is long. These entries carry most of the design:
 | [PRODUCT.md](PRODUCT.md) | What the product is, who it is for, and its rules |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, data flow, bundle contract, release gates |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, data build, tests |
-| [Roadmap](docs/ROADMAP.md) | Internal release and reader evaluation |
+| [Roadmap](docs/ROADMAP.md) | Owner testing and reader evaluation |
 | [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Constraints, decisions, failures with real filings, summary quality |
 | [docs/design/DESIGN.md](docs/design/DESIGN.md) | Visual system and screens |
 | [Reader review](docs/research/2026-12-02-reader-review/index.html) and [competitor research](docs/research/2026-12-02-reader-review/competitors.md) | Six native before-and-after comparisons, a simpler company-page prototype, and findings from thirteen services |
