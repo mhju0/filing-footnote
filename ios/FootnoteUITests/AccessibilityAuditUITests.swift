@@ -6,7 +6,7 @@ import XCTest
 /// clipped text, Dynamic Type, traits) on every screen, in Korean and English, at the
 /// default text size, at an accessibility size and in dark mode. Each screen opens from a
 /// debug launch route on a copy of the FootnoteKit fixture with glossary rows under the D81
-/// keys, so the 용어 tab and every glossary link are present. The guide opens at first launch.
+/// keys, so the 용어 tab and every glossary link are present. The welcome page opens at first launch.
 /// Long screens are audited at the top and after each swipe up.
 ///
 /// Set `TEST_RUNNER_FOOTNOTE_AUDIT_RECORD=1` to print every issue (`AUDIT|…`) instead of
@@ -83,8 +83,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "news", route: "news"),
         Screen(name: "glossary", route: "glossary"),
         Screen(name: "glossary-entry", route: "glossary=metric_revenue"),
-        Screen(name: "guide-page-1", route: nil, swipes: 1, guidePage: 1, readyButton: "guide-next"),
-        Screen(name: "guide-page-2", route: nil, swipes: 1, guidePage: 2, readyButton: "guide-start"),
+        // D137: the first-visit welcome page replaces the two guide pages.
+        Screen(name: "welcome", route: nil, swipes: 1, guidePage: 1, readyButton: "welcome-start"),
         Screen(name: "about", route: "about", swipes: 16, readyButton: "about-close"),
         Screen(name: "about-bottom", route: "about", swipes: 0,
                arguments: ["-FootnoteScroll", "bottom"], readyButton: "guide-reopen",
@@ -150,8 +150,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                 continue
             }
             reopen.tap()
-            if !app.buttons["guide-next"].waitForExistence(timeout: 5) {
-                recordFailure("The Guide did not open from About in \(language)")
+            if !app.buttons["welcome-start"].waitForExistence(timeout: 5) {
+                recordFailure("The welcome did not open from About in \(language)")
             }
         }
     }
@@ -164,8 +164,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
         let figure = try XCTUnwrap(Self.screens.first { $0.name == "figure" })
         let company = try XCTUnwrap(Self.screens.first { $0.name == "company" })
-        let guideFirst = try XCTUnwrap(Self.screens.first { $0.name == "guide-page-1" })
-        let guideLast = try XCTUnwrap(Self.screens.first { $0.name == "guide-page-2" })
+        let welcome = try XCTUnwrap(Self.screens.first { $0.name == "welcome" })
         let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
         let aboutBottom = try XCTUnwrap(Self.screens.first { $0.name == "about-bottom" })
         typealias Probe = (screen: Screen, find: (XCUIApplication) -> XCUIElement)
@@ -178,16 +177,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             (figure, { $0.buttons["compare-last-year"] }),
             (company, { $0.descendants(matching: .any)[Self.dividend].firstMatch }),
             (company, { $0.staticTexts["정기 보고서"] }),
-            (guideFirst, { $0.staticTexts["공시를 쉬운 말로"] }),
-            (guideFirst, { textStartingWith("기업을", in: $0) }),
-            (guideLast, { $0.staticTexts["숫자는 공시에서 그대로"] }),
-            (guideLast, { textStartingWith("모든", in: $0) }),
             (about, { $0.staticTexts["Footnote"] }),
             (about, { textStartingWith("한국과", in: $0) }),
         ]
         let controlProbes: [Probe] = [
-            (guideFirst, { $0.buttons["guide-next"] }),
-            (guideLast, { $0.buttons["guide-start"] }),
+            (welcome, { $0.buttons["welcome-start"] }),
             (aboutBottom, { $0.buttons["guide-reopen"] }),
         ]
         func height(_ probe: Probe, language: String, size: String?) -> CGFloat {
@@ -216,17 +210,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         verifyGrowth(textProbes, language: "ko", minimumGrowth: 1.4)
         verifyGrowth(controlProbes, language: "ko", minimumGrowth: 1)
         let longerCopy: [Probe] = [
-            (guideFirst, { $0.staticTexts["guide-scope"] }),
             (aboutBottom, { $0.descendants(matching: .any)["about-refusal_incompatible_comparison"].firstMatch }),
         ]
         for language in ["ko", "en"] {
             verifyGrowth(longerCopy, language: language, minimumGrowth: 1.4)
         }
         verifyGrowth([
-            (guideFirst, { textStartingWith("Company filings in", in: $0) }),
-            (guideFirst, { textStartingWith("Pick a company", in: $0) }),
-            (guideLast, { textStartingWith("Every number", in: $0) }),
-            (guideLast, { textStartingWith("Figures come", in: $0) }),
             (about, { $0.staticTexts["Footnote"] }),
             (about, { textStartingWith("Company filings from", in: $0) }),
         ], language: "en", minimumGrowth: 1.4)

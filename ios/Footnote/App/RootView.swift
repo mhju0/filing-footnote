@@ -15,7 +15,7 @@ struct RootView: View {
             case .ready(let store, let labels):
                 AppShell(store: store, labels: labels)
                     .modifier(AboutPresentation(about: about, guide: guide, store: store))
-                    .modifier(GuidePresentation(guide: guide, store: store))
+                    .modifier(WelcomePresentation(guide: guide, store: store))
             case .failed(let error):
                 BundleErrorView(error: error)
             }

@@ -155,6 +155,10 @@ struct CopyTests {
         following.toggle("dart:00126380")
         following.toggle("sec:0000320193")
         #expect(FollowedCompanies(defaults: defaults).ids == ["dart:00126380", "sec:0000320193"])
+        // The order is the order they were followed in, not the id order.
+        following.toggle("dart:00000001")
+        #expect(FollowedCompanies(defaults: defaults).order == ["dart:00126380", "sec:0000320193", "dart:00000001"])
+        following.toggle("dart:00000001")
         following.toggle("dart:00126380")
         #expect(FollowedCompanies(defaults: defaults).ids == ["sec:0000320193"])
     }

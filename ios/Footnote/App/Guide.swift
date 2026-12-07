@@ -130,9 +130,9 @@ enum GuideCopy {
 
     /// The row at the bottom of 용어 / Glossary.
     static func reopenRow(_ language: Language) -> String {
-        language("Footnote 안내 다시 보기", "Show the Footnote guide again")
+        language("처음 안내 다시 보기", "Show the welcome again")
     }
 
     /// The Help menu item.
-    static func helpItem(_ language: Language) -> String { language("Footnote 안내", "Footnote Guide") }
+    static func helpItem(_ language: Language) -> String { language("처음 안내", "Welcome") }
 }

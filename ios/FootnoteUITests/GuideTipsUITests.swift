@@ -1,9 +1,12 @@
 import XCTest
 
-/// The first-run guide and the tips (D104): the guide shows on first launch only, Skip ends
-/// it, it reopens from the end of the glossary, and no tip shows while it is up. Each test
+/// The first-visit welcome page and the tips (D104, D137): the welcome shows on first launch
+/// only, picking companies and continuing ends it, it reopens from About, and no tip shows
+/// while it is up. Each test
 /// resets the guide flag and TipKit's datastore through debug launch arguments.
 final class GuideTipsUITests: XCTestCase {
+    private static let samsung = "dart:00126380"
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -23,46 +26,45 @@ final class GuideTipsUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    @MainActor func testFirstLaunchSkipAndReopen() throws {
+    @MainActor func testFirstLaunchWelcomePickAndReopen() throws {
         AuditFixture.prepareDevice(for: self)
         let bundle = try AuditFixture.glossaryBundle(for: self)
         var app = launch(["-FootnoteResetGuide", "-language", "ko"], bundle: bundle)
 
-        // First launch: the guide is up, with Skip on its first page.
-        let guide = identified("guide", in: app)
-        XCTAssertTrue(guide.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["guide-skip"].exists)
-        XCTAssertTrue(text("공시를 쉬운 말로", in: app).exists)
-        XCTAssertEqual(identified("guide-dots", in: app).label, "페이지 1/2")
-        XCTAssertTrue(identified("guide-scope", in: app).exists)
+        // First launch: the welcome is up, with its promise and the continue button.
+        let welcome = identified("welcome", in: app)
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10))
+        XCTAssertTrue(text("사라, 팔라 하지 않아요", in: app).exists)
+        let start = app.buttons["welcome-start"]
+        XCTAssertTrue(start.exists)
+        XCTAssertEqual(start.label, "둘러보기")
 
-        // Skip ends it and lands on the app.
-        app.buttons["guide-skip"].tap()
-        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+        // Picking a company changes the button's count; continuing lands on 내 회사 with its card.
+        let pick = identified("welcome-pick-\(Self.samsung)", in: app)
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        pick.tap()
+        XCTAssertTrue(start.waitForLabel("1개 회사로 시작하기"))
+        start.tap()
+        XCTAssertTrue(welcome.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(identified("company-\(Self.samsung)", in: app).waitForExistence(timeout: 5))
 
         // The next launch does not show it again.
         app.terminate()
         app = launch(["-language", "ko", "-FootnoteOpen", "glossary", "-FootnoteScroll", "bottom"], bundle: bundle)
         let row = app.buttons["about-open"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertFalse(identified("guide", in: app).exists)
+        XCTAssertFalse(identified("welcome", in: app).exists)
 
-        // The glossary's last row opens 앱 정보, whose last row reopens it (D130); Next walks
-        // the pages, Skip stays on each one, and the last page ends with 시작하기.
+        // The glossary's last row opens 앱 정보, whose last row reopens the welcome (D130).
         if !row.isHittable { app.swipeUp() }
         row.tap()
         let reopen = app.buttons["guide-reopen"]
         XCTAssertTrue(reopen.waitForExistence(timeout: 5))
         for _ in 0..<4 where !reopen.isHittable { app.swipeUp() }
         reopen.tap()
-        XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 5))
-        app.buttons["guide-next"].tap()
-        XCTAssertTrue(app.buttons["guide-skip"].exists)
-        XCTAssertTrue(identified("guide-dots", in: app).waitForLabel("페이지 2/2"))
-        XCTAssertTrue(text("숫자는 공시에서 그대로", in: app).exists)
-        XCTAssertFalse(app.buttons["guide-next"].exists)
-        app.buttons["guide-start"].tap()
-        XCTAssertTrue(identified("guide", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(identified("welcome", in: app).waitForExistence(timeout: 5))
+        app.buttons["welcome-start"].tap()
+        XCTAssertTrue(identified("welcome", in: app).waitForNonExistence(timeout: 5))
     }
 
     /// Every tip is forced on, yet none shows until the guide closes.
@@ -73,12 +75,12 @@ final class GuideTipsUITests: XCTestCase {
             ["-FootnoteResetGuide", "-FootnoteResetTips", "-FootnoteShowAllTips", "-FootnoteOpen", "news",
              "-language", "en"],
             bundle: fixture)
-        XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(identified("welcome", in: app).waitForExistence(timeout: 10))
         let tip = text("Filter by filing type", in: app)
         XCTAssertFalse(tip.waitForExistence(timeout: 3), "a tip showed while the guide was up")
 
-        app.buttons["guide-skip"].tap()
-        XCTAssertTrue(identified("guide", in: app).waitForNonExistence(timeout: 5))
+        app.buttons["welcome-start"].tap()
+        XCTAssertTrue(identified("welcome", in: app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(tip.waitForExistence(timeout: 5), "the News tip did not show after the guide closed")
     }
 
@@ -91,8 +93,8 @@ final class GuideTipsUITests: XCTestCase {
             ["-FootnoteResetGuide", "-FootnoteResetTips", "-FootnoteShowAllTips", "-FootnoteOpen",
              "company=dart:00126380", "-language", "en"],
             bundle: fixture)
-        XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 10))
-        app.buttons["guide-skip"].tap()
+        XCTAssertTrue(identified("welcome", in: app).waitForExistence(timeout: 10))
+        app.buttons["welcome-start"].tap()
 
         let tip = text("Tap a figure to see its source", in: app)
         XCTAssertTrue(tip.waitForExistence(timeout: 10), "the figure tip did not show")
@@ -110,8 +112,8 @@ final class GuideTipsUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "the tab bar flow is the iPhone's")
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
         let app = launch(["-FootnoteResetGuide", "-FootnoteResetTips", "-language", "en"], bundle: fixture)
-        XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 10))
-        app.buttons["guide-skip"].tap()
+        XCTAssertTrue(identified("welcome", in: app).waitForExistence(timeout: 10))
+        app.buttons["welcome-start"].tap()
 
         let news = app.tabBars.buttons["Filings"]
         let mine = app.tabBars.buttons["My companies"]

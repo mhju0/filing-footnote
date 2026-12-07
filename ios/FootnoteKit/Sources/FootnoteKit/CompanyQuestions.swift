@@ -482,3 +482,14 @@ extension CompanyAnswerer {
             quarter: reports.quarter(mainMetrics, statement: revenueQuarter))
     }
 }
+
+extension CompanyAnswerer {
+    /// The newest annual report's revenue and operating income against the year before, for
+    /// the 내 회사 card; nil when the company has no annual report.
+    public static func annualCardFigures(store: BundleStore, companyID: String) -> AnswerFigures? {
+        guard store.company(id: companyID) != nil else { return nil }
+        let part = Reports(store: store, companyID: companyID).year([.revenue, .operatingIncome], statement: nil)
+        if case .figures(let figures) = part { return figures }
+        return nil
+    }
+}

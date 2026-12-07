@@ -5,14 +5,17 @@ import Observation
 final class FollowedCompanies {
     private let defaults: UserDefaults
     private static let key = "followedCompanyIDs"
-    private(set) var ids: Set<String>
+    /// In the order the reader followed them; 내 회사 shows its cards in this order.
+    private(set) var order: [String]
+    var ids: Set<String> { Set(order) }
     var newsFollowingOnly: Bool {
         didSet { defaults.set(newsFollowingOnly, forKey: "newsFollowingOnly") }
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        ids = Set(defaults.stringArray(forKey: Self.key) ?? [])
+        var seen = Set<String>()
+        order = (defaults.stringArray(forKey: Self.key) ?? []).filter { seen.insert($0).inserted }
         newsFollowingOnly = defaults.bool(forKey: "newsFollowingOnly")
     }
 
@@ -25,7 +28,7 @@ final class FollowedCompanies {
     }
 
     func toggle(_ id: String) {
-        if !ids.insert(id).inserted { ids.remove(id) }
-        defaults.set(ids.sorted(), forKey: Self.key)
+        if let index = order.firstIndex(of: id) { order.remove(at: index) } else { order.append(id) }
+        defaults.set(order, forKey: Self.key)
     }
 }
