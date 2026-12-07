@@ -2891,3 +2891,23 @@ and accessibility treatment for captions and exact amounts. D125 shipped in
 [#99](https://github.com/mhju0/filing-footnote/pull/99): unbroken Korean headline amounts,
 the company list on iPad portrait launch, and navigation from pushed detail screens.
 Both PRs precede the current main revision.
+
+## D136 · Explore an App Store release · 2026-12-07 (`PROPOSED`)
+
+The owner asked to explore releasing Footnote on the App Store and to see what fits within
+their own time and budget. It is not a firm decision. PRODUCT.md now names App Store readers
+as an audience under exploration; the portfolio purpose and the owner's own daily use stay.
+
+- **Not decided.** Release, pricing, storefronts, and the number of companies. Each needs its
+  own entry before work that real users would see.
+- **Known walls, from research on 2026-12-07 (not legal advice).** App Review's
+  regulated-field rules (5.1.1(ix), 3.2.1(viii)) and data-rights rule (5.2.2); KRX does not
+  allow market data to be redistributed without permission, which affects the market-cap rank
+  (ADR 0009); the DART terms are silent on commercial use; a paid app brings 사업자등록,
+  통신판매업 and the Korean business number on the store page; Korea's AI Basic Act asks for
+  a generative-AI notice. A lawyer should confirm the 자본시장법 §101 boundary before any paid
+  release.
+- **Scaling.** At about 12 filings per company a year, the model cost of S&P 500 plus KOSPI
+  is under USD 1,000 a year; the owner's review time (only approved summaries ship) and
+  delivering data outside the app bundle are the real costs.
+

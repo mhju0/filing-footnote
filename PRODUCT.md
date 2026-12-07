@@ -15,6 +15,8 @@ so the smallest screen (5.4-inch mini) is the layout floor.
 - **Casual first-time viewers** of the recorded walkthrough and anyone handed the phone:
   people who know company names like Samsung or Apple but do not read annual reports.
   They must understand what to do and what a figure means without help.
+- **App Store readers (being explored, D136):** people in Korea and the US who would
+  download the app to follow companies they know. Not a committed audience yet.
 - **Hiring reviewers** evaluating the project as a portfolio piece: they watch the
   walkthrough, then may open the repository to check the data pipeline and tests.
 
@@ -23,7 +25,10 @@ so the smallest screen (5.4-inch mini) is the layout floor.
 Filing Footnote summarises what well-known Korean and US companies officially filed (annual
 reports and event filings such as buybacks, dividends, earnings releases and management
 changes) in plain, neutral words, with every figure and statement traceable to the filing
-it came from. It is a portfolio piece first and the owner's own daily reader second.
+it came from. It is a portfolio piece and the owner's own daily reader. Since 2026-12-07
+the owner is exploring an App Store release (D136): what a free release would need, and
+what more companies would cost, within the owner's own time and budget. That is not yet a
+commitment, and nothing ships to the store without a later decision.
 Success: a first-time viewer picks a company and, within seconds, can say how it did last
 year and why they can trust the number.
 
