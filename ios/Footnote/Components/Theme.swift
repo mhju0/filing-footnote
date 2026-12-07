@@ -7,6 +7,11 @@ enum Theme {
     static let pine = Color("Pine")
     /// Only the 새 공시 tag, plus at most one highlight per screen.
     static let saffron = Color("Saffron")
+    /// A company's name: dark Pine in light mode, pale Pine in dark. WCAG contrast, computed
+    /// from the asset values: light 0B4A43 on Background F5F6F8 9.36:1, on Surface FFFFFF
+    /// 10.12:1; dark 9ADCD0 on Background 0E1315 12.04:1, on Surface 192024 10.62:1 (AA
+    /// needs 4.5:1).
+    static let companyInk = Color("PineInk")
     static let ink = Color("Ink")
     static let tint = Color("Tint")
     static let background = Color("Background")

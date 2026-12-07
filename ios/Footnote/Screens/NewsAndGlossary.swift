@@ -81,8 +81,7 @@ struct NewsView: View {
                             FilingRowLink(filingID: filing.id) {
                                 FilingRow(
                                     filing: filing, dataAsOf: feed.dataAsOf,
-                                    companyName: store.company(id: filing.companyID)
-                                        .map { Titles.name(of: $0, language: language) },
+                                    company: store.company(id: filing.companyID),
                                     dateStyle: .hidden,
                                     secondLine: store.firstSummaryLine(filingID: filing.id, language: language))
                             }

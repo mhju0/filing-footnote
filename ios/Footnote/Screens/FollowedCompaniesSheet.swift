@@ -42,8 +42,7 @@ struct FollowedCompaniesSheet: View {
         return Button { following.toggle(company.id) } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(words: Titles.name(of: company, language: language))
-                        .foregroundStyle(Theme.ink)
+                    CompanyName(company: company)
                     Text(verbatim: company.ticker)
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)

@@ -11,6 +11,7 @@ struct PageHeader: View {
     let source: SourceDetails
 
     var body: some View {
+        FiledByBox(company: company)
         header
         if let url = source.url {
             SourceActions(regulator: company.regulator, url: url) {
@@ -26,10 +27,6 @@ struct PageHeader: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(words: Titles.name(of: company, language: language))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
             FlowLayout(spacing: 6, lineSpacing: 4) {
                 TagView(text: filing.category.label(language), kind: .category, symbol: filing.category.symbol)
                 if filing.isCorrected {
@@ -64,7 +61,7 @@ struct PageHeader: View {
     }
 
     private var spoken: String {
-        var parts = [FilingRow.spoken(filing, dataAsOf: dataAsOf, companyName: Titles.name(of: company, language: language), language)]
+        var parts = [FilingRow.spoken(filing, dataAsOf: dataAsOf, companyName: nil, language)]
         if filing.isCorrected { parts.append(PageCopy.corrected(language)) }
         return parts.joined(separator: ", ")
     }

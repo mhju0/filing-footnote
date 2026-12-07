@@ -56,10 +56,7 @@ struct PeerPicker: View {
     private func row(_ peer: Company) -> some View {
         Button { pick(peer) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(words: Titles.name(of: peer, language: language))
-                    .font(.body)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                CompanyName(company: peer)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if differs(peer), let month = peer.fiscalYearEndMonth {
                     Text(words: PageCopy.yearEnds(month, language))
