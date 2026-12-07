@@ -2,7 +2,7 @@
 
 [Product scope](../PRODUCT.md) · [Decision log](DECISIONS.md) · [Filing Digest roadmap](history/ROADMAP.md)
 
-## Internal release
+## Owner testing
 
 - Build and verify the December 5 edition with exact bilingual owner approvals and pinned regulator responses. Distribute 1.0.0 to the existing Owner TestFlight group.
 - Check the update on the owner's iPhone. Confirm followed companies survive the update and a copied citation retains its reporting period and official source.

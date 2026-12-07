@@ -12,7 +12,7 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** Version 1.0.0 is for internal Owner TestFlight. The bundled December 5, 2026 edition covers 18 companies.
+**Status:** a personal project, not on the App Store, with no release plan. Version 1.0.0 is installed only on the owner's own devices. Its bundled December 5, 2026 edition covers 18 companies.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
@@ -158,15 +158,15 @@ Measured on 2026-12-03 at commit `f664d2b` (`main`), unless a row says it was me
 |---|---|---|
 | Companies | 18 (9 DART, 9 SEC) | PRODUCT.md |
 | Events&nbsp;per&nbsp;company | up to 10 | `EVENT_CAP` in `backend/app/build/export.py` ([D76]) |
-| Approved&nbsp;summaries | 234 Korean–English pairs over 194 filings: 204 written by the model, 30 from templates; 1,332&nbsp;lines | `backend/data/summaries/approved.jsonl` |
+| Approved&nbsp;summaries | 256 Korean–English pairs over 216 filings: 204 written by the model, 30 from templates, 22 reviewed event summaries pinned to review receipts (model field `codex`); 1,464&nbsp;lines. Counted on 2026-12-05 at `35db385` | `backend/data/summaries/approved.jsonl`; `reviewed-event-receipts.json` |
 | Approved&nbsp;lines&nbsp;with&nbsp;a&nbsp;digit | 7, each a year, round or form name the filing uses | `approved.jsonl`; D111 |
 | Left&nbsp;out&nbsp;by&nbsp;the&nbsp;owner | 6 event filings; 5 sections of 4 annual reports, whose filings and figures still ship | `excluded_filings.jsonl` ([D109], [D113]); `excluded_sections.jsonl` ([D114]) |
 | Unsupported&nbsp;lines | 0 at the release gate; the&nbsp;owner&nbsp;accepted&nbsp;2 | D105, D114; `backend/data/summaries/faithfulness_accepted.jsonl`. Measured at `f71cf30` on 2026-11-29; the release export was not re-run |
 | Faithfulness&nbsp;eval | see the table above; rerun on 2026-12-03 with the same numbers | `make faithfulness-eval` |
 | Backend&nbsp;offline&nbsp;tests | 1,954 passed, 57&nbsp;skipped | `scripts/check.sh` (`make test`) |
 | FootnoteKit&nbsp;tests | 203 tests in 27 suites, all passed | `scripts/check.sh` (`swift test`) |
-| App&nbsp;unit&nbsp;tests | 90 `@Test` functions | counted in `ios/FootnoteTests/`; not run for this count |
-| UI&nbsp;test&nbsp;methods | 49 | counted in `ios/FootnoteUITests/`; not run for this count |
+| App&nbsp;unit&nbsp;tests | 92 `@Test` functions | counted in `ios/FootnoteTests/` on 2026-12-05 at `35db385`; not run for this count |
+| UI&nbsp;test&nbsp;methods | 50 | counted in `ios/FootnoteUITests/` on 2026-12-05 at `35db385`; not run for this count |
 | Audited&nbsp;screens | 30, in 6&nbsp;configurations | `AccessibilityAuditUITests.swift`. Measured at `f71cf30` on 2026-11-29; the audit was not re-run |
 | Comparison&nbsp;cases | 112 | `contracts/comparison-cases.json` |
 | Groq&nbsp;limits&nbsp;in&nbsp;code | 768 output tokens per call; 7,000 DART source characters | `summaries.py` `_MAX_TOKENS`; `model.py` `MAX_SOURCE_CHARS` |
@@ -195,7 +195,7 @@ The decision log is long. These entries carry most of the design:
 | [PRODUCT.md](PRODUCT.md) | What the product is, who it is for, and its rules |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, data flow, bundle contract, release gates |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, data build, tests |
-| [Roadmap](docs/ROADMAP.md) | Internal release and reader evaluation |
+| [Roadmap](docs/ROADMAP.md) | Owner testing and reader evaluation |
 | [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Constraints, decisions, failures with real filings, summary quality |
 | [docs/design/DESIGN.md](docs/design/DESIGN.md) | Visual system and screens |
 | [Reader review](docs/research/2026-12-02-reader-review/index.html) and [competitor research](docs/research/2026-12-02-reader-review/competitors.md) | Six native before-and-after comparisons, a simpler company-page prototype, and findings from thirteen services |
