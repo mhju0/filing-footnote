@@ -60,61 +60,104 @@ final class NewsGlossaryUITests: XCTestCase {
         }
     }
 
-    /// Newest first, under day headings; a row names its company and opens the filing page.
-    @MainActor func testNewsListsFilingsByDayAndOpensOne() throws {
+    /// 공시: newest first under day headings with the weekday; inside a day, a company's
+    /// filings sit under its name. A row opens the filing page.
+    @MainActor func testFilingsListsDaysByCompanyAndOpensOne() throws {
         let app = try launch("news")
         XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["11월 2일"].exists)
-        XCTAssertTrue(app.staticTexts["10월 29일"].exists)
-        let first = element("애플, 실적", in: app)
-        XCTAssertTrue(first.exists)
-        XCTAssertLessThan(app.staticTexts["11월 2일"].frame.minY, app.staticTexts["10월 29일"].frame.minY)
-        // No filing is within seven days of the fixture's data date (November 17).
+        // The fixture's data date is Tuesday, November 17, so the 16th is yesterday.
+        let yesterday = app.staticTexts["11월 16일 월요일 · 어제"]
+        XCTAssertTrue(yesterday.exists)
+        XCTAssertTrue(yesterday.isHittable)
+        XCTAssertTrue(app.staticTexts["11월 2일 월요일"].exists)
+        XCTAssertLessThan(yesterday.frame.minY, app.staticTexts["11월 2일 월요일"].frame.minY)
+        // Nothing is followed yet: the list says it shows every company.
+        XCTAssertTrue(identified("news-no-follows", in: app).exists)
+        XCTAssertTrue(app.buttons["2곳 모두"].isSelected)
+        let apple = identified("sec:0000320193-26-000024", in: app)
+        XCTAssertTrue(apple.exists)
+        XCTAssertTrue(apple.label.contains("애플"), apple.label)
+        XCTAssertTrue(apple.label.contains("실적"), apple.label)
+        XCTAssertGreaterThanOrEqual(apple.frame.height, 44)
+        // No event filing is within seven days of the data date (Freshness covers events only).
         XCTAssertFalse(element("새 공시", in: app).exists)
-        XCTAssertGreaterThanOrEqual(first.frame.height, 44)
-        first.tap()
+        // The 16th's quarterly report sits under Samsung's name; the October 29 filings do too.
+        let header = identified("news-company-dart:00126380", in: app)
+        XCTAssertTrue(header.exists)
+        XCTAssertTrue(identified("dart:20261116000111", in: app).exists)
+        XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+        apple.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
     }
 
     /// 새 공시: the data date and the six days before it (the owner's rule).
-    @MainActor func testNewsTagsFilingsFromTheLastSevenDays() throws {
+    @MainActor func testFilingsTagsFilingsFromTheLastSevenDays() throws {
         let app = try launch("news", language: "en",
                              bundle: try editedFixture("UPDATE build_meta SET data_as_of = '2026-11-08'"))
         XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(element("Apple, Earnings, New", in: app).exists)
-        XCTAssertFalse(element("Samsung Electronics, Buyback, New", in: app).exists)
+        XCTAssertTrue(element("Apple, US · SEC, Earnings, New", in: app).exists)
+        XCTAssertFalse(element("Samsung Electronics, Korea · DART, Buyback, New", in: app).exists)
+        XCTAssertTrue(app.staticTexts["Nov 8 Sun · today"].exists || app.staticTexts["Nov 2 Mon"].exists)
     }
 
-    @MainActor func testNewsEmptyState() throws {
-        let app = try launch("news", bundle: try editedFixture("UPDATE build_meta SET data_as_of = '2030-01-01'"))
+    /// With no filing at all, the list says so and offers no kind chips.
+    @MainActor func testFilingsEmptyState() throws {
+        let app = try launch("news", bundle: try editedFixture("DELETE FROM filings"))
         XCTAssertTrue(identified("news-empty", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(element("최근 1년 동안 낸 공시가 없어요.", in: app).exists)
-        XCTAssertFalse(app.buttons["news-type"].exists)
+        XCTAssertTrue(element("최근 12개월 동안 낸 공시가 없어요.", in: app).exists)
+        XCTAssertFalse(identified("news-chips", in: app).exists)
     }
 
-    @MainActor func testNewsFiltersByFilingTypeAndRestoresAll() throws {
+    /// Kind chips carry the scope's counts, narrow the list, and 전체 restores it.
+    @MainActor func testFilingsChipsFilterByKindAndRestoreAll() throws {
         let app = try launch("news", language: "en")
-        let filter = app.buttons["news-type"]
-        let earnings = element("Apple, Earnings", in: app)
-        let dividend = element("Samsung Electronics, Dividend", in: app)
-        XCTAssertTrue(filter.waitForExistence(timeout: 10))
-        XCTAssertEqual(filter.value as? String, "All filings")
-        XCTAssertGreaterThanOrEqual(filter.frame.height, 44)
+        let all = identified("news-chip-all", in: app)
+        let payouts = identified("news-chip-holders", in: app)
+        let earnings = identified("sec:0000320193-26-000024", in: app)
+        let dividend = identified(Self.dividend, in: app)
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        XCTAssertEqual(all.label, "All 19")
+        XCTAssertGreaterThanOrEqual(all.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(payouts.frame.height, 44)
+        // A dividend, two buybacks and a shareholder-value filing, all Samsung's.
+        XCTAssertEqual(payouts.label, "Payouts 4")
+        XCTAssertFalse(identified("news-chip-money", in: app).exists, "a chip with no filings is hidden")
         XCTAssertTrue(earnings.exists)
 
-        filter.tap()
-        app.buttons["Dividend"].tap()
+        payouts.tap()
         XCTAssertTrue(dividend.waitForExistence(timeout: 5))
         XCTAssertFalse(earnings.exists)
-        XCTAssertEqual(filter.value as? String, "Dividend")
+        XCTAssertTrue(payouts.isSelected)
 
-        filter.tap()
-        app.buttons["All filings"].tap()
+        all.tap()
         XCTAssertTrue(earnings.waitForExistence(timeout: 5))
-        XCTAssertEqual(filter.value as? String, "All filings")
+        XCTAssertTrue(all.isSelected)
     }
 
-    @MainActor func testFollowCompanyAndReadItsFilingsAfterRelaunch() throws {
+    /// Past 40 rows 「더 보기」 adds the rest of the next page and then goes away.
+    @MainActor func testFilingsShowMoreAddsRows() throws {
+        let extra = try editedFixture("""
+            INSERT INTO filings
+            SELECT 'sec:copy-' || n, 'sec:0000320193', 'event', 'earnings', '8-K', NULL, 'Test filing ' || n,
+                   date('2026-10-01', '-' || n || ' day'), NULL, 'https://example.test/' || n, 0, 'x'
+            FROM (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 45) SELECT n FROM c);
+            """)
+        let app = try launch("news", bundle: extra)
+        let more = identified("news-more", in: app)
+        XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 10))
+        for _ in 0..<40 where !(more.exists && more.isHittable) { app.swipeUp(velocity: .fast) }
+        XCTAssertTrue(more.exists)
+        XCTAssertEqual(more.label, "24건 더 보기")
+        XCTAssertGreaterThanOrEqual(more.frame.height, 44)
+        more.tap()
+        XCTAssertFalse(identified("news-more", in: app).waitForExistence(timeout: 2))
+        let oldest = identified("sec:0000320193-25-000079", in: app)
+        for _ in 0..<40 where !(oldest.exists && oldest.isHittable) { app.swipeUp(velocity: .fast) }
+        XCTAssertTrue(oldest.exists)
+    }
+
+    /// Following a company makes 담은 회사 the default scope after a relaunch; 모두 adds the others.
+    @MainActor func testFollowCompanyThenReadItsFilingsAfterRelaunch() throws {
         AuditFixture.prepareDevice(for: self)
         let suite = "footnote-reader-tests-" + UUID().uuidString
         let app = try launch("company=\(Self.samsung)", language: "en", readingSuite: suite)
@@ -125,29 +168,18 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertLessThan(follow.frame.height, 85)
         follow.tap()
         XCTAssertEqual(follow.label, "Unfollow company")
-        app.buttons["company-latest"].tap()
-        XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            identified("quarter-revenue", in: app).tap()
-            XCTAssertTrue(identified("quarter-figure-page", in: app).waitForExistence(timeout: 5))
-            app.buttons["company-latest"].tap()
-            XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
-        }
-
         app.terminate()
+
         let news = try launch("news", language: "en", readingSuite: suite)
-        news.buttons["Following"].tap()
-        let type = news.buttons["news-type"]
-        type.tap()
-        news.buttons["Dividend"].tap()
+        XCTAssertTrue(identified("news-page", in: news).waitForExistence(timeout: 10))
+        XCTAssertFalse(identified("news-no-follows", in: news).exists)
+        let apple = identified("sec:0000320193-26-000024", in: news)
+        XCTAssertFalse(apple.exists, "the followed scope lists only Samsung")
+        let payouts = identified("news-chip-holders", in: news)
+        XCTAssertEqual(payouts.label, "Payouts 4")
+        payouts.tap()
         let dividend = identified(Self.dividend, in: news)
         XCTAssertTrue(dividend.waitForExistence(timeout: 5))
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            shot.name = "Following on iPad"
-            shot.lifetime = .keepAlways
-            add(shot)
-        }
         dividend.tap()
         XCTAssertTrue(identified("filing-page", in: news).waitForExistence(timeout: 5))
         let share = news.buttons["share-citation"]
@@ -160,19 +192,13 @@ final class NewsGlossaryUITests: XCTestCase {
 
         news.terminate()
         let restored = try launch("news", language: "en", readingSuite: suite)
-        let edit = restored.buttons["edit-following"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        edit.tap()
-        let choice = restored.buttons["follow-choice-\(Self.samsung)"]
-        XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        choice.tap()
-        restored.buttons["following-done"].tap()
-        let choose = restored.buttons["choose-companies"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
-        XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        restored.buttons["following-done"].tap()
-        restored.buttons["All companies"].tap()
+        XCTAssertTrue(identified("news-page", in: restored).waitForExistence(timeout: 10))
+        XCTAssertFalse(apple.exists)
+        restored.buttons["All 2"].tap()
+        XCTAssertTrue(identified("sec:0000320193-26-000024", in: restored).waitForExistence(timeout: 5))
+        XCTAssertEqual(identified("news-chip-all", in: restored).label, "All 19")
+        restored.buttons["Added"].tap()
+        XCTAssertEqual(identified("news-chip-all", in: restored).label, "All 12")
     }
 
     /// A followed company is listed under 내 회사 after a relaunch, and opens its page.

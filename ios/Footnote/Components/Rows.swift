@@ -182,10 +182,13 @@ struct FilingRow: View {
     var dateStyle = FilingRowDate.monthDay
     /// Only ever an approved summary line; nil shows no second line.
     var secondLine: String?
+    /// False under a company's own header: the name is not repeated on screen, but VoiceOver
+    /// still reads it with the row.
+    var showsCompany = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let company {
+            if let company, showsCompany {
                 CompanyName(company: company)
             }
             FilingMeta(filing: filing, dataAsOf: dataAsOf, dateStyle: dateStyle)

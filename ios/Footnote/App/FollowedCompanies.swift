@@ -8,15 +8,11 @@ final class FollowedCompanies {
     /// In the order the reader followed them; 내 회사 shows its cards in this order.
     private(set) var order: [String]
     var ids: Set<String> { Set(order) }
-    var newsFollowingOnly: Bool {
-        didSet { defaults.set(newsFollowingOnly, forKey: "newsFollowingOnly") }
-    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         var seen = Set<String>()
         order = (defaults.stringArray(forKey: Self.key) ?? []).filter { seen.insert($0).inserted }
-        newsFollowingOnly = defaults.bool(forKey: "newsFollowingOnly")
     }
 
     static func forApp() -> FollowedCompanies {
