@@ -36,8 +36,10 @@ struct MyCompaniesView: View {
                     } actions: {
                         Button(action: openFind) {
                             Text(words: language("회사 찾아서 담기", "Find companies to add"))
-                                .frame(minHeight: Theme.minTarget)
                         }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .tint(Theme.pine)
                         .accessibilityIdentifier("find-companies")
                     }
                     .listRowBackground(Theme.surface)

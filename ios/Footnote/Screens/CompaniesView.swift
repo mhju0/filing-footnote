@@ -200,7 +200,7 @@ private struct DirectoryMatchSections: View {
                     row(.filing(filing.id), identifier: "search-filing-\(filing.id)") {
                         FilingRow(
                             filing: filing, dataAsOf: store.meta.dataAsOf,
-                            companyName: store.company(id: filing.companyID).map { Titles.name(of: $0, language: language) },
+                            company: store.company(id: filing.companyID),
                             dateStyle: .full, secondLine: store.firstSummaryLine(filingID: filing.id, language: language))
                     }
                 }
@@ -549,17 +549,7 @@ struct CompanyRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    UnbrokenWords(text: Titles.name(of: company, language: language))
-                        .font(.body)
-                        .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
-                    if following.ids.contains(company.id) {
-                        Image(systemName: "bookmark.fill")
-                            .font(.caption)
-                            .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.pine))
-                            .accessibilityHidden(true)
-                    }
-                }
+                CompanyName(company: company, onFill: onFill)
                 if let latest {
                     Text(words: Copy.latestFiling(latest, language))
                         .font(.footnote)
@@ -595,7 +585,7 @@ struct CompanyRow: View {
     }
 
     private var spoken: String {
-        var parts = [Titles.name(of: company, language: language)]
+        var parts = [company.spokenName(language)]
         if following.ids.contains(company.id) { parts.append(language("관심 기업", "Following")) }
         if let revenue {
             parts += [revenue.metric.name(language), PageCopy.fiscalYear(revenue.fiscalYear, language),

@@ -60,7 +60,7 @@ struct CompanyPageView: View {
         .groupedScreen()
         #if os(iOS)
         .navigationTitle(typeSize.isAccessibilitySize ? "" : name)
-        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(drawsTitleInList ? .hidden : .automatic, for: .navigationBar)
         #else
         .navigationTitle(name)
@@ -216,21 +216,16 @@ struct CompanyPageView: View {
         .contentShape(Rectangle())
     }
 
-    /// The ticker and data date under the large title. The Mac shows it as the toolbar's
-    /// subtitle instead. In the guide's preview the title is drawn here too, above it.
+    /// The title (name, origin tag, Pine underline) and under it the ticker and data date.
+    /// The Mac shows the title in the window and the ticker as its subtitle instead.
     @ViewBuilder private var header: some View {
         #if os(iOS)
-        if drawsTitleInList || typeSize.isAccessibilitySize {
-            Text(verbatim: name)
-                .font(.largeTitle.bold())
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("company-heading")
-                .foregroundStyle(Theme.ink)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-                .listRowSeparator(.hidden)
-        }
+        CompanyName(company: page.company, size: .large)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("company-heading")
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            .listRowSeparator(.hidden)
         Text(words: Copy.companySubtitle(page.company, dataAsOf: page.dataAsOf, language))
             .font(.subheadline)
             .monospacedDigit()

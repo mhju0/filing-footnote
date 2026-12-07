@@ -178,18 +178,15 @@ struct FilingRow: View {
     @Environment(\.language) private var language
     let filing: Filing
     let dataAsOf: CivilDate
-    var companyName: String?
+    var company: Company?
     var dateStyle = FilingRowDate.monthDay
     /// Only ever an approved summary line; nil shows no second line.
     var secondLine: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let companyName {
-                Text(words: companyName)
-                    .font(.headline)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let company {
+                CompanyName(company: company)
             }
             FilingMeta(filing: filing, dataAsOf: dataAsOf, dateStyle: dateStyle)
             Text(words: Titles.title(for: filing, language: language))
@@ -208,7 +205,7 @@ struct FilingRow: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [Self.spoken(filing, dataAsOf: dataAsOf, companyName: companyName, language), secondLine]
+            [Self.spoken(filing, dataAsOf: dataAsOf, companyName: company?.spokenName(language), language), secondLine]
                 .compactMap { $0 }.joined(separator: ", "))
     }
 
