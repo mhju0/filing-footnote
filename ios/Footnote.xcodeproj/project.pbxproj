@@ -56,11 +56,13 @@
 		C171CB77B7B973B12D934D61 /* AskQuestionsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAD96D98754904BAB3689C89 /* AskQuestionsUITests.swift */; };
 		C1E7DEDF64A4D622C28CCABE /* AccessibilityAuditUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0586064CD3DD81BAE04243EB /* AccessibilityAuditUITests.swift */; };
 		C3840CE6511B62B581D70BCC /* AskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5F3CAA747EE448DC1F86AF /* AskTests.swift */; };
+		C9684D717BE134E261811DE7 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0E7966E4EC5BEF2280F435 /* WelcomeView.swift */; };
 		CB020CE466CF01BA12BD1CB2 /* GuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E68E997A5AC60F2CD5E39DB /* GuideTests.swift */; };
 		CD94A2C4D19E15A0E5E80A72 /* FollowedCompaniesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42E5DD5D5FEF7995BB3AF190 /* FollowedCompaniesSheet.swift */; };
 		D084464B24495E5CC5F57423 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD17E58353EA488866917BB /* RootView.swift */; };
 		D25592087F89EF6E349E8B9E /* SourceSentence.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87DA484CC1A7F9F4589B418 /* SourceSentence.swift */; };
 		DDA675971087F266809D199A /* FactLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DABD04C86B387AB9155CAA /* FactLabels.swift */; };
+		E148A9BF946DEB2D444F01AE /* CardCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 233F62770E6ABD1437C905D4 /* CardCopy.swift */; };
 		E37DE4334B9FC34A9BD6EA21 /* AboutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB8EDA3BD1F9B59C6430BCBE /* AboutTests.swift */; };
 		E49B3F14C8484D59A6AE2D07 /* BigValueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8AEECDA6E256EF8BFF0BE68 /* BigValueTests.swift */; };
 		E4FDB3841AF5B3BFA18CA247 /* footnote.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = D0E3DC947AE76FA1DBF99AFA /* footnote.sqlite */; };
@@ -101,9 +103,11 @@
 		17DABD04C86B387AB9155CAA /* FactLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactLabels.swift; sourceTree = "<group>"; };
 		1FA960AEEB54F76DE5FAC8E9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1FCA56C2075D13FB26BF807A /* CompanyName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyName.swift; sourceTree = "<group>"; };
+		233F62770E6ABD1437C905D4 /* CardCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardCopy.swift; sourceTree = "<group>"; };
 		25277992F37EB499CCB294CB /* WalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughUITests.swift; sourceTree = "<group>"; };
 		27D5005BC7B8E88740C8D624 /* FootnoteKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FootnoteKit; path = FootnoteKit; sourceTree = SOURCE_ROOT; };
 		2AA3D2CAF2EFD0F2A4180B5B /* GuideTipsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideTipsUITests.swift; sourceTree = "<group>"; };
+		2B0E7966E4EC5BEF2280F435 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		367AA918A969C6A3705E6AF5 /* NewsGlossaryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsGlossaryUITests.swift; sourceTree = "<group>"; };
 		42E5DD5D5FEF7995BB3AF190 /* FollowedCompaniesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowedCompaniesSheet.swift; sourceTree = "<group>"; };
 		45B421E0C7AD2383ECA0DA26 /* FootnoteUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FootnoteUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -284,6 +288,7 @@
 				6F988E98D0CA23A2DE87A086 /* MyCompaniesView.swift */,
 				7C57CE2A69841013D54DA95C /* NewsAndGlossary.swift */,
 				DD018E5AFB38AC963AC69264 /* QuarterReportView.swift */,
+				2B0E7966E4EC5BEF2280F435 /* WelcomeView.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -318,6 +323,7 @@
 			children = (
 				A71B19C5070D6A4F1DB3E093 /* About.swift */,
 				6AA295088DFF0A242E4844C3 /* AskCopy.swift */,
+				233F62770E6ABD1437C905D4 /* CardCopy.swift */,
 				49ED7013F79313CBCC67F084 /* Copy.swift */,
 				17DABD04C86B387AB9155CAA /* FactLabels.swift */,
 				BD1EA3AB060AF29C2737FE2B /* FollowedCompanies.swift */,
@@ -537,6 +543,7 @@
 				249E9F02C56CAD3F001CD198 /* AnnualReportView.swift in Sources */,
 				4B77967D09469D06F009CC4D /* AskCopy.swift in Sources */,
 				5703BA49F8A08ABBC03AA945 /* AskViews.swift in Sources */,
+				E148A9BF946DEB2D444F01AE /* CardCopy.swift in Sources */,
 				7F5D19558056B19C0D92F257 /* CompaniesView.swift in Sources */,
 				7743B85CF8598A5146EDB016 /* CompanyCompare.swift in Sources */,
 				856E929B508D21E78AD3CADF /* CompanyName.swift in Sources */,
@@ -567,6 +574,7 @@
 				B30164E0C64046AF5128AC21 /* SourceCopy.swift in Sources */,
 				D25592087F89EF6E349E8B9E /* SourceSentence.swift in Sources */,
 				845DF390B5E0D3CFD0789B56 /* Theme.swift in Sources */,
+				C9684D717BE134E261811DE7 /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
