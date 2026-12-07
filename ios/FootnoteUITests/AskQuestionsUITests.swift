@@ -1,13 +1,14 @@
 import XCTest
 
-/// D99: "Ask about this company" on the FootnoteKit fixture. A question on the company page
-/// opens its answer; the answer's figures carry exact amounts and open their filing; the buy
-/// and next-quarter questions are deflected to what the filings say.
+/// D99, D137: "Ask about this company" on the FootnoteKit fixture. One of the five questions
+/// on the company page opens its answer; the answer's figures carry exact amounts and open
+/// their filing; a typed buy or next-quarter question is deflected to what the filings say.
 final class AskQuestionsUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let apple = "sec:0000320193"
     private static let samsungQuarter = "dart:20261116000111"
     private static let samsungAnnual = "dart:20260310000123"
+    private static let samsungOutlook = "dart:20261029800102"
 
     @MainActor private func launch(_ route: String, language: String, arguments: [String] = []) throws
         -> XCUIApplication
@@ -39,13 +40,16 @@ final class AskQuestionsUITests: XCTestCase {
         // The summary card sits above the questions; a list creates a row only near the screen.
         reveal(question, in: app)
         XCTAssertTrue(question.waitForExistence(timeout: 10))
-        XCTAssertEqual(question.label, "매출은 어때요?")
+        XCTAssertEqual(question.label, "매출은 얼마예요?")
         // Every question is a full-size target.
-        for intent in ["fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue", "should_buy"] {
+        for intent in ["fundamentals", "recent_trend", "profit_or_loss", "revenue", "outlook"] {
             let frame = identified("ask-\(intent)", in: app).frame
             XCTAssertGreaterThanOrEqual(frame.height, 44, intent)
             XCTAssertGreaterThanOrEqual(frame.width, 44, intent)
         }
+        // The buy and next-quarter questions are no longer offered.
+        XCTAssertFalse(identified("ask-should_buy", in: app).exists)
+        XCTAssertFalse(identified("ask-next_quarter_revenue", in: app).exists)
         question.tap()
 
         XCTAssertTrue(identified("answer-page", in: app).waitForExistence(timeout: 5))
@@ -64,12 +68,7 @@ final class AskQuestionsUITests: XCTestCase {
     }
 
     @MainActor func testBuyingIsDeflectedToQuestionsTheFilingsAnswer() throws {
-        let app = try launch("company=\(Self.samsung)", language: "en")
-        let question = identified("ask-should_buy", in: app)
-        reveal(question, in: app)
-        XCTAssertTrue(question.waitForExistence(timeout: 10))
-        question.tap()
-
+        let app = try launch("ask=\(Self.samsung)|should_buy", language: "en")
         XCTAssertTrue(identified("answer-page", in: app).waitForExistence(timeout: 5))
         let statements = identified("answer-statements", in: app)
         XCTAssertTrue(statements.label.contains("This app doesn't tell you to buy or sell shares."), statements.label)
@@ -78,7 +77,7 @@ final class AskQuestionsUITests: XCTestCase {
 
         let related = identified("related-fundamentals", in: app)
         reveal(related, in: app)
-        XCTAssertEqual(related.label, "What are the fundamentals?")
+        XCTAssertEqual(related.label, "What does it do?")
         related.tap()
         XCTAssertTrue(app.staticTexts["The business, in the company's words"].waitForExistence(timeout: 5))
         XCTAssertTrue(identified("answer-source-\(Self.samsungAnnual)", in: app).exists)
@@ -92,6 +91,38 @@ final class AskQuestionsUITests: XCTestCase {
         XCTAssertTrue(outlook.exists)
         outlook.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testOutlookShowsTheCompanysOwnFilingWithItsDate() throws {
+        let app = try launch("ask=\(Self.samsung)|outlook", language: "ko")
+        XCTAssertTrue(identified("answer-page", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(identified("answer-statements", in: app).label.contains("회사가 직접 낸 전망 공시가 있어요"))
+        XCTAssertTrue(app.staticTexts["회사가 2026년 10월 29일 공시에서 밝혔어요"].exists)
+        let source = identified("answer-source-\(Self.samsungOutlook)", in: app)
+        reveal(source, in: app)
+        source.tap()
+        XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testOutlookWithoutAFilingSaysSo() throws {
+        let app = try launch("ask=\(Self.apple)|outlook", language: "en")
+        XCTAssertTrue(identified("answer-page", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(identified("answer-statements", in: app).label
+            .contains("The app has no outlook filing from this company."))
+    }
+
+    /// A typed buy question still gets the no-advice answer, though its chip is gone.
+    @MainActor func testTypedBuyQuestionGetsTheNoAdviceAnswer() throws {
+        let app = try launch("company=\(Self.samsung)", language: "en",
+                             arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask"])
+        let field = identified("typed-question", in: app)
+        reveal(field, in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Should I buy this?\n")
+        XCTAssertTrue(identified("answer-page", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(identified("answer-statements", in: app).label
+            .contains("This app doesn't tell you to buy or sell shares."))
     }
 
     @MainActor func testMissingDataIsSaidNotShownAsZero() throws {
@@ -111,7 +142,7 @@ final class AskQuestionsUITests: XCTestCase {
     }
 
     /// D108, with the stand-in router: a typed question opens the answer of the question it
-    /// maps to, and one that fits none says so and leaves the six questions. On iPad the
+    /// maps to, and one that fits none says so and leaves the questions. On iPad the
     /// answer opens in the detail column and its question is marked selected.
     @MainActor func testTypedQuestionOpensTheMatchingAnswer() throws {
         let app = try launch("company=\(Self.samsung)", language: "ko",
@@ -128,7 +159,7 @@ final class AskQuestionsUITests: XCTestCase {
         let none = identified("typed-none", in: app)
         XCTAssertTrue(none.waitForExistence(timeout: 10))
         XCTAssertEqual(none.label, "이 질문에는 답할 수 없어요. 아래 질문 중에서 골라 주세요.")
-        XCTAssertTrue(identified("ask-revenue", in: app).exists, "the six questions stay")
+        XCTAssertTrue(identified("ask-revenue", in: app).exists, "the questions stay")
         XCTAssertFalse(identified("answer-page", in: app).exists)
 
         field.tap()

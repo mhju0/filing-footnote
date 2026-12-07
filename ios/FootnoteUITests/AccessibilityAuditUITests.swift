@@ -91,6 +91,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                readyRow: "about-refusal_incompatible_comparison"),
         Screen(name: "answer-trend", route: "ask=\(samsung)|recent_trend", swipes: 3),
         Screen(name: "answer-buy", route: "ask=\(samsung)|should_buy", swipes: 0),
+        Screen(name: "answer-outlook", route: "ask=\(samsung)|outlook", swipes: 1),
         Screen(name: "answer-next-quarter", route: "ask=\(samsung)|next_quarter_revenue", swipes: 1),
         Screen(name: "answer-fundamentals-sec", route: "ask=\(apple)|fundamentals", swipes: 1),
         // D108: the typed-question field (stand-in router), empty and after a question none

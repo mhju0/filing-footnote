@@ -5,26 +5,32 @@
     {
       "key": "fundamentals",
       "kind": "answered",
-      "ko": "어떤 사업을 하고 실적은 어때요?",
-      "en": "What are the fundamentals?"
+      "ko": "어떤 회사예요?",
+      "en": "What does it do?"
     },
     {
       "key": "recent_trend",
       "kind": "answered",
-      "ko": "작년과 비교하면 어때요?",
-      "en": "How does it compare with last year?"
+      "ko": "작년엔 어땠어요?",
+      "en": "How did last year go?"
     },
     {
       "key": "profit_or_loss",
       "kind": "answered",
-      "ko": "이익을 내나요, 손실을 내나요?",
-      "en": "Does it make or lose money?"
+      "ko": "돈을 남겼어요?",
+      "en": "Did it make a profit?"
     },
     {
       "key": "revenue",
       "kind": "answered",
-      "ko": "매출은 어때요?",
-      "en": "How is revenue doing?"
+      "ko": "매출은 얼마예요?",
+      "en": "How much did it sell?"
+    },
+    {
+      "key": "outlook",
+      "kind": "answered",
+      "ko": "회사가 밝힌 전망이 있어요?",
+      "en": "Has it published an outlook?"
     },
     {
       "key": "next_quarter_revenue",

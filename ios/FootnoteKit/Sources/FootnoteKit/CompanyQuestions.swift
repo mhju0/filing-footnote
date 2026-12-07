@@ -6,24 +6,31 @@ import Foundation
 // Every sentence is fixed text with no digits (`contracts/company-questions.json`, checked
 // by the backend's neutrality guard); figures stay exact `Decimal`s for the app to format.
 
-/// A question a reader can ask about one company, in the order the app offers them.
+/// A question a reader can ask about one company. `offered` are the five the company page
+/// shows (D137); the other two exist so a typed question about advice or a future figure
+/// still gets the no-advice or no-estimates answer (D108).
 public enum QuestionIntent: String, CaseIterable, Sendable, Hashable, Identifiable {
     case fundamentals
     case recentTrend = "recent_trend"
     case profitOrLoss = "profit_or_loss"
     case revenue
+    case outlook
     case nextQuarterRevenue = "next_quarter_revenue"
     case shouldBuy = "should_buy"
 
     public var id: String { rawValue }
 
+    /// The five fixed questions, in the order the company page lists them (D137).
+    public static let offered: [QuestionIntent] = [.fundamentals, .recentTrend, .profitOrLoss, .revenue, .outlook]
+
     /// The question as a reader asks it.
     public func question(_ language: Language) -> String {
         let (ko, en): (String, String) = switch self {
-        case .fundamentals: ("어떤 사업을 하고 실적은 어때요?", "What are the fundamentals?")
-        case .recentTrend: ("작년과 비교하면 어때요?", "How does it compare with last year?")
-        case .profitOrLoss: ("이익을 내나요, 손실을 내나요?", "Does it make or lose money?")
-        case .revenue: ("매출은 어때요?", "How is revenue doing?")
+        case .fundamentals: ("어떤 회사예요?", "What does it do?")
+        case .recentTrend: ("작년엔 어땠어요?", "How did last year go?")
+        case .profitOrLoss: ("돈을 남겼어요?", "Did it make a profit?")
+        case .revenue: ("매출은 얼마예요?", "How much did it sell?")
+        case .outlook: ("회사가 밝힌 전망이 있어요?", "Has it published an outlook?")
         case .nextQuarterRevenue: ("다음 분기 매출은 얼마일까요?", "What's next quarter's revenue?")
         case .shouldBuy: ("이 주식 사도 될까요?", "Should I buy this?")
         }
@@ -185,6 +192,8 @@ public enum AnswerPart: Sendable, Hashable {
     case figures(AnswerFigures)
     /// A sentence that points to one filing, such as the company's own outlook.
     case filing(AnswerSentence, Filing)
+    /// One outlook filing the company made, with its approved summary when it has one.
+    case outlook(AnswerOutlook)
 
     /// The filing this part cites; nil for a statement.
     public var source: Filing? {
@@ -193,6 +202,7 @@ public enum AnswerPart: Sendable, Hashable {
         case .summary(let summary): summary.filing
         case .figures(let figures): figures.filing
         case .filing(_, let filing): filing
+        case .outlook(let outlook): outlook.filing
         }
     }
 }
@@ -205,6 +215,17 @@ public struct AnswerSummary: Sendable, Hashable {
     let en: [String]
 
     /// The approved lines in `language`; empty when that language has none.
+    public func lines(_ language: Language) -> [String] { language == .ko ? ko : en }
+}
+
+/// An outlook filing the company made, quoted as approved: the lines are empty while the
+/// filing's summary is in review, and nothing is written in their place.
+public struct AnswerOutlook: Sendable, Hashable {
+    public let filing: Filing
+    let ko: [String]
+    let en: [String]
+
+    /// The approved summary lines in `language`; empty when that language has none.
     public func lines(_ language: Language) -> [String] { language == .ko ? ko : en }
 }
 
@@ -285,10 +306,21 @@ public enum CompanyAnswerer {
                 reports.quarter([.revenue], statement: revenueQuarter),
                 reports.year([.revenue], statement: revenueYear),
             ]
+        case .outlook:
+            let outlooks = store.eventFilings(forCompany: companyID)
+                .filter { $0.category == .outlook }
+                .sorted { ($0.filedOn, $0.id) > ($1.filedOn, $1.id) }
+            parts = outlooks.isEmpty
+                ? [.statement(.noOutlook)]
+                : [.statement(.outlookFiled)] + outlooks.map { filing in
+                    let page = FilingPage(store: store, filingID: filing.id)
+                    return .outlook(AnswerOutlook(
+                        filing: filing, ko: page?.summaryLines(.ko) ?? [], en: page?.summaryLines(.en) ?? []))
+                }
         case .nextQuarterRevenue:
             let outlook = store.eventFilings(forCompany: companyID).first { $0.category == .outlook }
             parts = [.statement(.noEstimates), outlook.map { .filing(.outlookFiled, $0) } ?? .statement(.noOutlook)]
-            related = [.revenue, .recentTrend]
+            related = [.outlook, .revenue, .recentTrend]
         }
         return Answer(intent: intent, company: company, dataAsOf: store.meta.dataAsOf, parts: parts, related: related)
     }

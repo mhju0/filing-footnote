@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 extension EnvironmentValues {
-    /// The typed-question router (D108). Nil hides the field and leaves the six questions as
+    /// The typed-question router (D108). Nil hides the field and leaves the fixed questions as
     /// they are.
     @Entry var questionRouter: (any QuestionRouter)? = nil
 }
@@ -63,6 +63,7 @@ struct StubQuestionRouter: QuestionRouter {
     func route(_ text: String) async throws -> QuestionRoute {
         let text = text.lowercased()
         if ["사도", "buy"].contains(where: text.contains) { return .intent(.shouldBuy) }
+        if ["전망", "outlook"].contains(where: text.contains) { return .intent(.outlook) }
         if ["흑자", "적자", "profit"].contains(where: text.contains) { return .intent(.profitOrLoss) }
         if ["매출", "revenue"].contains(where: text.contains) { return .intent(.revenue) }
         return .none
