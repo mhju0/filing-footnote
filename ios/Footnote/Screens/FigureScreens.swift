@@ -2,8 +2,8 @@ import FootnoteKit
 import SwiftUI
 
 /// One figure (board 5A, DESIGN.md Figure): the exact value of the report's year with its
-/// change, the meaning from the glossary, every year in the bundle, the source, then the two
-/// compare actions.
+/// change, the meaning from the glossary, every year in the bundle, the source, then the
+/// compare-with-a-company action.
 struct FigureView: View {
     @Environment(\.language) private var language
     @Environment(\.navigate) private var navigate
@@ -47,8 +47,6 @@ struct FigureView: View {
                     measure: CrossCompanyMeasure.growthRate.rawValue, fiscalYear: page.fiscalYear)))
             }
         }
-        .countsTipEvent(FootnoteTips.figureOpened)
-        .endsFigureSourceTip()
         .accessibilityIdentifier("figure-page")
     }
 
@@ -175,140 +173,13 @@ struct FigureView: View {
     private var actions: some View {
         Section {
             VStack(spacing: 10) {
-                ActionButton(title: PageCopy.compareLastYear(language), primary: true) {
-                    CompareTip().invalidate(reason: .actionPerformed)
-                    navigate(.yearCompare(page.company.id, page.metric.rawValue, page.fiscalYear))
-                }
-                .accessibilityIdentifier("compare-last-year")
-                .footnoteTip(CompareTip(), arrowEdge: .bottom)
-                ActionButton(title: PageCopy.compareCompany(language), primary: false) {
-                    CompareTip().invalidate(reason: .actionPerformed)
+                ActionButton(title: PageCopy.compareCompany(language), primary: true) {
                     picking = true
                 }
                 .accessibilityIdentifier("compare-company")
             }
             .buttonRow()
         }
-    }
-}
-
-/// Compare with last year (board 6): the rate, its direction in words and the exact
-/// difference, both years' exact values, the checks, then the calculation. A refusal shows
-/// why and what is possible instead.
-struct YearCompareView: View {
-    @Environment(\.language) private var language
-    @Environment(\.navigate) private var navigate
-    @Environment(\.dismiss) private var dismiss
-    let store: BundleStore
-    let page: YearComparePage
-
-    var body: some View {
-        List {
-            ScreenHeader(
-                context: PageCopy.compareContext(
-                    page.company, metric: page.reportedMetric?.name(language), basis: page.basis, language),
-                title: PageCopy.compareLastYear(language))
-            if let calculation = page.calculation {
-                result(calculation)
-            } else if let explanation = page.explanation {
-                RefusalSections(explanation: explanation, perform: perform)
-            }
-        }
-        .groupedScreen()
-        .screenTitle(PageCopy.compareLastYear(language))
-        .languageToolbar()
-        .accessibilityIdentifier("year-compare-page")
-    }
-
-    @ViewBuilder private func result(_ calculation: YearCalculation) -> some View {
-        let change = calculation.result
-        RateHeadline(change: change)
-        Section {
-            ForEach([calculation.prior, calculation.current]) { figure in
-                FactRow(
-                    label: PageCopy.fiscalYear(figure.fiscalYear, language), value: PageCopy.exact(figure, language),
-                    tag: figure.isRestated ? PageCopy.restatedTag(language) : nil)
-            }
-        } footer: {
-            if calculation.prior.isRestated || calculation.current.isRestated {
-                SectionNote(text: PageCopy.restatedNote(language))
-            }
-        }
-        Section {
-            Button {
-                navigate(.yearCalculation(page.company.id, calculation.metric.rawValue, page.fiscalYear))
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle")
-                        .foregroundStyle(Theme.pine)
-                        .accessibilityHidden(true)
-                    Text(words: PageCopy.checksPassed(language))
-                        .font(.body)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Chevron()
-                }
-                .frame(minHeight: Theme.minTarget)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .listRowBackground(Theme.surface)
-            .accessibilityIdentifier("checks-passed")
-        }
-        Section {
-            ActionButton(title: PageCopy.seeCalculation(language), primary: true) {
-                navigate(.yearCalculation(page.company.id, calculation.metric.rawValue, page.fiscalYear))
-            }
-            .buttonRow()
-            .accessibilityIdentifier("see-calculation")
-        }
-    }
-
-    private func perform(_ action: RefusalAction) {
-        switch action {
-        case .chooseFigure:
-            dismiss()
-        case .showYears(let companyID) where companyID == page.company.id:
-            dismiss()
-        case .showYears(let companyID):
-            if let route = Routes.figure(store, companyID: companyID, metric: page.reportedMetric) { navigate(route) }
-        case .coveredFigures(let companyID):
-            navigate(Routes.coveredFigures(store, companyID: companyID))
-        case .compare:
-            break
-        }
-    }
-}
-
-/// The rate, its direction in words, and the exact difference (board 6).
-private struct RateHeadline: View {
-    @Environment(\.language) private var language
-    let change: YearOverYear
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            BigValue(text: Formatting.percentWithGlyph(change.percentChange))
-            Text(words: PageCopy.direction(change.percentChange, language))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            UnbrokenNumbers(text: PageCopy.signedExact(change.delta, unit: change.unit, currency: change.currency, language))
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(Theme.muted)
-            if let note = PageCopy.fiscalYearsNote(change, language) {
-                SectionNote(text: note)
-            }
-        }
-        .headerRow()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([
-            Formatting.percentChangeSpoken(change.percentChange, language: language),
-            PageCopy.difference(language) + " "
-                + PageCopy.signedExact(change.delta, unit: change.unit, currency: change.currency, language),
-        ].joined(separator: ", ") + (PageCopy.fiscalYearsNote(change, language).map { ", " + $0 } ?? ""))
-        .accessibilityIdentifier("year-change")
     }
 }
 
@@ -339,8 +210,6 @@ struct CalculationView: View {
                 switch calculation {
                 case .growth(let growth):
                     GrowthCalculation(calculation: growth, companyName: named, marksInputs: index == 0)
-                case .margin(let margin):
-                    MarginCalculationSections(calculation: margin, companyName: named, marksInputs: index == 0)
                 }
             }
             if let difference, calculations.count == 2 {
@@ -362,7 +231,6 @@ struct CalculationView: View {
         let rates = calculations.map { calculation -> String in
             switch calculation {
             case .growth(let growth): Formatting.percent(growth.result.percentChange).replacingOccurrences(of: "%", with: "")
-            case .margin(let margin): Formatting.percent(margin.result.operatingMargin).replacingOccurrences(of: "%", with: "")
             }
         }
         let digits = DecimalText.twoPlaces(DecimalText.roundHalfUp(difference, scale: 2))
@@ -407,48 +275,6 @@ private struct GrowthCalculation: View {
                 CheckRow(label: PageCopy.checkLabel(check, language), value: PageCopy.checkValue(check, language),
                          holdsAmount: holdsAmount)
             }
-        } header: {
-            SectionTitle(PageCopy.checks(language))
-        }
-    }
-}
-
-private struct MarginCalculationSections: View {
-    @Environment(\.language) private var language
-    let calculation: MarginCalculation
-    let companyName: String?
-    /// The first input row is the launch scroll target `center` (debug builds).
-    let marksInputs: Bool
-
-    var body: some View {
-        let margin = calculation.result
-        Section {
-            Equation(
-                formula: PageCopy.marginFormulaWritten(language), equation: PageCopy.marginEquation(margin),
-                result: Formatting.percent(margin.operatingMargin),
-                unit: PageCopy.unitAndRounding(calculation.revenue.unit, language),
-                spokenResult: DerivedMetric.operatingMargin.name(language) + " " + Formatting.percent(margin.operatingMargin))
-        } header: {
-            SectionTitle(companyName.map { $0 + Copy.dot + PageCopy.formula(language) } ?? PageCopy.formula(language))
-        }
-        Section {
-            InputRow(figure: calculation.revenue, source: calculation.source)
-                .id(marksInputs ? PageScroll.numbers : calculation.revenue.id)
-            InputRow(figure: calculation.operatingIncome, source: calculation.source)
-        } header: {
-            SectionTitle(PageCopy.inputs(language))
-        }
-        Section {
-            CheckRow(label: PageCopy.checkLabel(.sameCompany(calculation.company), language),
-                     value: Titles.name(of: calculation.company, language: language))
-            CheckRow(label: PageCopy.checkLabel(.sameCurrency(margin.currency), language),
-                     value: PageCopy.checkValue(.sameCurrency(margin.currency), language))
-            CheckRow(label: PageCopy.checkLabel(.sameBasis(calculation.revenue.basis), language),
-                     value: PageCopy.checkValue(.sameBasis(calculation.revenue.basis), language))
-            CheckRow(label: PageCopy.samePeriod(language),
-                     value: Formatting.period(margin.periodStart, margin.periodEnd, language: language))
-            CheckRow(label: PageCopy.revenueAboveZero(language), value: PageCopy.exact(calculation.revenue, language),
-                     holdsAmount: true)
         } header: {
             SectionTitle(PageCopy.checks(language))
         }

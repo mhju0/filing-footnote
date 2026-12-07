@@ -84,19 +84,6 @@ struct RouteDestination: View {
             {
                 FigureView(store: store, page: page)
             }
-        case .yearCompare(let companyID, let metric, let fiscalYear):
-            if let page = YearComparePage(store: store, companyID: companyID, metric: metric, fiscalYear: fiscalYear) {
-                YearCompareView(store: store, page: page)
-            }
-        case .yearCalculation(let companyID, let metric, let fiscalYear):
-            if let page = YearComparePage(store: store, companyID: companyID, metric: metric, fiscalYear: fiscalYear),
-               let calculation = page.calculation
-            {
-                CalculationView(
-                    context: PageCopy.compareContext(
-                        page.company, metric: calculation.metric.name(language), basis: page.basis, language),
-                    calculations: [.growth(calculation)])
-            }
         case .companyCompare(let compare):
             CompanyCompareView(store: store, route: compare)
         case .companyCalculation(let compare):
@@ -181,7 +168,6 @@ struct PhoneTabs: View {
     enum TabID: Hashable { case mine, filings, find }
 
     @Environment(\.language) private var language
-    @Environment(\.tipsPaused) private var tipsPaused
     let store: BundleStore
     let labels: FactLabels
     @State private var tab: TabID = LaunchRoute.current?.tab ?? (LaunchRoute.searchQuery == nil ? .mine : .find)
@@ -221,15 +207,11 @@ struct PhoneTabs: View {
                 .environment(\.navigate, NavigateAction { findPath.append($0) })
             }
         }
-        .onChange(of: tab, initial: true) {
-            if tab == .filings { FootnoteTips.countNewsVisit(paused: tipsPaused) }
-        }
     }
 }
 
 struct SplitShell: View {
     @Environment(\.language) private var language
-    @Environment(\.tipsPaused) private var tipsPaused
     let store: BundleStore
     let labels: FactLabels
     @State private var sidebar: SidebarView.Item?
@@ -275,7 +257,6 @@ struct SplitShell: View {
 
     /// The filing the detail column opens on when nothing is chosen, so it is never a blank
     /// pane beside the list (D124): the newest event filing of the open company or of 공시.
-    /// Event filings only, so opening one does not end the figure tip the way a report would.
     static func newestFiling(_ item: SidebarView.Item?, path: [Route], store: BundleStore) -> String? {
         if let id = companyID(in: path) { return CompanyPage(store: store, companyID: id)?.filings.first?.id }
         return item == .filings ? store.newsFeed.filings.first?.id : nil
@@ -418,9 +399,6 @@ struct SplitShell: View {
             ToolbarItem(placement: .primaryAction) { LanguageButton() }
         }
         #endif
-        .onChange(of: sidebar, initial: true) {
-            if sidebar == .filings { FootnoteTips.countNewsVisit(paused: tipsPaused) }
-        }
         #if os(iOS)
         .modifier(SplitStyle(overlaysDetail: isPortrait))
         // Turned to landscape, every column shows again; turned to portrait, the detail shows

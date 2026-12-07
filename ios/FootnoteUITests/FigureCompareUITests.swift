@@ -1,9 +1,8 @@
 import XCTest
 
-/// Roadmap I8 and I9: the figure screen, compare with last year and its calculation, and
-/// compare with another company, on the FootnoteKit fixture. In the fixture Samsung has two
-/// years of figures and Apple one, so Apple's year compare and a growth compare with Apple
-/// are refused for a missing period.
+/// Roadmap I8 and I9: the figure screen and compare with another company, on the
+/// FootnoteKit fixture. In the fixture Samsung has two years of figures and Apple one, so a
+/// growth compare with Apple is refused for a missing period.
 final class FigureCompareUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let apple = "sec:0000320193"
@@ -35,8 +34,8 @@ final class FigureCompareUITests: XCTestCase {
         }
     }
 
-    /// Annual page → figure → years → compare with last year → calculation; then a refusal.
-    @MainActor func testFigureYearsCompareAndCalculation() throws {
+    /// Annual page → figure and its earlier years.
+    @MainActor func testFigureAndYears() throws {
         let app = try launch("filing=\(Self.samsung)|\(Self.annual)")
         XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 10))
         let revenue = app.buttons["figure-revenue"]
@@ -52,27 +51,11 @@ final class FigureCompareUITests: XCTestCase {
         reveal(prior, in: app)
         XCTAssertTrue(prior.exists)
 
-        let compare = app.buttons["compare-last-year"]
+        // The one action left is the company compare, at least 44 points tall.
+        let compare = app.buttons["compare-company"]
         reveal(compare, in: app)
         XCTAssertGreaterThanOrEqual(compare.frame.height, 44)
-        compare.tap()
-        XCTAssertTrue(identified("year-compare-page", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(identified("year-change", in: app).label.contains("16.20퍼센트 증가"))
-
-        let calculation = app.buttons["see-calculation"]
-        reveal(calculation, in: app)
-        calculation.tap()
-        XCTAssertTrue(identified("calculation-page", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(identified("equation", in: app).exists)
-        XCTAssertTrue(element("300,870,903,000,000", in: app).exists)
-
-        // Apple has one year in the fixture: compare with last year is refused.
-        app.terminate()
-        let refused = try launch("yearcompare=\(Self.apple)|revenue|2025")
-        let refusal = identified("refusal-missing_period", in: refused)
-        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
-        XCTAssertTrue(element("2024 회계연도 매출", in: refused).exists)
-        XCTAssertTrue(identified("instead-0", in: refused).exists)
+        XCTAssertFalse(app.buttons["compare-last-year"].exists)
     }
 
     /// Picker → Apple → growth refused for a missing period → operating margin with the caveat.

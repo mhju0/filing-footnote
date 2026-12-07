@@ -10,24 +10,13 @@ struct FindView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
     @State private var market: Regulator = .dart
-    @State private var sort: CompanySort = .latest
     @State private var query = LaunchRoute.searchQuery ?? ""
     let store: BundleStore
     var open: ((Route) -> Void)?
 
     var body: some View {
         List {
-            if !CompanySearch(query).isActive {
-                Text(words: Copy.appIntro(store.meta.dataAsOf, language))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .secondaryCaption()
-                    .headerRow()
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("app-intro")
-            }
-            CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true, open: open) { company in
+            CompanyDirectory(store: store, query: $query, market: $market, open: open) { company in
                 NavigationLink(value: Route.company(company.id)) {
                     CompanyRow(company: company)
                 }
@@ -37,30 +26,21 @@ struct FindView: View {
             if !CompanySearch(query).isActive {
                 HelpSection(store: store)
             }
+            Section {} footer: { DataFooter(meta: store.meta) }
         }
         .scrollDismissesKeyboard(.interactively)
         .groupedScreen()
         .navigationTitle(language("찾기", "Find"))
         #if os(iOS)
-        // A large title, as on the other tabs; the sort is an icon menu at the trailing edge,
-        // beside the language button, so the title keeps the bar to itself (D124). At
-        // accessibility sizes a large title beside the two buttons is clipped on a narrow
-        // phone, so the bar's own inline title takes its place.
+        // A large title, as on the other tabs. At accessibility sizes a large title beside the
+        // language button is clipped on a narrow phone, so the bar's own inline title takes
+        // its place.
         .toolbarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .inlineLarge)
         // The inline large title leaves the list's top margin for a title it no longer
-        // draws there; the intro line sits under the search field as before.
+        // draws there.
         .contentMargins(.top, 0, for: .scrollContent)
         #endif
         .companySearch($query, placement: phoneSearchPlacement)
-        .toolbar {
-            if !CompanySearch(query).isActive {
-                #if os(iOS)
-                ToolbarItem(placement: .topBarTrailing) { CompanySortMenu(sort: $sort, iconOnly: true) }
-                #else
-                ToolbarItem { CompanySortMenu(sort: $sort) }
-                #endif
-            }
-        }
         .languageToolbar()
     }
 
@@ -99,8 +79,6 @@ private struct CompanyDirectory<Row: View>: View {
     let store: BundleStore
     @Binding var query: String
     @Binding var market: Regulator
-    @Binding var sort: CompanySort
-    var showsDataFooter = false
     /// Set in the sidebar; see `DirectoryMatchSections`.
     var open: ((Route) -> Void)?
     @ViewBuilder let row: (Company) -> Row
@@ -116,20 +94,14 @@ private struct CompanyDirectory<Row: View>: View {
         let search = CompanySearch(query)
         let companies = search.isActive
             ? search.companies(in: store, language: language)
-            : sort.companies(in: market, store: store, language: language)
+            : CompanyOrder.companies(in: market, store: store, language: language)
 
-        // The search field is the system one (`companySearch`); sort is a toolbar menu
-        // (2026-11-26 review, issue 7).
+        // The search field is the system one (`companySearch`); the directory is by name.
         if !search.isActive {
             CompanyMarketPicker(market: $market)
                 .padding(.bottom, 8)
                 .headerRow()
                 .listRowSeparator(.hidden)
-            if sort == .marketCap {
-                MarketCapNote()
-                    .headerRow()
-                    .listRowSeparator(.hidden)
-            }
         }
 
         // A search that finds filings or terms but no company leaves the company section
@@ -160,17 +132,10 @@ private struct CompanyDirectory<Row: View>: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("company-market-heading")
                 }
-            } footer: {
-                if showsDataFooter && !search.isActive {
-                    DataFooter(meta: store.meta)
-                }
             }
         }
         if let matches {
             DirectoryMatchSections(store: store, matches: matches, open: open)
-            if showsDataFooter {
-                Section {} footer: { DataFooter(meta: store.meta) }
-            }
         }
     }
 }
@@ -192,7 +157,7 @@ private struct CompanySearch {
             [company.nameKo, Titles.name(of: company, language: .en), company.nameEn, company.ticker]
                 .contains { Self.normalized($0).contains(query) }
         }
-        .sorted { CompanySort.namePrecedes($0, $1, language: language) }
+        .sorted { CompanyOrder.namePrecedes($0, $1, language: language) }
     }
 
     private static func normalized(_ text: String) -> String { SearchText.normalized(text) }
@@ -386,43 +351,11 @@ struct DirectorySearchField: View {
     }
 }
 
-enum CompanySort: CaseIterable {
-    case latest, name, marketCap
-
-    func title(_ language: Language) -> String {
-        switch self {
-        case .latest: language("최근 공시순", "Latest filing")
-        case .name: language("이름순", "Company name")
-        case .marketCap: language("시가총액순", "Market cap")
-        }
-    }
-
-    func companies(in market: Regulator, store: BundleStore, language: Language) -> [Company] {
-        let companies = store.companies.filter { $0.regulator == market }
-        // The same date the row shows under the name.
-        let dates = self == .latest
-            ? Dictionary(uniqueKeysWithValues: companies.compactMap { company in
-                store.latestFiling(companyID: company.id).map { (company.id, $0.filedOn) }
-            })
-            : [:]
-        return companies.sorted { lhs, rhs in
-            switch self {
-            case .latest:
-                switch (dates[lhs.id], dates[rhs.id]) {
-                case (let left?, let right?) where left != right: return left > right
-                case (_?, nil): return true
-                case (nil, _?): return false
-                default: break
-                }
-            case .marketCap:
-                let a = MarketCapSnapshot.position(lhs)
-                let b = MarketCapSnapshot.position(rhs)
-                if a != b { return a < b }
-            case .name:
-                break
-            }
-            return Self.namePrecedes(lhs, rhs, language: language)
-        }
+/// The directory order (D137): by name within a market, in the current language.
+enum CompanyOrder {
+    static func companies(in market: Regulator, store: BundleStore, language: Language) -> [Company] {
+        store.companies.filter { $0.regulator == market }
+            .sorted { namePrecedes($0, $1, language: language) }
     }
 
     static func namePrecedes(_ lhs: Company, _ rhs: Company, language: Language) -> Bool {
@@ -453,74 +386,6 @@ private struct CompanyMarketPicker: View {
         .frame(minHeight: Theme.minTarget)
         .sensoryFeedback(.selection, trigger: market)
         .accessibilityIdentifier("company-market")
-    }
-}
-
-/// The sort as a toolbar menu (2026-11-26 review, issues 5 and 7): a native toolbar control,
-/// so it reads in light and dark and in an inactive Mac window. It shows the current order
-/// beside the symbol on the Mac and the symbol alone on iPhone (D124).
-private struct CompanySortMenu: View {
-    @Environment(\.language) private var language
-    @Binding var sort: CompanySort
-    /// The iPhone's Companies bar shows the symbol only (D124); the menu marks the current
-    /// order, and VoiceOver reads it as the value.
-    var iconOnly = false
-
-    var body: some View {
-        Menu {
-            Picker(language("정렬", "Sort by"), selection: $sort) {
-                ForEach(CompanySort.allCases, id: \.self) { option in
-                    Text(option.title(language)).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            // An HStack, not a Label: the iOS toolbar reduces a Label to its icon, and the
-            // current order should stay visible (DESIGN.md, Companies list).
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .accessibilityHidden(true)
-                if !iconOnly {
-                    Text(words: sort.title(language))
-                }
-            }
-            .fixedSize()
-            #if os(iOS)
-            .padding(.horizontal, 6)
-            .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
-            .contentShape(Rectangle())
-            #endif
-        }
-        #if os(iOS)
-        .accessibilityShowsLargeContentViewer {
-            Image(systemName: "arrow.up.arrow.down")
-            Text(verbatim: language("정렬", "Sort by") + ": " + sort.title(language))
-        }
-        #endif
-        .sensoryFeedback(.selection, trigger: sort)
-        .accessibilityLabel(language("정렬", "Sort by"))
-        .accessibilityValue(sort.title(language))
-        .accessibilityIdentifier("company-sort")
-    }
-}
-
-/// Dated rank order from ADR 0009. Only the order is bundled.
-enum MarketCapSnapshot {
-    static let date = CivilDate(iso: "2026-11-20")!
-    private static let korea = ["005930", "000660", "207940", "005380", "000270", "006400", "035420", "066570", "051910"]
-    private static let us = ["AAPL", "MSFT", "GOOGL", "NVDA", "AMZN", "META", "TSLA", "WMT", "COST"]
-
-    static func position(_ company: Company) -> Int {
-        (company.regulator == .dart ? korea : us).firstIndex(of: company.ticker) ?? Int.max
-    }
-}
-
-private struct MarketCapNote: View {
-    @Environment(\.language) private var language
-
-    var body: some View {
-        let date = Formatting.fullDate(MarketCapSnapshot.date, language: language)
-        SectionNote(text: language("시가총액 순위 기준일 \(date)", "Market cap ranking as of \(date)"))
     }
 }
 
@@ -591,7 +456,7 @@ struct CompanyRow: View {
     }
 }
 
-/// The iPad and Mac sidebar: the news and glossary, then the companies by market.
+/// The iPad and Mac sidebar: 내 회사, 공시 and 찾기.
 struct SidebarView: View {
     enum Item: Hashable {
         case mine, filings, find

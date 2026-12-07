@@ -38,21 +38,6 @@ public struct NewsFeed: Sendable {
         days = FilingDay.group(Array(eligible.prefix(Self.maxFilings)))
     }
 
-    /// Types available across the company pages, including filings beyond the feed's first page.
-    public var availableCategories: [FilingCategory] {
-        let present = Set(eligible.map(\.category))
-        return FilingCategory.allCases.filter { present.contains($0) }
-    }
-
-    /// Applies the type before the overall cap so an older match can still appear.
-    public func filtered(to category: FilingCategory) -> NewsFeed {
-        NewsFeed(dataAsOf: dataAsOf, eligible: eligible.filter { $0.category == category })
-    }
-
-    public func followedCompanies(_ ids: Set<String>) -> NewsFeed {
-        NewsFeed(dataAsOf: dataAsOf, eligible: eligible.filter { ids.contains($0.companyID) })
-    }
-
     public var filings: [Filing] { days.flatMap(\.filings) }
 
     /// Every filing the company pages list, newest first, including those past the cap.

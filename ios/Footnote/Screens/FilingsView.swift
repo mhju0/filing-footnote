@@ -42,7 +42,6 @@ struct FilingsView: View {
                 }
                 if !feed.counts.groups.isEmpty {
                     chips(feed.counts, selected: feed.group)
-                        .footnoteTip(NewsFilterTip())
                 }
                 if feed.isEmpty {
                     Section {
@@ -154,7 +153,6 @@ struct FilingsView: View {
                     chip(entry.group.label(language), count: entry.count, isSelected: selected == entry.group,
                          id: entry.group.rawValue) {
                         group = entry.group
-                        NewsFilterTip().invalidate(reason: .actionPerformed)
                     }
                 }
             }

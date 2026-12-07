@@ -10,9 +10,7 @@ struct FootnoteApp: App {
 
     init() {
         LanguageSeed.seed(.standard, preferred: Locale.preferredLanguages)
-        let guide = GuideModel()
-        _guide = State(initialValue: guide)
-        FootnoteTips.configure(.current, guideShowing: guide.isPresented)
+        _guide = State(initialValue: GuideModel())
     }
 
     var body: some Scene {
@@ -44,7 +42,7 @@ enum LanguageSeed {
     }
 }
 
-/// Help ▸ Footnote 안내 / Footnote Guide reopens the guide (owner pick q1 reopen A), in
+/// Help ▸ 처음 안내 / Welcome reopens the welcome page, in
 /// place of the system's empty Help item. The app menu's About item opens the About screen
 /// (D130) in place of the system's standard About panel.
 struct GuideCommands: Commands {

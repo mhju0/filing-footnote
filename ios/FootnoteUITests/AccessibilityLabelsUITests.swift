@@ -72,8 +72,6 @@ final class AccessibilityLabelsUITests: XCTestCase {
             ("figure=\(Self.samsung)|revenue|2025", "figure-page",
              ["300조 8,709억 300만원", "전년보다 16.20퍼센트 증가"],
              ["increased 16.20 percent from the year before"]),
-            ("yearcompare=\(Self.samsung)|revenue|2025", "year-change",
-             ["전년보다 16.20퍼센트 증가", "차이"], ["increased 16.20 percent from the year before"]),
             ("filing=\(Self.samsung)|dart:20260310000123", "figure-revenue",
              ["전년보다 16.20퍼센트 증가", "300조 8,709억 300만원"], ["increased 16.20 percent"]),
             ("compare=\(Self.samsung)|\(Self.apple)|revenue|operating_margin|2025", "rate-\(Self.samsung)",
@@ -116,12 +114,14 @@ final class AccessibilityLabelsUITests: XCTestCase {
     /// VoiceOver reads the figure screen top to bottom: header, meaning, years, actions.
     @MainActor func testFigureReadingOrder() throws {
         AuditFixture.prepareDevice(for: self)
+        // The smallest text size, so the whole screen is in the list at once.
         let app = AuditFixture.launch("figure=\(Self.samsung)|revenue|2025", language: "ko",
+                                      size: "UICTContentSizeCategoryXS",
                                       bundle: try AuditFixture.glossaryBundle(for: self))
-        XCTAssertTrue(app.buttons["compare-last-year"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["compare-company"].waitForExistence(timeout: 10))
         let tree = app.debugDescription
         let order = ["300조 8,709억 300만원", "이 숫자의 뜻", "용어 풀이 더 보기", "연도별", "2024 회계연도",
-                     "작년과 비교", "다른 회사와 비교"]
+                     "다른 회사와 비교"]
         let positions = order.map { tree.range(of: $0)?.lowerBound }
         for (text, position) in zip(order, positions) { XCTAssertNotNil(position, text) }
         let found = positions.compactMap { $0 }

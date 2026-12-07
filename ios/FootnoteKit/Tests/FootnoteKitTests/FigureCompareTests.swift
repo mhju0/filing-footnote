@@ -145,7 +145,8 @@ struct CompanyCompareTests {
         #expect(compare.caveat.standards == [.kIFRS, .usGAAP])
         #expect(compare.caveat.yearEndMonths == [12, 9])
         #expect(compare.caveat.standardsDiffer && compare.caveat.yearEndsDiffer)
-        #expect(compare.calculations.count == 2)
+        // The margin has no calculation screen.
+        #expect(compare.calculations.isEmpty)
         #expect(compare.explanation == nil)
     }
 

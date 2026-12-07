@@ -83,7 +83,7 @@ struct AppBundleTests {
 
 @Suite("Company directory")
 struct CompanyDirectoryTests {
-    @Test func sortsWithinMarkets() throws {
+    @Test func ordersByNameWithinMarkets() throws {
         let url = try FilingPageTests.edited("""
             INSERT INTO companies VALUES
               ('kia', 'DART', '000270', '기아', 'Kia', 'KOSPI', 'KRW', '12-31', 3),
@@ -99,18 +99,10 @@ struct CompanyDirectoryTests {
             """)
         defer { try? FileManager.default.removeItem(at: url) }
         let store = try BundleStore(contentsOf: url)
-        #expect(CompanySort.latest.companies(in: .dart, store: store, language: .ko).map(\.ticker)
-                == ["005380", "000270", "005930"])
-        #expect(CompanySort.name.companies(in: .dart, store: store, language: .ko).map(\.ticker)
+        #expect(CompanyOrder.companies(in: .dart, store: store, language: .ko).map(\.ticker)
                 == ["000270", "005930", "005380"])
-        #expect(CompanySort.marketCap.companies(in: .dart, store: store, language: .ko).map(\.ticker)
-                == ["005930", "005380", "000270"])
-        #expect(CompanySort.latest.companies(in: .sec, store: store, language: .en).map(\.ticker)
-                == ["AAPL", "AMZN", "MSFT"])
-        #expect(CompanySort.name.companies(in: .sec, store: store, language: .en).map(\.ticker)
+        #expect(CompanyOrder.companies(in: .sec, store: store, language: .en).map(\.ticker)
                 == ["AMZN", "AAPL", "MSFT"])
-        #expect(CompanySort.marketCap.companies(in: .sec, store: store, language: .en).map(\.ticker)
-                == ["AAPL", "MSFT", "AMZN"])
     }
 }
 
@@ -504,9 +496,6 @@ struct NewsGlossaryAppTests {
     }
 
     @Test func newsNoteCountsTheFilings() {
-        #expect(Copy.newsEndNote(listed: 30, capped: true, .en)
-            == "The 30 newest filings across all companies. Each company’s page lists more.")
-        #expect(Copy.newsEndNote(listed: 15, capped: false, .ko) == "모든 기업의 최근 공시 15건을 모두 보여 줘요.")
         #expect(Copy.glossaryLink("배당", .ko) == "용어 풀이: 배당")
     }
 }
@@ -514,17 +503,6 @@ struct NewsGlossaryAppTests {
 /// The 2026-11-26 UX review fixes and the owner's design picks of the same day.
 @Suite("UX review copy")
 struct ReviewCopyTests {
-    @Test func companiesIntroAndLatestFiling() throws {
-        let date = try #require(CivilDate(iso: "2026-11-19"))
-        #expect(Copy.appIntro(date, .ko) == "회사가 낸 공시를 쉬운 말로 정리해요\u{00A0}· 2026년 11월\u{00A0}19일 기준")
-        #expect(Copy.appIntro(date, .en)
-                == "We sum up companies’ official filings in plain words\u{00A0}· as of Nov\u{00A0}19,\u{00A0}2026")
-        let store = try BundleStore(contentsOf: fixtureURL)
-        let latest = try #require(store.latestFiling(companyID: "dart:00126380"))
-        #expect(Copy.latestFiling(latest, .ko) == "11월\u{00A0}16일\u{00A0}· 분기 보고서")
-        #expect(Copy.latestFiling(latest, .en) == "Nov\u{00A0}16\u{00A0}· Quarterly report")
-    }
-
     /// Direction 9 B: the headline rounded as on the company page, the exact amount labelled.
     @Test func figureHeadlineIsRoundedAndTheExactAmountLabelled() throws {
         let store = try BundleStore(contentsOf: fixtureURL)

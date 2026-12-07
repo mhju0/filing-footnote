@@ -32,12 +32,10 @@ struct CompareLaunchRouteTests {
     }
 
     @Test func figureAndCompareRoutesStackOverTheCompany() throws {
-        let year = try #require(LaunchRoute(argument: "yearcalc=\(samsung)|revenue|2025"))
-        #expect(year.companiesPath == [
-            .company(samsung), .figure(samsung, "revenue", 2025),
-            .yearCompare(samsung, "revenue", 2025), .yearCalculation(samsung, "revenue", 2025),
-        ])
-        #expect(year.detailPath.count == 3)
+        let year = try #require(LaunchRoute(argument: "figure=\(samsung)|revenue|2025"))
+        #expect(year.companiesPath == [.company(samsung), .figure(samsung, "revenue", 2025)])
+        #expect(year.detailPath == [.figure(samsung, "revenue", 2025)])
+        #expect(LaunchRoute(argument: "yearcompare=\(samsung)|revenue|2025") == nil)
         let compare = try #require(LaunchRoute(argument: "compare=\(samsung)|\(apple)|ebitda|none|2025"))
         // No figure screen for a metric the app does not cover; no measure chosen.
         #expect(compare.detailPath == [.companyCompare(CompanyCompareRoute(
@@ -147,10 +145,6 @@ struct CompareCopyTests {
         let difference = try #require(page.difference)
         #expect(PageCopy.rateDifference(difference, .ko) == "21.09%포인트")
         #expect(PageCopy.rateDifference(difference, .en) == "21.09\u{00A0}percentage\u{00A0}points")
-        #expect(CalculationView.differenceText(difference, page.calculations, .ko)
-                == "|10.88 \u{2212} 31.97| = 21.09%포인트")
-        #expect(CalculationView.differenceText(difference, page.calculations, .en)
-                == "|10.88 \u{2212} 31.97| = 21.09\u{00A0}percentage\u{00A0}points")
         for language in Language.allCases {
             #expect(!PageCopy.caveat(page.caveat, language).contains("\u{2014}"))
         }

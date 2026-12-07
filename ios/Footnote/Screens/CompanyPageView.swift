@@ -1,6 +1,5 @@
 import FootnoteKit
 import SwiftUI
-import TipKit
 
 /// The company page (D137): the title, the follow toggle, the latest results, the latest
 /// five filings with a link to the full list (`CompanyFilingsView`), then the questions.
@@ -11,24 +10,10 @@ struct CompanyPageView: View {
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
     @Environment(FollowedCompanies.self) private var following
-    @Environment(\.drawsTitleInList) private var drawsTitleInList
-    /// t2 on the summary card's year figure, then t3 on the questions once t2 has ended
-    /// (D104, D107).
-    @State private var tips = TipGroup(.ordered) {
-        FigureSourceTip()
-        AskTip()
-    }
 
     private var name: String { Titles.name(of: page.company, language: language) }
 
     private var summary: CompanySummary? { CompanyAnswerer.summary(store: store, companyID: page.company.id) }
-
-    /// t2 on a report row, for a company whose summary card has no year figure to tap: t3
-    /// waits for t2, so t2 needs a control on every page that has one.
-    private func reportTip(_ summary: CompanySummary?) -> FigureSourceTip? {
-        if let summary, CompanySummaryCard.linksYear(summary, companyID: page.company.id) { return nil }
-        return tips.currentTip as? FigureSourceTip
-    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -38,27 +23,24 @@ struct CompanyPageView: View {
         #if os(iOS)
         .navigationTitle(typeSize.isAccessibilitySize ? "" : name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(drawsTitleInList ? .hidden : .automatic, for: .navigationBar)
         #else
         .navigationTitle(name)
         .navigationSubtitle(Copy.companySubtitle(page.company, dataAsOf: page.dataAsOf, language))
         #endif
         .languageToolbar()
         .accessibilityIdentifier("company-page")
-        .countsTipEvent(FootnoteTips.companyPageOpened)
     }
 
     private func list(_ proxy: ScrollViewProxy) -> some View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
-            if !drawsTitleInList { followRow }
+            followRow
             if let summary {
-                CompanySummaryCard(
-                    summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
+                CompanySummaryCard(summary: summary, companyID: page.company.id)
             }
-            recentFilings(summary)
-            AskSection(companyID: page.company.id, tip: tips.currentTip as? AskTip)
+            recentFilings
+            AskSection(companyID: page.company.id)
                 .id(PageScroll.ask)
         }
     }
@@ -104,9 +86,8 @@ struct CompanyPageView: View {
     // MARK: Recent filings
 
     /// The newest five filings of every kind, then the link to the full list.
-    @ViewBuilder private func recentFilings(_ summary: CompanySummary?) -> some View {
+    @ViewBuilder private var recentFilings: some View {
         let newest = FilingFeed.pool(store: store, scope: .followed, followed: [page.company.id]).prefix(Self.recentCount)
-        let reportTipID = newest.first { $0.kind != .event }?.id
         Section {
             if newest.isEmpty {
                 Text(words: language("최근 12개월 동안 낸 공시가 없어요.", "No filings in the last 12 months."))
@@ -121,7 +102,6 @@ struct CompanyPageView: View {
                     FilingRow(
                         filing: filing, dataAsOf: page.dataAsOf, dateStyle: .full,
                         secondLine: store.firstSummaryLine(filingID: filing.id, language: language), showsCompany: false)
-                        .footnoteTip(filing.id == reportTipID ? reportTip(summary) : nil)
                 }
             }
             if listedCount > 0 || !page.notices.isEmpty {

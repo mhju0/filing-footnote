@@ -5,8 +5,8 @@ import SwiftUI
 /// screenshot script (`ios/scripts/screenshots.sh`) can capture each screen without UI
 /// scripting. Kinds: `company`, `notices` (company id), `filing` (filing id), `news` (an
 /// optional filing id to open), `mine`, `find`, `glossary` (an optional term key to mark);
-/// `figure`, `picker` (the figure with the company picker open), `yearcompare`
-/// and `yearcalc` take `<company id>|<metric>|<fiscal year>`; `compare` and `companycalc`
+/// `figure` and `picker` (the figure with the company picker open) take
+/// `<company id>|<metric>|<fiscal year>`; `compare` and `companycalc`
 /// take `<company id>|<peer id>|<metric>|<measure or none>|<fiscal year>`; `ask` takes
 /// `<company id>|<question intent>` and opens its answer (D99); `about` opens the About
 /// screen over the glossary (D130). Release builds ignore the argument.
@@ -17,7 +17,7 @@ struct LaunchRoute: Sendable {
         case mine, find
         /// `<company id>|<filing id>|<metric>`: a quarter report's figure screen.
         case quarterfigure
-        case figure, picker, yearcompare, yearcalc, compare, companycalc
+        case figure, picker, compare, companycalc
         case ask
         case about
     }
@@ -56,7 +56,7 @@ struct LaunchRoute: Sendable {
         case .company, .notices: return (id, nil)
         case .news: return (nil, id)
         case .glossary, .about, .mine, .find: return (nil, nil)
-        case .figure, .picker, .yearcompare, .yearcalc, .compare, .companycalc, .ask:
+        case .figure, .picker, .compare, .companycalc, .ask:
             return (id.split(separator: "|").first.map(String.init), nil)
         }
     }
@@ -68,7 +68,7 @@ struct LaunchRoute: Sendable {
     /// The figure screen's company, metric and year, for the figure and compare kinds.
     private var figureKey: (company: String, metric: String, year: Int)? {
         switch kind {
-        case .figure, .picker, .yearcompare, .yearcalc:
+        case .figure, .picker:
             guard pieces.count == 3, let year = Int(pieces[2]) else { return nil }
             return (pieces[0], pieces[1], year)
         case .compare, .companycalc:
@@ -93,7 +93,7 @@ struct LaunchRoute: Sendable {
     }
 
     /// The screens over the company page: the figure (when the metric has one), then the
-    /// compare screen and its calculation.
+    /// company compare screen and its calculation.
     var detailPath: [Route] {
         if kind == .quarterfigure, let filing = parts.filing, let metric = ReportedMetric(rawValue: pieces[2]) {
             return [.quarterFigure(filing, metric)]
@@ -104,10 +104,6 @@ struct LaunchRoute: Sendable {
             path.append(.figure(key.company, key.metric, key.year))
         }
         switch kind {
-        case .yearcompare:
-            path.append(.yearCompare(key.company, key.metric, key.year))
-        case .yearcalc:
-            path += [.yearCompare(key.company, key.metric, key.year), .yearCalculation(key.company, key.metric, key.year)]
         case .compare:
             if let route = compareRoute { path.append(.companyCompare(route)) }
         case .companycalc:

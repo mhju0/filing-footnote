@@ -88,7 +88,7 @@ struct WelcomeView: View {
 
     private func picker(_ title: String, regulator: Regulator) -> some View {
         let companies = store.companies.filter { $0.regulator == regulator }
-            .sorted { CompanySort.namePrecedes($0, $1, language: language) }
+            .sorted { CompanyOrder.namePrecedes($0, $1, language: language) }
         return Section {
             ForEach(companies) { company in
                 let on = following.ids.contains(company.id)
@@ -157,8 +157,7 @@ enum WelcomeCopy {
 }
 
 /// Presents the welcome over the app: a full-screen cover on iPhone, a sheet on iPad and
-/// Mac. However it closes, it counts as seen (`GuideModel`, key `guideSeen`). Tips wait
-/// while it is up.
+/// Mac. However it closes, it counts as seen (`GuideModel`, key `guideSeen`).
 struct WelcomePresentation: ViewModifier {
     @Bindable var guide: GuideModel
     let store: BundleStore
@@ -168,7 +167,6 @@ struct WelcomePresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.tipsPaused, guide.isPresented)
             #if os(iOS)
             .fullScreenCover(isPresented: shown(compact: true), onDismiss: guide.finish) { welcome }
             .sheet(isPresented: shown(compact: false), onDismiss: guide.finish) {
@@ -179,9 +177,6 @@ struct WelcomePresentation: ViewModifier {
                 welcome.frame(width: 520, height: 720)
             }
             #endif
-            .onChange(of: guide.isPresented, initial: true) {
-                FootnoteTips.guideDone = !guide.isPresented
-            }
     }
 
     private var welcome: some View {

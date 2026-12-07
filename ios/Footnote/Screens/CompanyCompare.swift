@@ -192,14 +192,17 @@ struct CompanyCompareView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("caveat")
         }
-        Section {
-            ActionButton(title: PageCopy.seeCalculation(language), primary: true) {
-                navigate(.companyCalculation(CompanyCompareRoute(
-                    companyID: route.companyID, peerID: route.peerID, metric: route.metric,
-                    measure: page.chosenMeasure?.rawValue, fiscalYear: route.fiscalYear)))
+        // Only growth rates have a calculation screen; the margin has none.
+        if !page.calculations.isEmpty {
+            Section {
+                ActionButton(title: PageCopy.seeCalculation(language), primary: true) {
+                    navigate(.companyCalculation(CompanyCompareRoute(
+                        companyID: route.companyID, peerID: route.peerID, metric: route.metric,
+                        measure: page.chosenMeasure?.rawValue, fiscalYear: route.fiscalYear)))
+                }
+                .buttonRow()
+                .accessibilityIdentifier("see-calculation")
             }
-            .buttonRow()
-            .accessibilityIdentifier("see-calculation")
         }
     }
 
