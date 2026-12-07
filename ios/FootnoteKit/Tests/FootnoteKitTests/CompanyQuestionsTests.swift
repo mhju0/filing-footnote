@@ -34,7 +34,7 @@ struct CompanyQuestionsTests {
             switch part {
             case .statement(let sentence), .filing(let sentence, _): sentence
             case .figures(let figures): figures.statement
-            case .summary: nil
+            case .summary, .outlook: nil
             }
         }
     }
@@ -58,11 +58,73 @@ struct CompanyQuestionsTests {
         #expect(CompanyAnswerer.answer(intent, store: store, companyID: "dart:missing") == nil)
     }
 
-    @Test func intentsAreOfferedInTheOwnersOrder() {
+    /// D137: five fixed questions on the company page; advice and a future figure stay
+    /// reachable only through a typed question, which gets the refusal answer.
+    @Test func fiveQuestionsAreOffered() {
+        #expect(QuestionIntent.offered.map(\.rawValue) == [
+            "fundamentals", "recent_trend", "profit_or_loss", "revenue", "outlook",
+        ])
+        #expect(QuestionIntent.offered.map { $0.question(.ko) } == [
+            "어떤 회사예요?", "작년엔 어땠어요?", "돈을 남겼어요?", "매출은 얼마예요?", "회사가 밝힌 전망이 있어요?",
+        ])
+        #expect(QuestionIntent.offered.allSatisfy { !$0.isDeflected })
         #expect(QuestionIntent.allCases.map(\.rawValue) == [
-            "fundamentals", "recent_trend", "profit_or_loss", "revenue", "next_quarter_revenue", "should_buy",
+            "fundamentals", "recent_trend", "profit_or_loss", "revenue", "outlook",
+            "next_quarter_revenue", "should_buy",
         ])
         #expect(QuestionIntent.allCases.filter(\.isDeflected) == [.nextQuarterRevenue, .shouldBuy])
+    }
+
+    // MARK: - Outlook
+
+    @Test func outlookListsTheCompanysOwnOutlookFiling() throws {
+        let answer = try answer(.outlook)
+        let filing = try #require(store.filing(id: Self.samsungOutlook))
+        #expect(answer.parts == [
+            .statement(.outlookFiled),
+            .outlook(AnswerOutlook(filing: filing, ko: [], en: [])),
+        ])
+        #expect(answer.sources == [filing])
+        #expect(figures(answer).isEmpty)
+        #expect(answer.related.isEmpty)
+    }
+
+    @Test func outlookWithoutAFilingSaysSo() throws {
+        let answer = try answer(.outlook, Self.apple)
+        #expect(answer.parts == [.statement(.noOutlook)])
+        #expect(answer.sources.isEmpty)
+    }
+
+    /// Only outlook filings count: results, dividends and the rest are not the company's outlook.
+    @Test func outlookIgnoresOtherCategories() throws {
+        let edited = try Support.editedFixture(
+            "UPDATE filings SET category = 'earnings' WHERE id = '\(Self.samsungOutlook)'")
+        #expect(try answer(.outlook, in: edited).parts == [.statement(.noOutlook)])
+    }
+
+    /// Every outlook filing is listed, newest first, with its approved summary when it has
+    /// one and nothing in its place when it has none.
+    @Test func outlookListsEveryOutlookNewestFirstWithApprovedLinesOnly() throws {
+        let second = "dart:20260402800101"
+        let edited = try Support.editedFixture("""
+            INSERT INTO filings (id, company_id, kind, category, form, sec_items, title_original, filed_on,
+                                 period_label, source_url, is_corrected, source_text_sha256)
+            SELECT '\(second)', company_id, kind, category, form, sec_items, title_original, '2026-04-02',
+                   period_label, source_url, 0, source_text_sha256
+            FROM filings WHERE id = '\(Self.samsungOutlook)';
+            INSERT INTO filing_summaries (filing_id, lang, section, line1, line2, review_state, input_sha256)
+            VALUES ('\(second)', 'ko', 'summary', '회사가 사업 계획을 밝혔어요.', NULL, 'approved', 'x'),
+                   ('\(second)', 'en', 'summary', 'The company described its plan.', NULL, 'approved', 'x');
+            """)
+        let answer = try answer(.outlook, in: edited)
+        let outlooks = answer.parts.compactMap { part -> AnswerOutlook? in
+            if case .outlook(let outlook) = part { outlook } else { nil }
+        }
+        #expect(outlooks.map(\.filing.id) == [Self.samsungOutlook, second])
+        #expect(outlooks[0].lines(.ko).isEmpty && outlooks[0].lines(.en).isEmpty)
+        #expect(outlooks[1].lines(.ko) == ["회사가 사업 계획을 밝혔어요."])
+        #expect(outlooks[1].lines(.en) == ["The company described its plan."])
+        #expect(answer.sources.map(\.id) == [Self.samsungOutlook, second])
     }
 
     // MARK: - Fundamentals
@@ -266,7 +328,7 @@ struct CompanyQuestionsTests {
         #expect(answer.parts == [.statement(.noEstimates), .filing(.outlookFiled, outlook)])
         // No figure is ever offered as next quarter's revenue.
         #expect(figures(answer).isEmpty)
-        #expect(answer.related == [.revenue, .recentTrend])
+        #expect(answer.related == [.outlook, .revenue, .recentTrend])
     }
 
     @Test func nextQuarterWithoutAnOutlookSaysSo() throws {

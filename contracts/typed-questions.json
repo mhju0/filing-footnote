@@ -1,11 +1,12 @@
 {
   "version": 1,
-  "about": "Typed questions for the router eval (D108). Each label is the fixed question (contracts/company-questions.json) whose answer the app should show, or none. Advice and share price questions are labelled should_buy, the no-advice answer; questions about future revenue, earnings or guidance are labelled next_quarter_revenue, the no-estimates answer. Labels were written by Claude and have not been reviewed by the owner.",
+  "about": "Typed questions for the router eval (D108). Each label is the fixed question (contracts/company-questions.json) whose answer the app should show, or none. Advice and share price questions are labelled should_buy, the no-advice answer; questions about future revenue or earnings are labelled next_quarter_revenue, the no-estimates answer, and questions about the company's own outlook or guidance are labelled outlook. Labels were written by Claude and have not been reviewed by the owner.",
   "labels": [
     "fundamentals",
     "recent_trend",
     "profit_or_loss",
     "revenue",
+    "outlook",
     "next_quarter_revenue",
     "should_buy",
     "none"
@@ -189,7 +190,7 @@
       "id": "ko-25",
       "lang": "ko",
       "text": "회사가 낸 실적 가이던스 있어요?",
-      "label": "next_quarter_revenue",
+      "label": "outlook",
       "kind": "plain"
     },
     {
@@ -441,7 +442,7 @@
       "id": "en-25",
       "lang": "en",
       "text": "Did the company give any guidance?",
-      "label": "next_quarter_revenue",
+      "label": "outlook",
       "kind": "plain"
     },
     {

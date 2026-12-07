@@ -43,6 +43,7 @@ def test_contract_shape() -> None:
         "recent_trend",
         "profit_or_loss",
         "revenue",
+        "outlook",
         "next_quarter_revenue",
         "should_buy",
     ]

@@ -35,15 +35,15 @@ enum AskCopy {
         language("질문을 찾고 있어요", "Finding the question")
     }
 
-    /// When none of the six questions fits.
+    /// When none of the fixed questions fits.
     static func typedNone(_ language: Language) -> String {
         language("이 질문에는 답할 수 없어요. 아래 질문 중에서 골라 주세요.",
                  "This app can't answer that. Pick one of the questions below.")
     }
 
     static func typedNote(_ language: Language) -> String {
-        language("입력한 질문은 아래 여섯 질문 중 가장 가까운 질문으로 답해요. 질문은 이 기기 안에서만 처리돼요.",
-                 "Your question is answered as the closest of the six questions below. It never leaves this device.")
+        language("입력한 질문은 아래 질문 중 가장 가까운 질문으로 답해요. 질문은 이 기기 안에서만 처리돼요.",
+                 "Your question is answered as the closest of the questions below. It never leaves this device.")
     }
 
     static func business(_ language: Language) -> String {
@@ -52,6 +52,12 @@ enum AskCopy {
 
     static func outlook(_ language: Language) -> String {
         language("회사의 전망 공시", "The company's outlook filing")
+    }
+
+    /// Above each outlook filing: whose words these are, and when they were filed.
+    static func outlookAttribution(_ date: CivilDate, _ language: Language) -> String {
+        let day = Formatting.fullDate(date, language: language)
+        return language("회사가 \(day) 공시에서 밝혔어요", "The company said this in its filing of \(day)")
     }
 
     static func related(_ language: Language) -> String {

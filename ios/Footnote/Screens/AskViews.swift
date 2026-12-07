@@ -14,7 +14,7 @@ enum AskSelection {
     }
 }
 
-/// The company page's question section (D99): one button per question, wrapping like words.
+/// The company page's question section (D99, D137): one button per fixed question, wrapping like words.
 /// A button opens the answer: pushed on iPhone, in the detail column on iPad and Mac, where
 /// the question being answered stays filled.
 struct AskSection: View {
@@ -51,7 +51,7 @@ struct AskSection: View {
 
     private var questions: some View {
         FlowLayout(spacing: 8, lineSpacing: 8) {
-            ForEach(QuestionIntent.allCases) { intent in
+            ForEach(QuestionIntent.offered) { intent in
                 QuestionButton(
                     title: intent.question(language),
                     isSelected: AskSelection.intent(selection?.wrappedValue) == intent
@@ -59,7 +59,7 @@ struct AskSection: View {
                     open(intent)
                 }
                 .accessibilityIdentifier("ask-\(intent.rawValue)")
-                .footnoteTip(intent == QuestionIntent.allCases.first ? tip : nil)
+                .footnoteTip(intent == QuestionIntent.offered.first ? tip : nil)
             }
         }
     }
@@ -76,8 +76,9 @@ struct AskSection: View {
 }
 
 /// A typed question (D108), on iPad and Mac where the on-device model runs: the router picks
-/// one of the six questions and its answer opens as if its button had been tapped, or, when
-/// none fits, a line says so above the six questions. The text stays in the field.
+/// one of the fixed questions and its answer opens as if its button had been tapped, or, when
+/// none fits, a line says so above the questions. A question about advice or a future figure
+/// opens the no-advice or no-estimates answer. The text stays in the field.
 private struct TypedQuestionField: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -338,6 +339,18 @@ struct AnswerView: View {
             }
         case .figures(let figures):
             FiguresSection(figures: figures, wrapped: wrapped)
+        case .outlook(let outlook):
+            Section {
+                let lines = outlook.lines(language)
+                if !lines.isEmpty {
+                    SentenceRows(lines: lines.map(wrapped))
+                        .accessibilityElement(children: .combine)
+                }
+                SourceRow(filing: outlook.filing)
+            } header: {
+                SectionTitle(AskCopy.outlookAttribution(outlook.filing.filedOn, language))
+                    .accessibilityAddTraits(.isHeader)
+            }
         case .filing(let sentence, let filing):
             Section {
                 SentenceRows(lines: [wrapped(sentence.text(language))])
