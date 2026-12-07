@@ -2911,3 +2911,40 @@ as an audience under exploration; the portfolio purpose and the owner's own dail
   is under USD 1,000 a year; the owner's review time (only approved summaries ship) and
   delivering data outside the app bundle are the real costs.
 
+
+## D137 · Adopt the simple5 redesign · 2026-12-07 (`ACCEPTED`)
+
+The owner approved the simple5 prototype on December 7 after five rounds (prototype and
+review notes are local scratch, not in the repo) and approved the build plan the same day.
+Where this entry and an older one disagree, this entry wins; the older entries are not edited.
+
+- **Tabs.** 내 회사 / My companies · 공시 / Filings · 찾기 / Find, on iPhone and in the iPad
+  and Mac sidebar. 용어 / Glossary moves into 찾기. Recorded as ADR 0013.
+- **A company is named one way everywhere**: the name in bold, then an outlined origin tag,
+  「한국 · DART」 or 「미국 · SEC」. Filing pages show a "filed by" box with the same name.
+- **내 회사.** One card per followed company: revenue as the large figure, operating income as
+  a smaller row under it, each with its ▲/▼ change and word, and 「새 공시 N건」 when it has new
+  filings. A first visit shows one welcome page with a company picker, which replaces the
+  onboarding guide and tips (D104, D128).
+- **공시.** A scope control (followed companies / all), filing-kind filters with counts (six
+  groups over all categories), and day sections with the weekday and 오늘/어제, each day
+  grouped by company so a name never repeats. 40 rows, then "more".
+- **찾기.** The directory split into 한국 / 미국, search, the glossary, and About.
+- **Company page order**: results, then the latest five filings, then the questions (replaces
+  the D106 order).
+- **Questions.** Five fixed, factual questions: 어떤 회사예요? · 작년엔 어땠어요? · 돈을 남겼어요? ·
+  매출은 얼마예요? · 회사가 밝힌 전망이 있어요? The buy and next-quarter-revenue questions of D99
+  are removed. The no-advice promise stays on the welcome page and under every answer. The
+  typed question field on iPad and Mac (D108) stays.
+- **Colour.** Brand colours stay: Pine for actions, Saffron only for 새 공시. The company name
+  uses a dark Pine ink checked for AA.
+- **Shape.** Capsule buttons are allowed for the follow toggle and the filter chips; the
+  "not used: pill buttons" line in DESIGN.md is lifted.
+- **No charts or count graphics.** The owner rejected a "picture first" direction (year-against-
+  year bars, filing-count squares, a day strip) for this service. A change stays a ▲/▼ glyph
+  with the percentage and a word.
+- **Removed:** the market-cap sort and rank (ADR 0014, superseding ADR 0009), the market
+  picker (KOSPI/KOSDAQ/US), the followed-companies sheet (replaced by the follow toggle and
+  내 회사), the year-compare screen and margin calculations, and the onboarding guide and tips.
+- **Unchanged:** approved summaries, figures, exact decimals and the neutrality guard. This is
+  UI only.
