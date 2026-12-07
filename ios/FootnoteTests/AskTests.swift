@@ -22,7 +22,7 @@ struct AskTests {
         let route = try #require(LaunchRoute(argument: "ask=dart:00126380|profit_or_loss"))
         #expect(route.askIntent == .profitOrLoss)
         #expect(route.companiesPath == [.company("dart:00126380"), .answer("dart:00126380", .profitOrLoss)])
-        #expect(route.sidebarItem == .company("dart:00126380"))
+        #expect(route.sidebarItem == .find)
         #expect(route.filingID == "ask:profit_or_loss")
     }
 

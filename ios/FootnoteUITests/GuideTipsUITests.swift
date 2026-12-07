@@ -113,14 +113,14 @@ final class GuideTipsUITests: XCTestCase {
         XCTAssertTrue(identified("guide", in: app).waitForExistence(timeout: 10))
         app.buttons["guide-skip"].tap()
 
-        let news = app.tabBars.buttons["News"]
-        let companies = app.tabBars.buttons["Companies"]
+        let news = app.tabBars.buttons["Filings"]
+        let mine = app.tabBars.buttons["My companies"]
         let tip = text("Filter by filing type", in: app)
         news.tap()
         XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 5))
         XCTAssertFalse(tip.waitForExistence(timeout: 3), "the tip showed on the first visit")
 
-        companies.tap()
+        mine.tap()
         news.tap()
         XCTAssertTrue(tip.waitForExistence(timeout: 5), "the tip did not show on the second visit")
     }

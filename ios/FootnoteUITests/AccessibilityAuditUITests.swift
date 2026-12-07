@@ -53,7 +53,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     static let screens: [Screen] = [
-        Screen(name: "companies", route: nil),
+        Screen(name: "mine", route: "mine"),
+        Screen(name: "find", route: "find"),
         Screen(name: "company", route: "company=\(samsung)"),
         Screen(name: "notices", route: "notices=\(samsung)", swipes: 0),
         Screen(name: "filing-dividend", route: "filing=\(samsung)|\(dividend)"),
@@ -546,10 +547,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             // shows in full on one line at the top and after each swipe (q1 iPad audit
             // screenshots of company-compare, English, Accessibility XL).
             if element.identifier == "measure-picker" { return "compare-by-row" }
-            // The iPad sidebar's two system labels (`News`, `Glossary`) at the accessibility
+            // The iPad sidebar's system labels (`Filings`, `Find`) at the accessibility
             // sizes: each shows in full on one line in every iPad audit screenshot.
             if let sidebar, sidebar.contains(frame),
-               ["소식", "용어", "News", "Glossary"].contains(element.label) { return "sidebar-label" }
+               ["내 회사", "공시", "찾기", "My companies", "Filings", "Find"].contains(element.label) { return "sidebar-label" }
             // After a swipe, text near the end of a list (`금액은 줄여서 보여 줘요.`, `2 notices`,
             // `See every filing on DART`) is reported clipped at a frame that does not match
             // where it is drawn; the pass's screenshot shows it in full. Only the first pass of

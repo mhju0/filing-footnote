@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0268EF388997E2FACEFF142A /* MyCompaniesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F988E98D0CA23A2DE87A086 /* MyCompaniesView.swift */; };
 		050FA5D15450D845F269DD0B /* QuarterReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD018E5AFB38AC963AC69264 /* QuarterReportView.swift */; };
 		05B0C535A82EA0204E4A4EDC /* Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8575F228C62CB53EBF709A57 /* Rows.swift */; };
 		05D32B18864F88E0A930E30F /* GuideTipsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA3D2CAF2EFD0F2A4180B5B /* GuideTipsUITests.swift */; };
@@ -113,6 +114,7 @@
 		6ADD23E58B0C1A1F660CFEA5 /* CompareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompareTests.swift; sourceTree = "<group>"; };
 		6B5364F703B43065421232F9 /* AskViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskViews.swift; sourceTree = "<group>"; };
 		6BCA2D816402190C3607EC91 /* QuarterReportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuarterReportUITests.swift; sourceTree = "<group>"; };
+		6F988E98D0CA23A2DE87A086 /* MyCompaniesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyCompaniesView.swift; sourceTree = "<group>"; };
 		72A9DB5C2996A48A846BAEF8 /* QuestionRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionRouting.swift; sourceTree = "<group>"; };
 		77AE003C2DBDA88407F9D7A1 /* QuarterCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuarterCopy.swift; sourceTree = "<group>"; };
 		7C57CE2A69841013D54DA95C /* NewsAndGlossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsAndGlossary.swift; sourceTree = "<group>"; };
@@ -276,6 +278,7 @@
 				9945C6216AEFA396D190DF4C /* FilingPageView.swift */,
 				42E5DD5D5FEF7995BB3AF190 /* FollowedCompaniesSheet.swift */,
 				F3EEEDE3C8248C6812127F6B /* GuideView.swift */,
+				6F988E98D0CA23A2DE87A086 /* MyCompaniesView.swift */,
 				7C57CE2A69841013D54DA95C /* NewsAndGlossary.swift */,
 				DD018E5AFB38AC963AC69264 /* QuarterReportView.swift */,
 			);
@@ -547,6 +550,7 @@
 				0606BA334CD6FDE01061492B /* GuideView.swift in Sources */,
 				B814FA6CDF2D69882E5FFA79 /* KeepAll.swift in Sources */,
 				7A2EBE33CBD6625CCD57D766 /* LaunchRoute.swift in Sources */,
+				0268EF388997E2FACEFF142A /* MyCompaniesView.swift in Sources */,
 				781D6855D576B83F9B7FDDB6 /* NewsAndGlossary.swift in Sources */,
 				560DD57B7A30749322B92205 /* OriginalLinks.swift in Sources */,
 				191A795BC15B7D76E265A5F1 /* PageCopy.swift in Sources */,

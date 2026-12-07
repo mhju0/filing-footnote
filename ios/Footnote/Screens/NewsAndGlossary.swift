@@ -1,7 +1,7 @@
 import FootnoteKit
 import SwiftUI
 
-/// 소식 / News: the filings the company pages list, across every company, newest first and
+/// 공시 / Filings: the filings the company pages list, across every company, newest first and
 /// grouped by day (`NewsFeed`, D86). Rows are the company page's (tag, title) with the
 /// company's name in place of the date the heading already gives, and the first line of the
 /// filing's approved summary under the title when it has one (D106).
@@ -113,7 +113,7 @@ struct NewsView: View {
             .onChange(of: feed.filings.map(\.id)) { _, ids in reconcileDetail(ids) }
         }
         .groupedScreen()
-        .navigationTitle(language("소식", "News"))
+        .navigationTitle(language("공시", "Filings"))
         .toolbar {
             if followingOnly && !needsCompanies {
                 ToolbarItem {

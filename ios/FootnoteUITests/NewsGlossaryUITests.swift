@@ -175,11 +175,30 @@ final class NewsGlossaryUITests: XCTestCase {
         restored.buttons["All companies"].tap()
     }
 
-    /// The tab shows key terms first, then the rest by initial. A tap discloses the meaning and formal term.
-    @MainActor func testGlossaryTabShowsPlainWordAndFormalTerm() throws {
-        let app = try launch("news", language: "en", bundle: try glossaryFixture())
-        XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 10))
-        app.tabBars.buttons["Glossary"].tap()
+    /// A followed company is listed under 내 회사 after a relaunch, and opens its page.
+    @MainActor func testFollowedCompanyIsListedUnderMine() throws {
+        let suite = "footnote-reader-tests-" + UUID().uuidString
+        let app = try launch("company=\(Self.samsung)", language: "en", readingSuite: suite)
+        let follow = app.buttons["company-follow"]
+        XCTAssertTrue(follow.waitForExistence(timeout: 10))
+        follow.tap()
+        XCTAssertEqual(follow.label, "Unfollow company")
+        app.terminate()
+        let mine = try launch("mine", language: "en", readingSuite: suite)
+        let row = identified("company-\(Self.samsung)", in: mine)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertFalse(identified("mine-empty", in: mine).exists)
+        row.tap()
+        XCTAssertTrue(identified("company-page", in: mine).waitForExistence(timeout: 5))
+    }
+
+    /// 찾기 opens the glossary, which shows key terms first, then the rest by initial. A tap
+    /// discloses the meaning and formal term.
+    @MainActor func testFindOpensGlossaryWithPlainWordAndFormalTerm() throws {
+        let app = try launch("find", language: "en", bundle: try glossaryFixture())
+        let entry = identified("find-glossary", in: app)
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+        entry.tap()
         XCTAssertTrue(identified("glossary-page", in: app).waitForExistence(timeout: 5))
         let margin = identified("glossary-metric_operating_margin", in: app)
         XCTAssertTrue(margin.exists)
@@ -249,12 +268,15 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(identified("glossary-category_dividend", in: app).isSelected)
     }
 
-    /// No glossary rows in the bundle: no tab and no link (R-24).
-    @MainActor func testNoGlossaryRowsHidesTheTabAndLinks() throws {
+    /// No glossary rows in the bundle: no row in 찾기 and no link (R-24); About stays.
+    @MainActor func testNoGlossaryRowsHidesTheRowAndLinks() throws {
         let app = try launch("filing=\(Self.samsung)|\(Self.dividend)",
                              bundle: try editedFixture("DELETE FROM glossary"))
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 10))
-        XCTAssertFalse(app.tabBars.buttons["용어"].exists)
         XCTAssertFalse(app.buttons["glossary-link"].exists)
+        app.terminate()
+        let find = try launch("find", bundle: try editedFixture("DELETE FROM glossary"))
+        XCTAssertTrue(identified("about-open", in: find).waitForExistence(timeout: 10))
+        XCTAssertFalse(identified("find-glossary", in: find).exists)
     }
 }

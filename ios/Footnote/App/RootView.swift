@@ -174,51 +174,51 @@ private struct PortraitCompanyList: UIViewControllerRepresentable {
 #endif
 
 struct PhoneTabs: View {
-    enum TabID: Hashable { case companies, news, glossary }
+    enum TabID: Hashable { case mine, filings, find }
 
     @Environment(\.language) private var language
     @Environment(\.tipsPaused) private var tipsPaused
     let store: BundleStore
     let labels: FactLabels
-    @State private var tab: TabID = LaunchRoute.current?.tab ?? .companies
-    @State private var companiesPath: [Route] = LaunchRoute.current?.companiesPath ?? []
-    @State private var newsPath: [Route] = LaunchRoute.current?.newsPath ?? []
+    @State private var tab: TabID = LaunchRoute.current?.tab ?? (LaunchRoute.searchQuery == nil ? .mine : .find)
+    @State private var minePath: [Route] = []
+    @State private var filingsPath: [Route] = LaunchRoute.current?.newsPath ?? []
+    @State private var findPath: [Route] = LaunchRoute.current?.findPath ?? []
 
     var body: some View {
+        // Three tabs, each with its own stack, so Back returns to the screen the reader came
+        // from within that tab (ADR 0013).
         TabView(selection: $tab) {
-            Tab(language("기업", "Companies"), systemImage: "building.2", value: TabID.companies) {
-                NavigationStack(path: $companiesPath) {
-                    CompaniesView(store: store)
+            Tab(language("내 회사", "My companies"), systemImage: "star", value: TabID.mine) {
+                NavigationStack(path: $minePath) {
+                    MyCompaniesView(store: store, openFind: { tab = .find })
                         .navigationDestination(for: Route.self) {
                             RouteDestination(store: store, labels: labels, route: $0)
                         }
                 }
-                .environment(\.navigate, NavigateAction { companiesPath.append($0) })
+                .environment(\.navigate, NavigateAction { minePath.append($0) })
             }
-            Tab(language("소식", "News"), systemImage: "newspaper", value: TabID.news) {
-                NavigationStack(path: $newsPath) {
+            Tab(language("공시", "Filings"), systemImage: "doc.text", value: TabID.filings) {
+                NavigationStack(path: $filingsPath) {
                     NewsView(store: store)
                         .navigationDestination(for: Route.self) {
                             RouteDestination(store: store, labels: labels, route: $0)
                         }
                 }
-                .environment(\.navigate, NavigateAction { newsPath.append($0) })
+                .environment(\.navigate, NavigateAction { filingsPath.append($0) })
             }
-            // The glossary tab appears once the bundle holds glossary rows in the current
-            // language (R-24: no tab without a real destination).
-            if !store.glossary(language: language).isEmpty {
-                Tab(language("용어", "Glossary"), systemImage: "book", value: TabID.glossary) {
-                    NavigationStack {
-                        GlossaryView(store: store, focus: LaunchRoute.current?.glossaryFocus)
-                    }
+            Tab(language("찾기", "Find"), systemImage: "magnifyingglass", value: TabID.find) {
+                NavigationStack(path: $findPath) {
+                    FindView(store: store)
+                        .navigationDestination(for: Route.self) {
+                            RouteDestination(store: store, labels: labels, route: $0)
+                        }
                 }
+                .environment(\.navigate, NavigateAction { findPath.append($0) })
             }
-        }
-        .onChange(of: language) {
-            if tab == .glossary && store.glossary(language: language).isEmpty { tab = .companies }
         }
         .onChange(of: tab, initial: true) {
-            if tab == .news { FootnoteTips.countNewsVisit(paused: tipsPaused) }
+            if tab == .filings { FootnoteTips.countNewsVisit(paused: tipsPaused) }
         }
     }
 }
@@ -229,12 +229,16 @@ struct SplitShell: View {
     let store: BundleStore
     let labels: FactLabels
     @State private var sidebar: SidebarView.Item?
+    /// The screens pushed in the content column: a company page, the glossary.
+    @State private var contentPath: [Route]
     @State private var filingID: String?
     /// The term chosen in the glossary list, shown in the detail column.
     @State private var glossaryKey: String?
     /// The screens pushed over the filing in the detail column: figure, compare, calculation.
     @State private var detailPath: [Route]
-    /// A filing or term a sidebar search opened, chosen once its sidebar item shows.
+    /// What a sidebar search result opens once 찾기 shows: its pushed screens, the filing or
+    /// the term.
+    @State private var pendingPath: [Route]?
     @State private var pendingFilingID: String?
     @State private var pendingTermKey: String?
     /// Every column shows at launch. In iPad portrait the list and the company page open over
@@ -251,11 +255,13 @@ struct SplitShell: View {
         self.labels = labels
         self.isPortrait = isPortrait
         let launch = LaunchRoute.current
-        let item = launch?.sidebarItem ?? store.companies.first.map { .company($0.id) }
+        let item: SidebarView.Item = launch?.sidebarItem ?? (LaunchRoute.searchQuery == nil ? .mine : .find)
+        let path = item == .find ? launch?.findPath ?? [] : []
         let detailPath = launch?.detailPath ?? []
         _sidebar = State(initialValue: item)
+        _contentPath = State(initialValue: path)
         _filingID = State(initialValue: launch?.filingID ?? launch?.figureFilingID(store)
-            ?? (detailPath.isEmpty ? Self.newestFiling(item, store: store) : nil))
+            ?? (detailPath.isEmpty ? Self.newestFiling(item, path: path, store: store) : nil))
         _glossaryKey = State(initialValue: launch?.glossaryFocus)
         _detailPath = State(initialValue: detailPath)
         let opensDetail = launch.map { $0.filingID != nil || !detailPath.isEmpty || $0.glossaryFocus != nil } ?? false
@@ -264,15 +270,25 @@ struct SplitShell: View {
     }
 
     /// The filing the detail column opens on when nothing is chosen, so it is never a blank
-    /// pane beside the list (D124): the newest event filing of the company or of 소식. Event
-    /// filings only, so opening one does not end the figure tip the way a report would.
-    static func newestFiling(_ item: SidebarView.Item?, store: BundleStore) -> String? {
-        switch item {
-        case .company(let id): CompanyPage(store: store, companyID: id)?.filings.first?.id
-        case .news: store.newsFeed.filings.first?.id
-        case .glossary, nil: nil
-        }
+    /// pane beside the list (D124): the newest event filing of the open company or of 공시.
+    /// Event filings only, so opening one does not end the figure tip the way a report would.
+    static func newestFiling(_ item: SidebarView.Item?, path: [Route], store: BundleStore) -> String? {
+        if let id = companyID(in: path) { return CompanyPage(store: store, companyID: id)?.filings.first?.id }
+        return item == .filings ? store.newsFeed.filings.first?.id : nil
     }
+
+    /// The company a pushed company page shows.
+    static func companyID(in path: [Route]) -> String? {
+        for case .company(let id) in path.reversed() { return id }
+        return nil
+    }
+
+    private static func showsGlossary(_ path: [Route]) -> Bool {
+        path.contains { if case .glossary = $0 { true } else { false } }
+    }
+
+    private var openCompanyID: String? { Self.companyID(in: contentPath) }
+    private var showsGlossary: Bool { Self.showsGlossary(contentPath) }
 
     /// Pushes a screen over the filing in the detail column.
     private var pushDetail: NavigateAction {
@@ -281,7 +297,7 @@ struct SplitShell: View {
 
     /// What the detail column shows; a new value starts a fresh detail stack.
     private var detailID: String {
-        sidebar == .glossary ? "term:\(glossaryKey ?? "")" : "filing:\(filingID ?? "")"
+        showsGlossary ? "term:\(glossaryKey ?? "")" : "filing:\(filingID ?? "")"
     }
 
     /// A filing or term chosen in the content column. In portrait the columns over the
@@ -298,25 +314,33 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(store: store, selection: $sidebar, open: open)
+            SidebarView(selection: $sidebar)
         } content: {
-            content
-                #if os(iOS)
-                .background {
-                    if opensPortraitList {
-                        PortraitCompanyList { opensPortraitList = false }
-                            .frame(width: 0, height: 0)
-                            .accessibilityHidden(true)
+            NavigationStack(path: $contentPath) {
+                content
+                    .navigationDestination(for: Route.self) { route in
+                        RouteDestination(store: store, labels: labels, route: route)
+                            .environment(\.filingSelection, choosing($filingID))
+                            .environment(\.glossarySelection, choosing($glossaryKey))
                     }
+            }
+            #if os(iOS)
+            .background {
+                if opensPortraitList {
+                    PortraitCompanyList { opensPortraitList = false }
+                        .frame(width: 0, height: 0)
+                        .accessibilityHidden(true)
                 }
-                #endif
-                .environment(\.filingSelection, choosing($filingID))
-                // Wide enough for a company's large title on iPad ("Samsung Electronics").
-                .navigationSplitViewColumnWidth(min: 360, ideal: 420)
+            }
+            #endif
+            .environment(\.filingSelection, choosing($filingID))
+            .environment(\.glossarySelection, choosing($glossaryKey))
+            // Wide enough for a company's large title on iPad ("Samsung Electronics").
+            .navigationSplitViewColumnWidth(min: 360, ideal: 420)
         } detail: {
             NavigationStack(path: $detailPath) {
                 Group {
-                    if sidebar == .glossary {
+                    if showsGlossary {
                         if let glossaryKey,
                            let entry = store.glossaryEntry(termKey: glossaryKey, language: language) {
                             GlossaryDetailView(entry: entry)
@@ -325,9 +349,9 @@ struct SplitShell: View {
                         }
                     } else if let filingID, store.filing(id: filingID) != nil {
                         FilingDestination(store: store, labels: labels, filingID: filingID)
-                    } else if case .company(let companyID)? = sidebar, let intent = AskSelection.intent(filingID) {
+                    } else if let companyID = openCompanyID, let intent = AskSelection.intent(filingID) {
                         AnswerDestination(store: store, companyID: companyID, intent: intent)
-                    } else if case .company(let companyID)? = sidebar, let part = SummarySelection(filingID),
+                    } else if let companyID = openCompanyID, let part = SummarySelection(filingID),
                               let summary = CompanyAnswerer.summary(store: store, companyID: companyID),
                               let route = part.route(summary, companyID: companyID) {
                         RouteDestination(store: store, labels: labels, route: route)
@@ -348,11 +372,31 @@ struct SplitShell: View {
             .environment(\.showsLanguageButton, false)
             .environment(\.navigate, pushDetail)
         }
-        // A new sidebar item starts the detail column over on its newest filing; a new filing
-        // or term clears what was pushed over the old one.
+        // A new sidebar item starts the content column over, and the detail column on its
+        // newest filing; a new filing or term clears what was pushed over the old one.
         .onChange(of: sidebar) {
-            filingID = pendingFilingID ?? Self.newestFiling(sidebar, store: store)
-            glossaryKey = pendingTermKey
+            let target = pendingPath ?? []
+            pendingPath = nil
+            contentPath = target
+            if target.isEmpty {
+                filingID = Self.newestFiling(sidebar, path: [], store: store)
+                glossaryKey = nil
+                pendingFilingID = nil
+                pendingTermKey = nil
+            }
+            detailPath = []
+        }
+        // A company page or the glossary pushed or popped in the content column: the detail
+        // shows the company's newest filing, or the chosen term.
+        .onChange(of: contentPath) { old, new in
+            if let id = Self.companyID(in: new) {
+                if Self.companyID(in: old) != id || pendingFilingID != nil {
+                    filingID = pendingFilingID ?? Self.newestFiling(sidebar, path: new, store: store)
+                }
+            } else if Self.companyID(in: old) != nil {
+                filingID = Self.newestFiling(sidebar, path: new, store: store)
+            }
+            glossaryKey = Self.showsGlossary(new) ? pendingTermKey ?? glossaryKey : nil
             pendingFilingID = nil
             pendingTermKey = nil
             detailPath = []
@@ -366,7 +410,7 @@ struct SplitShell: View {
         }
         #endif
         .onChange(of: sidebar, initial: true) {
-            if sidebar == .news { FootnoteTips.countNewsVisit(paused: tipsPaused) }
+            if sidebar == .filings { FootnoteTips.countNewsVisit(paused: tipsPaused) }
         }
         #if os(iOS)
         .modifier(SplitStyle(overlaysDetail: isPortrait))
@@ -380,34 +424,39 @@ struct SplitShell: View {
         .onChange(of: filingID) { detailPath = [] }
         .onChange(of: glossaryKey) { detailPath = [] }
         .onChange(of: language) {
-            if sidebar == .glossary && store.glossary(language: language).isEmpty {
-                sidebar = store.companies.first.map { .company($0.id) }
+            if showsGlossary && store.glossary(language: language).isEmpty {
+                contentPath.removeAll { if case .glossary = $0 { true } else { false } }
             }
         }
     }
 
-    /// A search result from the sidebar: a filing opens on its company's page, a term in
-    /// the glossary.
+    /// A search result in 찾기: a filing opens on its company's page, a term in the glossary.
     private func open(_ route: Route) {
+        let target: [Route]
         switch route {
         case .filing(let id):
             guard let filing = store.filing(id: id) else { return }
-            let item = SidebarView.Item.company(filing.companyID)
-            if sidebar == item {
-                filingID = id
-            } else {
-                pendingFilingID = id
-                sidebar = item
-            }
+            target = [.company(filing.companyID)]
+            pendingFilingID = id
         case .glossary(let key):
-            if sidebar == .glossary {
-                glossaryKey = key
-            } else {
-                pendingTermKey = key
-                sidebar = .glossary
-            }
+            target = [.glossary(nil)]
+            pendingTermKey = key
         default:
             return
+        }
+        if sidebar == .find {
+            // The same path again does not change it, so the choice is applied directly.
+            let unchanged = contentPath == target
+            contentPath = target
+            if unchanged {
+                if let id = pendingFilingID { filingID = id }
+                if let key = pendingTermKey { glossaryKey = key }
+                pendingFilingID = nil
+                pendingTermKey = nil
+            }
+        } else {
+            pendingPath = target
+            sidebar = .find
         }
         detailPath = []
         if isPortrait { columns = .detailOnly }
@@ -415,19 +464,15 @@ struct SplitShell: View {
 
     @ViewBuilder private var content: some View {
         switch sidebar {
-        case .company(let id):
-            if let page = CompanyPage(store: store, companyID: id) {
-                CompanyPageView(store: store, page: page)
-                    .id(id)
-            }
-        case .news:
+        case .mine:
+            MyCompaniesView(store: store, openFind: { sidebar = .find })
+        case .filings:
             NewsView(store: store, updateDetail: { filingID = $0 },
-                     initialFilingID: LaunchRoute.current?.tab == .news ? LaunchRoute.current?.filingID : nil)
-        case .glossary:
-            GlossaryView(store: store)
-                .environment(\.glossarySelection, choosing($glossaryKey))
+                     initialFilingID: LaunchRoute.current?.tab == .filings ? LaunchRoute.current?.filingID : nil)
+        case .find:
+            FindView(store: store, open: open)
         case nil:
-            Text(words: language("왼쪽에서 기업을 고르세요", "Choose a company on the left"))
+            Text(words: language("왼쪽에서 고르세요", "Choose an item on the left"))
                 .foregroundStyle(Theme.muted)
         }
     }

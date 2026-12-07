@@ -1,7 +1,10 @@
 import FootnoteKit
 import SwiftUI
 
-struct CompaniesView: View {
+/// 찾기 / Find (ADR 0013): the company directory with search, and the help rows (the
+/// glossary and About) at its end. On iPad and Mac `open` shows a search result in the
+/// split view's columns.
+struct FindView: View {
     @Environment(\.language) private var language
     #if os(iOS)
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -10,6 +13,7 @@ struct CompaniesView: View {
     @State private var sort: CompanySort = .latest
     @State private var query = LaunchRoute.searchQuery ?? ""
     let store: BundleStore
+    var open: ((Route) -> Void)?
 
     var body: some View {
         List {
@@ -23,7 +27,7 @@ struct CompaniesView: View {
                     .listRowSeparator(.hidden)
                     .accessibilityIdentifier("app-intro")
             }
-            CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true) { company in
+            CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true, open: open) { company in
                 NavigationLink(value: Route.company(company.id)) {
                     CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
                                revenue: RowRevenueChange(store: store, companyID: company.id))
@@ -31,12 +35,15 @@ struct CompaniesView: View {
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("company-\(company.id)")
             }
+            if !CompanySearch(query).isActive {
+                HelpSection(store: store)
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .groupedScreen()
-        .navigationTitle(language("기업", "Companies"))
+        .navigationTitle(language("찾기", "Find"))
         #if os(iOS)
-        // A large title, as on 소식 and 용어; the sort is an icon menu at the trailing edge,
+        // A large title, as on the other tabs; the sort is an icon menu at the trailing edge,
         // beside the language button, so the title keeps the bar to itself (D124). At
         // accessibility sizes a large title beside the two buttons is clipped on a narrow
         // phone, so the bar's own inline title takes its place.
@@ -403,7 +410,7 @@ enum CompanySort: CaseIterable {
         }
     }
 
-    fileprivate static func namePrecedes(_ lhs: Company, _ rhs: Company, language: Language) -> Bool {
+    static func namePrecedes(_ lhs: Company, _ rhs: Company, language: Language) -> Bool {
         let a = Titles.name(of: lhs, language: language)
         let b = Titles.name(of: rhs, language: language)
         return switch a.compare(b, options: [.caseInsensitive], locale: language.locale) {
@@ -646,64 +653,81 @@ private struct RevenueChange: View {
 /// The iPad and Mac sidebar: the news and glossary, then the companies by market.
 struct SidebarView: View {
     enum Item: Hashable {
-        case news
-        case glossary
-        case company(String)
+        case mine, filings, find
     }
 
     @Environment(\.language) private var language
-    let store: BundleStore
     @Binding var selection: Item?
-    /// Shows a filing or term the search found in the split view's columns.
-    let open: (Route) -> Void
-    @State private var market: Regulator
-    @State private var sort: CompanySort = .latest
-    @State private var query = LaunchRoute.searchQuery ?? ""
-
-    init(store: BundleStore, selection: Binding<Item?>, open: @escaping (Route) -> Void) {
-        self.store = store
-        _selection = selection
-        self.open = open
-        if case .company(let id) = selection.wrappedValue {
-            _market = State(initialValue: store.company(id: id)?.regulator ?? .dart)
-        } else {
-            _market = State(initialValue: .dart)
-        }
-    }
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                Label(language("소식", "News"), systemImage: "newspaper")
-                    .tag(Item.news)
-                if !store.glossary(language: language).isEmpty {
-                    Label(language("용어", "Glossary"), systemImage: "book")
-                        .tag(Item.glossary)
-                }
-            }
-            CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, open: open) { company in
-                CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
-                           revenue: RowRevenueChange(store: store, companyID: company.id),
-                           isSelected: selection == .company(company.id))
-                    .accessibilityIdentifier("company-\(company.id)")
-                    .tag(Item.company(company.id))
-            }
+            Label(language("내 회사", "My companies"), systemImage: "star")
+                .tag(Item.mine)
+            Label(language("공시", "Filings"), systemImage: "doc.text")
+                .tag(Item.filings)
+            Label(language("찾기", "Find"), systemImage: "magnifyingglass")
+                .tag(Item.find)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .onChange(of: market) {
-            if case .company(let id) = selection, store.company(id: id)?.regulator != market {
-                selection = nil
-            }
-        }
-        .navigationTitle(language("기업", "Companies"))
-        .companySearch($query, placement: .sidebar)
-        .toolbar {
-            if !CompanySearch(query).isActive {
-                ToolbarItem { CompanySortMenu(sort: $sort) }
-            }
-        }
+        .navigationTitle(Text(verbatim: "Footnote"))
         #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 280, ideal: 300)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         #endif
+    }
+}
+
+/// The end of 찾기: the glossary and About, which no longer have tabs of their own. The
+/// glossary row shows only when the bundle holds glossary rows in the current language (R-24).
+private struct HelpSection: View {
+    @Environment(\.language) private var language
+    @Environment(AboutModel.self) private var about: AboutModel?
+    let store: BundleStore
+
+    var body: some View {
+        Section {
+            if !store.glossary(language: language).isEmpty {
+                NavigationLink(value: Route.glossary(nil)) {
+                    row("book", language("용어 사전", "Words explained"),
+                        language("매출, 영업이익 같은 말을 쉽게 풀었어요", "Revenue, operating income and more, in plain words"))
+                }
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("find-glossary")
+            }
+            if let about {
+                Button { about.open() } label: {
+                    HStack(spacing: 12) {
+                        row("info.circle", language("앱 정보", "About"),
+                            language("언어, 만드는 방법, 기준일", "Language, how it's made, how current"))
+                        Chevron()
+                    }
+                    .frame(minHeight: Theme.minTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("about-open")
+            }
+        } header: {
+            SectionTitle(language("도움말", "Help")).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func row(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Theme.pine)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words: title)
+                    .font(.body)
+                    .foregroundStyle(Theme.ink)
+                Text(words: detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

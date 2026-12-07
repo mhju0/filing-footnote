@@ -65,7 +65,7 @@ final class CoreFlowUITests: XCTestCase {
         // differs in the portrait overlay, and the orientation was whatever the test before left.
         AuditFixture.prepareDevice(for: self)
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
-        let app = AuditFixture.launch(nil, language: "en", bundle: fixture)
+        let app = AuditFixture.launch("find", language: "en", bundle: fixture)
         let samsung = identified("company-\(Self.samsung)", in: app)
         let apple = identified("company-\(Self.apple)", in: app)
         XCTAssertTrue(samsung.waitForExistence(timeout: 10))
@@ -120,7 +120,7 @@ final class CoreFlowUITests: XCTestCase {
     /// D124: a search that finds a term but no company shows the term, not the "no matching
     /// companies" empty state above it.
     @MainActor func testSearchWithoutCompanyMatchesShowsNoEmptyState() throws {
-        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
+        let app = AuditFixture.launch("find", language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
@@ -132,7 +132,7 @@ final class CoreFlowUITests: XCTestCase {
 
     @MainActor func testNoticeReceiptOpensTheMatchingOriginalReference() throws {
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
-        let app = AuditFixture.launch(nil, language: "en", bundle: fixture)
+        let app = AuditFixture.launch("find", language: "en", bundle: fixture)
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
@@ -157,18 +157,19 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(element("20261113801115", in: app).exists)
     }
 
-    /// iPad portrait opens with the company list and the company page over the newest filing,
-    /// not with the list hidden behind its button; choosing a filing closes them over it.
+    /// iPad portrait opens 찾기 with its company list over the detail; choosing a company opens
+    /// its page over the newest filing, and choosing a filing closes the columns over it.
     @MainActor func testPortraitOpensWithCompanyList() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("The split view is iPad only.") }
         XCUIDevice.shared.orientation = .portrait
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
-        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
+        let app = AuditFixture.launch("find", language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
         let samsung = identified("company-\(Self.samsung)", in: app)
         XCTAssertTrue(samsung.waitForExistence(timeout: 10))
         XCTAssertTrue(samsung.isHittable)
+        samsung.tap()
         let page = identified("company-page", in: app)
-        XCTAssertTrue(page.exists)
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
         let browse = app.buttons["browse-filings"]
         XCTAssertTrue(browse.isHittable)
         browse.tap()
@@ -178,14 +179,24 @@ final class CoreFlowUITests: XCTestCase {
         reveal(annualRow, in: app, column: page)
         annualRow.tap()
         XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(samsung.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+    }
+
+    /// 내 회사 starts empty and points to 찾기, where a company can be found and added.
+    @MainActor func testMineStartsEmptyAndPointsToFind() throws {
+        let app = AuditFixture.launch("mine", language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
+        XCTAssertTrue(identified("mine-empty", in: app).waitForExistence(timeout: 10))
+        let find = app.buttons["find-companies"]
+        XCTAssertTrue(find.isHittable)
+        find.tap()
+        XCTAssertTrue(identified("company-\(Self.samsung)", in: app).waitForExistence(timeout: 5))
     }
 
     @MainActor func testPortraitSearchOpensTheSelectedFiling() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("The split view is iPad only.") }
         XCUIDevice.shared.orientation = .portrait
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
-        let app = AuditFixture.launch(nil, language: "en", bundle: try AuditFixture.glossaryBundle(for: self),
+        let app = AuditFixture.launch("find", language: "en", bundle: try AuditFixture.glossaryBundle(for: self),
                                       arguments: ["-FootnoteSearch", "삼성 배당"])
         let result = identified("search-filing-\(Self.dividend)", in: app)
         XCTAssertTrue(result.waitForExistence(timeout: 10))
@@ -206,7 +217,7 @@ final class CoreFlowUITests: XCTestCase {
         continueAfterFailure = false
         AuditFixture.prepareDevice(for: self)
         let ko = lang == .ko
-        let app = AuditFixture.launch(nil, language: ko ? "ko" : "en", bundle: try AuditFixture.glossaryBundle(for: self))
+        let app = AuditFixture.launch("find", language: ko ? "ko" : "en", bundle: try AuditFixture.glossaryBundle(for: self))
 
         // Company: the companies list on iPhone, the sidebar on iPad.
         let company = app.descendants(matching: .any)

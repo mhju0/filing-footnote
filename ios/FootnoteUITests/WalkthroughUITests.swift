@@ -24,7 +24,7 @@ final class WalkthroughUITests: XCTestCase {
         let app = XCUIApplication()
         // Without this argument the first-run guide opens first (D104). A fresh install takes
         // the device's language (D124), so the launch names Korean as the device's first.
-        app.launchArguments = ["-FootnoteSkipGuideAndTips", "-AppleLanguages", "(ko-KR)"]
+        app.launchArguments = ["-FootnoteSkipGuideAndTips", "-FootnoteOpen", "find", "-AppleLanguages", "(ko-KR)"]
         app.launch()
         hold(3)
 
