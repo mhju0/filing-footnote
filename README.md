@@ -12,7 +12,7 @@ Brokerage apps and AI assistants also summarise filings. Footnote's summaries ar
 
 The app runs offline from a bundled read-only database. It gives no investment advice and makes no predictions. If asked "Should I buy this?", the app says it does not tell anyone to buy or sell, and points to its questions about the fundamentals, profit and the recent trend.
 
-**Status:** a personal project, not on the App Store, with no release plan. Version 1.0.0 is installed only on the owner's own devices. Its bundled December 5, 2026 edition covers 18 companies.
+**Status:** a personal project, not on the App Store. An App Store release is being explored ([D136](docs/DECISIONS.md#d136--explore-an-app-store-release--2026-12-07-proposed)), not planned. Version 1.0.0 is installed only on the owner's own devices. Its bundled December 5, 2026 edition covers 18 companies.
 
 Follow a company to read its event filings in News. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
