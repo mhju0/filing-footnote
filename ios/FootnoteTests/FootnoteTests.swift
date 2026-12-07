@@ -442,8 +442,20 @@ struct LaunchRouteTests {
     @Test func filingRouteOpensCompanyThenFiling() throws {
         let route = try #require(LaunchRoute(argument: "filing=dart:00164742|dart:20261029000247"))
         #expect(route.companiesPath == [.company("dart:00164742"), .filing("dart:20261029000247")])
-        #expect(route.sidebarItem == .company("dart:00164742"))
+        #expect(route.sidebarItem == .find)
+        #expect(route.tab == .find)
+        #expect(route.findPath == route.companiesPath)
         #expect(route.filingID == "dart:20261029000247")
+    }
+
+    @Test func mineAndFindRoutesOpenTheirTabs() throws {
+        let mine = try #require(LaunchRoute(argument: "mine"))
+        #expect(mine.tab == .mine)
+        #expect(mine.sidebarItem == .mine)
+        #expect(mine.findPath.isEmpty)
+        let find = try #require(LaunchRoute(argument: "find"))
+        #expect(find.tab == .find)
+        #expect(find.sidebarItem == .find)
     }
 
     @Test func unknownKindIsIgnored() {
@@ -455,14 +467,15 @@ struct LaunchRouteTests {
 struct NewsGlossaryAppTests {
     @Test func newsAndGlossaryRoutes() throws {
         let news = try #require(LaunchRoute(argument: "news=dart:20261029000247"))
-        #expect(news.tab == .news)
+        #expect(news.tab == .filings)
         #expect(news.newsPath == [.filing("dart:20261029000247")])
-        #expect(news.sidebarItem == .news)
+        #expect(news.sidebarItem == .filings)
         #expect(news.filingID == "dart:20261029000247")
         #expect(try #require(LaunchRoute(argument: "news")).newsPath.isEmpty)
         let glossary = try #require(LaunchRoute(argument: "glossary=metric_revenue"))
-        #expect(glossary.tab == .glossary)
-        #expect(glossary.sidebarItem == .glossary)
+        #expect(glossary.tab == .find)
+        #expect(glossary.sidebarItem == .find)
+        #expect(glossary.findPath == [.glossary("metric_revenue")])
         #expect(glossary.glossaryFocus == "metric_revenue")
         #expect(glossary.filingID == nil)
         #expect(try #require(LaunchRoute(argument: "glossary")).glossaryFocus == nil)

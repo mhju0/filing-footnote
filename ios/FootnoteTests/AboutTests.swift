@@ -31,7 +31,7 @@ struct AboutTests {
     @Test func opensAtLaunchForTheAboutRoute() {
         #expect(AboutModel(launch: LaunchRoute(argument: "about")).isPresented)
         #expect(!AboutModel(launch: LaunchRoute(argument: "glossary")).isPresented)
-        #expect(LaunchRoute(argument: "about")?.tab == .glossary)
+        #expect(LaunchRoute(argument: "about")?.tab == .find)
     }
 
     @Test func buildKinds() {

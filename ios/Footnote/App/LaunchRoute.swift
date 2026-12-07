@@ -4,7 +4,7 @@ import SwiftUI
 /// Debug builds only: opens a screen at launch from `-FootnoteOpen <kind>=<id>`, so the
 /// screenshot script (`ios/scripts/screenshots.sh`) can capture each screen without UI
 /// scripting. Kinds: `company`, `notices` (company id), `filing` (filing id), `news` (an
-/// optional filing id to open), `glossary` (an optional term key to mark);
+/// optional filing id to open), `mine`, `find`, `glossary` (an optional term key to mark);
 /// `figure`, `picker` (the figure with the company picker open), `yearcompare`
 /// and `yearcalc` take `<company id>|<metric>|<fiscal year>`; `compare` and `companycalc`
 /// take `<company id>|<peer id>|<metric>|<measure or none>|<fiscal year>`; `ask` takes
@@ -13,6 +13,8 @@ import SwiftUI
 struct LaunchRoute: Sendable {
     enum Kind: String, Sendable {
         case company, notices, filing, news, glossary
+        /// `mine` opens 내 회사, `find` opens 찾기 (the directory); `news` opens 공시.
+        case mine, find
         /// `<company id>|<filing id>|<metric>`: a quarter report's figure screen.
         case quarterfigure
         case figure, picker, yearcompare, yearcalc, compare, companycalc
@@ -53,7 +55,7 @@ struct LaunchRoute: Sendable {
             return pieces.count == 3 ? (pieces[0], pieces[1]) : (nil, nil)
         case .company, .notices: return (id, nil)
         case .news: return (nil, id)
-        case .glossary, .about: return (nil, nil)
+        case .glossary, .about, .mine, .find: return (nil, nil)
         case .figure, .picker, .yearcompare, .yearcalc, .compare, .companycalc, .ask:
             return (id.split(separator: "|").first.map(String.init), nil)
         }
@@ -126,11 +128,12 @@ struct LaunchRoute: Sendable {
         kind == .picker && figureKey?.company == companyID
     }
 
+    /// Companies, filings and terms open under 찾기; 내 회사 and 공시 open on their own.
     var tab: PhoneTabs.TabID {
         switch kind {
-        case .news: .news
-        case .glossary, .about: .glossary
-        default: .companies
+        case .news: .filings
+        case .mine: .mine
+        default: .find
         }
     }
 
@@ -147,11 +150,14 @@ struct LaunchRoute: Sendable {
     /// The glossary entry a `glossary=<term key>` launch opens and marks.
     var glossaryFocus: String? { kind == .glossary ? id : nil }
 
-    var sidebarItem: SidebarView.Item? {
+    /// The screens a launch pushes under 찾기: the company path, or the glossary.
+    var findPath: [Route] { kind == .glossary ? [.glossary(id)] : companiesPath }
+
+    var sidebarItem: SidebarView.Item {
         switch kind {
-        case .news: .news
-        case .glossary, .about: .glossary
-        default: parts.company.map { .company($0) }
+        case .news: .filings
+        case .mine: .mine
+        default: .find
         }
     }
 
@@ -185,7 +191,7 @@ struct LaunchRoute: Sendable {
 }
 
 extension LaunchRoute {
-    /// Debug builds only: `-FootnoteSearch <text>` opens the Companies tab (the sidebar on
+    /// Debug builds only: `-FootnoteSearch <text>` opens 찾기 (a sidebar item on
     /// iPad and Mac) with `<text>` in its search field, so the screenshot script can capture
     /// the search results.
     static let searchQuery: String? = {
