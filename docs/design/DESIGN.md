@@ -58,7 +58,8 @@ column shows the newest event filing of the company or of 소식 / News, never a
 - Motion is brief and native (D106): digits roll in place when a figure's text changes, and
   expanding rows take a quarter-second snappy spring with no bounce. With Reduce Motion
   on, nothing moves. A selection haptic marks only the market control and the sort menu.
-- Not used: cream backgrounds, pill buttons, italic accents, monospace labels.
+- Not used: cream backgrounds, italic accents, monospace labels. Capsule buttons are allowed for
+  the follow toggle and filter chips (D137).
 - Dynamic Type, VoiceOver labels on every figure and control, light and dark. Secondary
   captions (the intro line, a row's second line, source and context lines, the data footer)
   stop growing at the first accessibility size; titles, headline figures and changes keep
@@ -66,7 +67,11 @@ column shows the newest event filing of the company or of 소식 / News, never a
 
 ## Tabs
 
-기업 · 소식 · 용어
+내 회사 · 공시 · 찾기 (D137, ADR 0013). The glossary and About live in 찾기.
+
+> D137 (2026-12-07) adopts the simple5 redesign. Where the screen table below disagrees
+> with D137 (tabs, company page order, questions, the guide and tips, market-cap sort, the
+> market picker, year compare), D137 wins. No charts or count graphics anywhere.
 
 ## Screens
 
