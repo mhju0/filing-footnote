@@ -29,8 +29,7 @@ struct FindView: View {
             }
             CompanyDirectory(store: store, query: $query, market: $market, sort: $sort, showsDataFooter: true, open: open) { company in
                 NavigationLink(value: Route.company(company.id)) {
-                    CompanyRow(company: company, latest: store.latestFiling(companyID: company.id),
-                               revenue: RowRevenueChange(store: store, companyID: company.id))
+                    CompanyRow(company: company)
                 }
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier("company-\(company.id)")
@@ -91,7 +90,7 @@ private struct CompanySearchField: ViewModifier {
     func body(content: Content) -> some View {
         content.searchable(
             text: $query, placement: placement,
-            prompt: Text(verbatim: language("기업, 공시, 용어", "Companies, filings, terms")))
+            prompt: Text(verbatim: language("회사 이름, 종목코드, 용어", "Company, ticker or word")))
     }
 }
 
@@ -105,6 +104,13 @@ private struct CompanyDirectory<Row: View>: View {
     /// Set in the sidebar; see `DirectoryMatchSections`.
     var open: ((Route) -> Void)?
     @ViewBuilder let row: (Company) -> Row
+
+    private func marketHeading(count: Int) -> String {
+        switch market {
+        case .dart: language("한국 회사 \(count)곳", "Korean companies (\(count))")
+        case .sec: language("미국 회사 \(count)곳", "US companies (\(count))")
+        }
+    }
 
     var body: some View {
         let search = CompanySearch(query)
@@ -134,10 +140,11 @@ private struct CompanyDirectory<Row: View>: View {
             Section {
                 if search.isActive && companies.isEmpty {
                     ContentUnavailableView {
-                        Label(language("찾는 결과가 없어요", "No matches"), systemImage: "magnifyingglass")
+                        Label(language("‘\(search.text)’에 맞는 결과가 없어요", "Nothing matches ‘\(search.text)’"),
+                              systemImage: "magnifyingglass")
                     } description: {
-                        Text(words: language("기업명이나 종목 코드에 ‘배당’ 같은 공시 유형을 붙여 보세요.",
-                                              "Try a company name or ticker with a filing type, like “Samsung dividend”."))
+                        Text(words: language("회사 이름이나 종목코드로 찾아보세요. 예: 삼성전자, AAPL",
+                                              "Try a company name or ticker, like Samsung or AAPL."))
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityElement(children: .combine)
@@ -146,7 +153,12 @@ private struct CompanyDirectory<Row: View>: View {
                 ForEach(companies, content: row)
             } header: {
                 if search.isActive && !companies.isEmpty {
-                    SectionTitle(language("한국·미국 전체", "Across both markets"))
+                    SectionTitle(language("회사", "Companies"))
+                        .accessibilityAddTraits(.isHeader)
+                } else if !search.isActive {
+                    SectionTitle(marketHeading(count: companies.count))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("company-market-heading")
                 }
             } footer: {
                 if showsDataFooter && !search.isActive {
@@ -165,9 +177,12 @@ private struct CompanyDirectory<Row: View>: View {
 
 private struct CompanySearch {
     private let query: String
+    /// What the reader typed, trimmed, for the empty-result line.
+    let text: String
 
     init(_ query: String) {
         self.query = Self.normalized(query)
+        text = query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var isActive: Bool { !query.isEmpty }
@@ -210,8 +225,8 @@ private struct DirectoryMatchSections: View {
             } footer: {
                 if matches.filingCount > matches.filings.count {
                     SectionNote(text: language(
-                        "맞는 공시 \(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요.",
-                        "The latest \(matches.filings.count) of \(matches.filingCount) matching filings."))
+                        "\(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요. 회사 이름을 함께 넣으면 더 좁혀져요.",
+                        "The latest \(matches.filings.count) of \(matches.filingCount). Add a company name to narrow it down."))
                 }
             }
         }
@@ -259,7 +274,7 @@ private struct DirectoryMatchSections: View {
                     }
                 }
             } header: {
-                SectionTitle(language("용어", "Glossary"))
+                SectionTitle(language("용어", "Words"))
                     .accessibilityAddTraits(.isHeader)
             }
         }
@@ -531,37 +546,34 @@ struct DataFooter: View {
     }
 }
 
-/// A company: its name, then its newest filing's date and type (2026-11-26 review, issue 2).
-/// The name wraps only between words; a one-word name wider than the row shrinks instead
-/// (issue 4).
+/// A company in the directory (D137): its name and origin, then its ticker, and a
+/// 「내 회사」 tag when it is followed. The name wraps only between words.
 struct CompanyRow: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(FollowedCompanies.self) private var following
     let company: Company
-    let latest: LatestFiling?
-    var revenue: RowRevenueChange?
-    var isSelected = false
 
     var body: some View {
+        let isFollowed = following.ids.contains(company.id)
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                CompanyName(company: company, onFill: onFill)
-                if let latest {
-                    Text(words: Copy.latestFiling(latest, language))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .secondaryCaption()
-                }
+                CompanyName(company: company)
+                Text(verbatim: company.ticker)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let revenue {
-                RevenueChange(change: revenue, onFill: onFill)
+            if isFollowed {
+                Text(words: language("내 회사", "Following"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.pine)
+                    .fixedSize()
             }
         }
         .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
@@ -569,74 +581,13 @@ struct CompanyRow: View {
         .padding(.vertical, 6)
         #endif
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        .accessibilityLabel(spoken(isFollowed))
     }
 
-    private var onFill: Bool {
-        #if os(iOS)
-        isSelected
-        #else
-        false
-        #endif
-    }
-
-    private var secondary: AnyShapeStyle {
-        onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted)
-    }
-
-    private var spoken: String {
-        var parts = [company.spokenName(language)]
-        if following.ids.contains(company.id) { parts.append(language("관심 기업", "Following")) }
-        if let revenue {
-            parts += [revenue.metric.name(language), PageCopy.fiscalYear(revenue.fiscalYear, language),
-                      Formatting.percentChangeSpoken(revenue.percent, language: language)]
-        }
-        if let latest { parts.append(Copy.latestFilingSpoken(latest, language)) }
+    private func spoken(_ isFollowed: Bool) -> String {
+        var parts = [Titles.name(of: company, language: language), company.ticker, company.origin(language)]
+        if isFollowed { parts.append(language("내 회사", "Following")) }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// The newest annual revenue change a company row shows (UX-02): the same row the summary
-/// card's year figure reads (`CompanyAnswerer.summary`), so the two never disagree. Nil when
-/// the card shows no change: no annual report, or a change the app refuses to compute.
-struct RowRevenueChange: Hashable {
-    let metric: ReportedMetric
-    let fiscalYear: Int
-    let percent: Decimal
-
-    init?(store: BundleStore, companyID: String) {
-        guard let figures = CompanyAnswerer.summary(store: store, companyID: companyID)?.yearFigures,
-              case .year(let fiscalYear) = figures.span,
-              let row = figures.rows.first, row.current != nil,
-              case .result(let percent)? = row.change else { return nil }
-        metric = row.metric
-        self.fiscalYear = fiscalYear
-        self.percent = percent
-    }
-}
-
-/// The trailing figure on a company row: the change with its glyph in the text colour,
-/// over the metric's name (D106: glyph plus word, never colour alone; VoiceOver reads the
-/// row's label, which says the direction in words).
-private struct RevenueChange: View {
-    @Environment(\.language) private var language
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let change: RowRevenueChange
-    let onFill: Bool
-
-    var body: some View {
-        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-            Text(verbatim: Formatting.percentWithGlyph(change.percent))
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(onFill ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.ink))
-                .lineLimit(1)
-            Text(words: change.metric.name(language))
-                .font(.footnote)
-                .foregroundStyle(onFill ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.muted))
-                .secondaryCaption()
-        }
-        .fixedSize()
     }
 }
 

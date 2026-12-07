@@ -2,37 +2,21 @@ import FootnoteKit
 import SwiftUI
 import TipKit
 
-/// Board 14: the summary card and the questions to ask under it (D106), the periodic
-/// reports, up to ten filings by month, the notices row, then the end note and the link to
-/// every filing on DART or SEC.
+/// The company page (D137): the title, the follow toggle, the latest results, the latest
+/// five filings with a link to the full list (`CompanyFilingsView`), then the questions.
 struct CompanyPageView: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let page: CompanyPage
     @Environment(\.filingSelection) private var selection
-    @Environment(\.navigate) private var navigate
     @Environment(FollowedCompanies.self) private var following
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-    @AccessibilityFocusState(for: .voiceOver) private var focusedFiling: String?
-    @State private var requestedFocus: String?
     @Environment(\.drawsTitleInList) private var drawsTitleInList
-    private struct NoticeList: Identifiable {
-        var notice: Notice?
-        var id: String { notice?.id ?? "recent" }
-    }
-    @State private var noticeList: NoticeList?
     /// t2 on the summary card's year figure, then t3 on the questions once t2 has ended
     /// (D104, D107).
     @State private var tips = TipGroup(.ordered) {
         FigureSourceTip()
         AskTip()
-    }
-
-    init(store: BundleStore, page: CompanyPage) {
-        self.store = store
-        self.page = page
-        _noticeList = State(initialValue: LaunchRoute.current?.opensNotices(page.company) == true ? NoticeList() : nil)
     }
 
     private var name: String { Titles.name(of: page.company, language: language) }
@@ -44,13 +28,6 @@ struct CompanyPageView: View {
     private func reportTip(_ summary: CompanySummary?) -> FigureSourceTip? {
         if let summary, CompanySummaryCard.linksYear(summary, companyID: page.company.id) { return nil }
         return tips.currentTip as? FigureSourceTip
-    }
-
-    /// A title another filing on the page shares gets its approved summary's first line
-    /// under it, to tell the two apart (2026-11-26 review, issue 13; D106).
-    private func secondLine(_ filing: Filing) -> String? {
-        guard Titles.repeatedTitleIDs(page.filings, language: language).contains(filing.id) else { return nil }
-        return store.firstSummaryLine(filingID: filing.id, language: language)
     }
 
     var body: some View {
@@ -69,151 +46,106 @@ struct CompanyPageView: View {
         .languageToolbar()
         .accessibilityIdentifier("company-page")
         .countsTipEvent(FootnoteTips.companyPageOpened)
-        .sheet(item: $noticeList) { list in
-            NoticesSheet(page: page, matchingNotice: list.notice)
-        }
     }
 
     private func list(_ proxy: ScrollViewProxy) -> some View {
         let summary = summary
         return SelectionList(selection: selection) {
             header
-            if !drawsTitleInList { readerActions(proxy) }
+            if !drawsTitleInList { followRow }
             if let summary {
                 CompanySummaryCard(
                     summary: summary, companyID: page.company.id, tip: tips.currentTip as? FigureSourceTip)
             }
-            // D106: directly under the summary card, above the reports and filings.
+            recentFilings(summary)
             AskSection(companyID: page.company.id, tip: tips.currentTip as? AskTip)
                 .id(PageScroll.ask)
-            if page.quarterReport != nil || !page.periodicReports.isEmpty {
-                Section {
-                    if let report = page.quarterReport {
-                        // The tip goes on the label: a wrapper outside the row would hide
-                        // its selection tag on the Mac and shrink its button on iPad.
-                        filingLink(report.filing.id) {
-                            QuarterRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
-                                .footnoteTip(reportTip(summary))
-                        }
-                    }
-                    ForEach(page.periodicReports, id: \.filing.id) { report in
-                        filingLink(report.filing.id) {
-                            PeriodicRow(report: report, company: page.company, dataAsOf: page.dataAsOf)
-                                .footnoteTip(
-                                    page.quarterReport == nil && report.filing.id == page.periodicReports.first?.filing.id
-                                        ? reportTip(summary) : nil)
-                        }
-                    }
-                } header: {
-                    SectionTitle(language("정기 보고서", "Periodic reports"))
-                }
-            }
-            ForEach(Array(page.months.enumerated()), id: \.element.id) { index, month in
-                Section {
-                    ForEach(month.filings) { filing in
-                        filingLink(filing.id) {
-                            FilingRow(filing: filing, dataAsOf: page.dataAsOf, secondLine: secondLine(filing))
-                        }
-                    }
-                } header: {
-                    SectionTitle(monthTitle(month, first: index == 0))
-                }
-            }
-            if !page.notices.isEmpty {
-                Section {
-                    noticesRow
-                } header: {
-                    SectionTitle(language("그 밖의 공시", "Other filings"))
-                }
-            }
-            Section {
-                ExternalLinkRow(
-                    title: Copy.allFilingsLink(page.company.regulator, language),
-                    url: page.allFilingsURL)
-                    .listRowBackground(Theme.surface)
-            } header: {
-                EmptyView()
-            } footer: {
-                Text(words: Copy.endNote(listed: page.filings.count, capped: page.isCapped, language))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-            }
         }
     }
 
-    private func filingLink<Label: View>(_ id: String, @ViewBuilder label: () -> Label) -> some View {
-        FilingRowLink(filingID: id, label: label)
-            .accessibilityFocused($focusedFiling, equals: id)
-            .task(id: requestedFocus) {
-                guard requestedFocus == id else { return }
-                focusedFiling = id
-                requestedFocus = nil
-            }
-            #if os(macOS)
-            .tag(id)
-            #endif
-    }
+    // MARK: Follow
 
-    private func readerActions(_ proxy: ScrollViewProxy) -> some View {
-        FlowLayout(spacing: 16, lineSpacing: 2) {
-            actionButtons
-            if let first = page.quarterReport?.filing.id ?? page.periodicReports.first?.filing.id ?? page.months.first?.filings.first?.id {
-                Button {
-                    proxy.scrollTo(first, anchor: .top)
-                    if voiceOverEnabled { requestedFocus = first }
-                } label: {
-                    actionLabel(language("공시 목록", "Browse filings"), symbol: "list.bullet")
-                }
-                .accessibilityIdentifier("browse-filings")
+    /// The capsule that adds the company to 내 회사 or takes it out. It reads the same
+    /// `FollowedCompanies` as 내 회사, so the two never disagree.
+    private var followRow: some View {
+        let isFollowing = following.ids.contains(page.company.id)
+        return Button { following.toggle(page.company.id) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: isFollowing ? "star.fill" : "star").accessibilityHidden(true)
+                Text(words: isFollowing ? language("담음", "Added") : language("담기", "Add"))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .font(.subheadline.weight(.semibold))
+            .frame(minWidth: 72, minHeight: Theme.minTarget - 16)
         }
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(Theme.pine)
+        .modifier(FollowStyle(isOn: isFollowing))
+        .sensoryFeedback(.selection, trigger: isFollowing)
+        .accessibilityLabel(language("내 회사에 담기", "Add to My companies"))
+        .accessibilityValue(isFollowing ? language("담음", "Added") : language("담지 않음", "Not added"))
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityHint(isFollowing ? language("누르면 내 회사에서 빼요", "Removes it from My companies")
+                                       : language("누르면 내 회사에 담아요", "Adds it to My companies"))
+        .accessibilityIdentifier("company-follow")
         .frame(maxWidth: .infinity, alignment: .leading)
-        .buttonStyle(.plain)
         .headerRow()
         .listRowSeparator(.hidden)
     }
 
-    @ViewBuilder private var actionButtons: some View {
-        let isFollowing = following.ids.contains(page.company.id)
-        if let latest = store.latestFiling(companyID: page.company.id) {
-            switch latest.kind {
-            case .filing:
-                Button {
-                    if let selection { selection.wrappedValue = latest.id } else { navigate(.filing(latest.id)) }
-                } label: {
-                    actionLabel(language("최신 공시", "Latest filing"), symbol: "doc.text")
-                }
-                .accessibilityHint(Copy.latestFilingSpoken(latest, language))
-                .accessibilityIdentifier("company-latest")
-            case .notice:
-                if let notice = store.notices.first(where: { $0.id == latest.id }) {
-                    Button { noticeList = NoticeList(notice: notice) } label: {
-                        actionLabel(language("최근 안내 공시", "Latest notice"), symbol: "doc.text")
-                    }
-                    .accessibilityHint(Copy.latestFilingSpoken(latest, language))
-                    .accessibilityIdentifier("company-latest")
-                }
-            }
+    private struct FollowStyle: ViewModifier {
+        let isOn: Bool
+        @ViewBuilder func body(content: Content) -> some View {
+            if isOn { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
         }
-        Button { following.toggle(page.company.id) } label: {
-            actionLabel(isFollowing ? language("관심 기업", "Following") : language("관심 기업 추가", "Follow"),
-                        symbol: isFollowing ? "bookmark.fill" : "bookmark")
-        }
-        .accessibilityLabel(isFollowing ? language("관심 기업에서 빼기", "Unfollow company")
-                                        : language("관심 기업에 추가", "Follow company"))
-        .accessibilityValue(name)
-        .accessibilityIdentifier("company-follow")
     }
 
-    private func actionLabel(_ title: String, symbol: String) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: symbol).accessibilityHidden(true)
-            Text(words: title).fixedSize(horizontal: false, vertical: true)
+    // MARK: Recent filings
+
+    /// The newest five filings of every kind, then the link to the full list.
+    @ViewBuilder private func recentFilings(_ summary: CompanySummary?) -> some View {
+        let newest = FilingFeed.pool(store: store, scope: .followed, followed: [page.company.id]).prefix(Self.recentCount)
+        let reportTipID = newest.first { $0.kind != .event }?.id
+        Section {
+            if newest.isEmpty {
+                Text(words: language("최근 12개월 동안 낸 공시가 없어요.", "No filings in the last 12 months."))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                    .listRowBackground(Theme.surface)
+                    .accessibilityIdentifier("company-no-filings")
+            }
+            ForEach(newest) { filing in
+                FilingRowLink(filingID: filing.id) {
+                    FilingRow(
+                        filing: filing, dataAsOf: page.dataAsOf, dateStyle: .full,
+                        secondLine: store.firstSummaryLine(filingID: filing.id, language: language), showsCompany: false)
+                        .footnoteTip(filing.id == reportTipID ? reportTip(summary) : nil)
+                }
+            }
+            if listedCount > 0 || !page.notices.isEmpty {
+                NavigationLink(value: Route.companyFilings(page.company.id)) {
+                    Text(words: language("\(listedCount)건 모두 보기", "All \(listedCount)"))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.pine)
+                        .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                }
+                .listRowBackground(Theme.surface)
+                .accessibilityIdentifier("browse-filings")
+            }
+        } header: {
+            SectionTitle(language("최근 공시", "Recent filings"))
+                .accessibilityAddTraits(.isHeader)
+                .id(PageScroll.filings)
         }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Theme.pine)
-        .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
-        .contentShape(Rectangle())
+    }
+
+    private static let recentCount = 5
+
+    /// The rows the full list shows: the reports, then the event filings of the last 12 months.
+    private var listedCount: Int {
+        (page.quarterReport == nil ? 0 : 1) + page.periodicReports.count + page.filings.count
     }
 
     /// The title (name, origin tag, Pine underline) and under it the ticker and data date.
@@ -235,40 +167,6 @@ struct CompanyPageView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
         #endif
-    }
-
-    private func monthTitle(_ month: FilingMonth, first: Bool) -> String {
-        let title = Formatting.month(
-            month.month, year: month.year, currentYear: page.dataAsOf.year, language: language)
-        return first ? language("최근 공시", "Recent filings") + Copy.dot + title : title
-    }
-
-    private var noticesRow: some View {
-        Button {
-            noticeList = NoticeList()
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(words: Copy.noticesRow(count: page.notices.count, language))
-                        .font(.body)
-                        .foregroundStyle(Theme.ink)
-                    Text(words: Copy.noticeBreakdown(page.noticeCounts, language))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Chevron()
-            }
-            .padding(.vertical, 4)
-            .frame(minHeight: Theme.minTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(Theme.surface)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(language("날짜와 원문 목록을 열어요", "Opens the list of dates and originals"))
     }
 }
 

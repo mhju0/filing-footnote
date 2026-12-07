@@ -27,15 +27,15 @@ final class CoreFlowUITests: XCTestCase {
         // VoiceOver can restore its previous position partway down this company.
         for forward in [false, true] {
             for _ in 0..<70 {
-                if speechTrail.last?.contains("Browse filings") == true { break }
+                if speechTrail.last?.contains("All ") == true { break }
                 let next = try? (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
                 guard let next else { break }
                 speechTrail.append(next)
             }
-            if speechTrail.last?.contains("Browse filings") == true { break }
+            if speechTrail.last?.contains("All ") == true { break }
         }
-        guard speechTrail.last?.contains("Browse filings") == true else {
-            return XCTFail("VoiceOver did not reach Browse filings: \(speechTrail)")
+        guard speechTrail.last?.contains("All ") == true else {
+            return XCTFail("VoiceOver did not reach All filings link: \(speechTrail)")
         }
         app.buttons["browse-filings"].doubleTap()
         let quarter = identified("dart:20261116000111", in: app)
@@ -70,13 +70,13 @@ final class CoreFlowUITests: XCTestCase {
         let apple = identified("company-\(Self.apple)", in: app)
         XCTAssertTrue(samsung.waitForExistence(timeout: 10))
         XCTAssertTrue(samsung.label.hasPrefix("Samsung Electronics"), samsung.label)
-        XCTAssertFalse(samsung.label.contains("005930"))
+        XCTAssertTrue(samsung.label.contains("005930"), samsung.label)
         XCTAssertFalse(apple.exists)
 
         app.buttons["US"].tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5))
         XCTAssertFalse(samsung.exists)
-        XCTAssertFalse(apple.label.contains("AAPL"))
+        XCTAssertTrue(apple.label.contains("AAPL"), apple.label)
 
         let sort = app.buttons["company-sort"]
         XCTAssertEqual(sort.value as? String, "Latest filing")
@@ -110,9 +110,8 @@ final class CoreFlowUITests: XCTestCase {
         field.tap()
         field.typeText("005930")
         XCTAssertTrue(samsung.waitForExistence(timeout: 5))
-        XCTAssertTrue(element("Across both markets", in: app).exists)
+        XCTAssertTrue(element("Companies", in: app).exists)
         XCTAssertFalse(sort.exists)
-        XCTAssertFalse(samsung.label.contains("005930"))
         samsung.tap()
         XCTAssertTrue(app.navigationBars["Samsung Electronics"].waitForExistence(timeout: 5))
     }
@@ -127,7 +126,7 @@ final class CoreFlowUITests: XCTestCase {
         field.typeText("Dividend")
         XCTAssertTrue(identified("search-term-category_dividend", in: app).waitForExistence(timeout: 5))
         XCTAssertFalse(identified("company-search-empty", in: app).exists)
-        XCTAssertFalse(element("Across both markets", in: app).exists)
+        XCTAssertFalse(element("Companies", in: app).exists)
     }
 
     @MainActor func testNoticeReceiptOpensTheMatchingOriginalReference() throws {
@@ -144,19 +143,6 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(element("20261113801115", in: app).exists)
     }
 
-    @MainActor func testLatestNoticeOpensOutsideTheRecentWindow() throws {
-        let fixture = try AuditFixture.edited(for: self, """
-            UPDATE build_meta SET data_as_of = '2030-01-01';
-            UPDATE notices SET filed_on = '2026-12-01' WHERE id = 'dart:20261113801115';
-            """)
-        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en", bundle: fixture)
-        let latest = app.buttons["company-latest"]
-        XCTAssertTrue(latest.waitForExistence(timeout: 5))
-        latest.tap()
-        XCTAssertTrue(app.navigationBars["Notices"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element("20261113801115", in: app).exists)
-    }
-
     /// iPad portrait opens 찾기 with its company list over the detail; choosing a company opens
     /// its page over the newest filing, and choosing a filing closes the columns over it.
     @MainActor func testPortraitOpensWithCompanyList() throws {
@@ -168,11 +154,10 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(samsung.waitForExistence(timeout: 10))
         XCTAssertTrue(samsung.isHittable)
         samsung.tap()
-        let page = identified("company-page", in: app)
+        XCTAssertTrue(identified("company-page", in: app).waitForExistence(timeout: 5))
+        tapRevealed(app.buttons["browse-filings"], in: app)
+        let page = identified("company-filings-page", in: app)
         XCTAssertTrue(page.waitForExistence(timeout: 5))
-        let browse = app.buttons["browse-filings"]
-        XCTAssertTrue(browse.isHittable)
-        browse.tap()
         XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
 
         let annualRow = identified(Self.annual, in: app)
@@ -227,12 +212,11 @@ final class CoreFlowUITests: XCTestCase {
         company.tap()
 
         // An event filing, its sentences and its original.
-        let browse = app.buttons["browse-filings"]
-        XCTAssertTrue(browse.isHittable)
-        browse.tap()
+        tapRevealed(app.buttons["browse-filings"], in: app)
+        XCTAssertTrue(identified("company-filings-page", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
         let filingRow = identified(Self.dividend, in: app)
-        reveal(filingRow, in: app, column: identified("company-page", in: app))
+        reveal(filingRow, in: app, column: identified("company-filings-page", in: app))
         filingRow.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
         let original = app.buttons["open-original"]
@@ -244,7 +228,7 @@ final class CoreFlowUITests: XCTestCase {
 
         // The annual report, then a figure and its earlier years.
         let annualRow = identified(Self.annual, in: app)
-        revealUpward(annualRow, in: app, column: identified("company-page", in: app))
+        revealUpward(annualRow, in: app, column: identified("company-filings-page", in: app))
         annualRow.tap()
         XCTAssertTrue(identified("annual-page", in: app).waitForExistence(timeout: 5))
         let revenue = app.buttons["figure-revenue"]

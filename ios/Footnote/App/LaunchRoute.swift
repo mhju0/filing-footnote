@@ -142,6 +142,7 @@ struct LaunchRoute: Sendable {
         if let company = parts.company { path.append(.company(company)) }
         if let filing = parts.filing, kind == .filing || kind == .quarterfigure { path.append(.filing(filing)) }
         if let company = parts.company, let intent = askIntent { path.append(.answer(company, intent)) }
+        if let company = parts.company, kind == .notices { path.append(.companyFilings(company)) }
         return path + detailPath
     }
 
@@ -182,6 +183,7 @@ struct LaunchRoute: Sendable {
         case "center": (PageScroll.numbers, .top)
         case "bottom": (PageScroll.end, .bottom)
         case "ask": (PageScroll.ask, .center)
+        case "filings": (PageScroll.filings, .top)
         default: nil
         }
         #else
@@ -211,6 +213,7 @@ enum PageScroll {
     static let numbers = "page-numbers"
     static let end = "page-end"
     static let ask = "page-ask"
+    static let filings = "page-filings"
 }
 
 extension View {

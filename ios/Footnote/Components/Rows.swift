@@ -5,6 +5,8 @@ import SwiftUI
 /// detail column.
 enum Route: Hashable {
     case company(String)
+    /// A company's full filing list, grouped by month (D106).
+    case companyFilings(String)
     case filing(String)
     case quarterFigure(String, ReportedMetric)
     /// A company id, a reported metric (`revenue`) and the fiscal year of the report it was
