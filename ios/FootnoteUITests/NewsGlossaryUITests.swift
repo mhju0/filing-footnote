@@ -161,13 +161,14 @@ final class NewsGlossaryUITests: XCTestCase {
         AuditFixture.prepareDevice(for: self)
         let suite = "footnote-reader-tests-" + UUID().uuidString
         let app = try launch("company=\(Self.samsung)", language: "en", readingSuite: suite)
-        let follow = app.buttons["company-follow"]
+        let follow = identified("company-follow", in: app)
         XCTAssertTrue(follow.waitForExistence(timeout: 10))
-        XCTAssertEqual(follow.label, "Follow company")
+        XCTAssertEqual(follow.label, "Add to My companies")
+        XCTAssertEqual(follow.value as? String, "Not added")
         XCTAssertGreaterThan(follow.frame.width, 55)
         XCTAssertLessThan(follow.frame.height, 85)
         follow.tap()
-        XCTAssertEqual(follow.label, "Unfollow company")
+        XCTAssertEqual(follow.value as? String, "Added")
         app.terminate()
 
         let news = try launch("news", language: "en", readingSuite: suite)
@@ -205,10 +206,10 @@ final class NewsGlossaryUITests: XCTestCase {
     @MainActor func testFollowedCompanyIsListedUnderMine() throws {
         let suite = "footnote-reader-tests-" + UUID().uuidString
         let app = try launch("company=\(Self.samsung)", language: "en", readingSuite: suite)
-        let follow = app.buttons["company-follow"]
+        let follow = identified("company-follow", in: app)
         XCTAssertTrue(follow.waitForExistence(timeout: 10))
         follow.tap()
-        XCTAssertEqual(follow.label, "Unfollow company")
+        XCTAssertEqual(follow.value as? String, "Added")
         app.terminate()
         let mine = try launch("mine", language: "en", readingSuite: suite)
         let row = identified("company-\(Self.samsung)", in: mine)

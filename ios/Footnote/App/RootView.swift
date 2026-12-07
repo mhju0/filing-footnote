@@ -67,6 +67,10 @@ struct RouteDestination: View {
             if let page = CompanyPage(store: store, companyID: id) {
                 CompanyPageView(store: store, page: page)
             }
+        case .companyFilings(let id):
+            if let page = CompanyPage(store: store, companyID: id) {
+                CompanyFilingsView(store: store, page: page)
+            }
         case .filing(let id):
             FilingDestination(store: store, labels: labels, filingID: id)
         case .quarterFigure(let filingID, let metric):
@@ -279,7 +283,12 @@ struct SplitShell: View {
 
     /// The company a pushed company page shows.
     static func companyID(in path: [Route]) -> String? {
-        for case .company(let id) in path.reversed() { return id }
+        for route in path.reversed() {
+            switch route {
+            case .company(let id), .companyFilings(let id): return id
+            default: continue
+            }
+        }
         return nil
     }
 

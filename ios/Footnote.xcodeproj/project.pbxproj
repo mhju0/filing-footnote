@@ -30,6 +30,7 @@
 		5703BA49F8A08ABBC03AA945 /* AskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5364F703B43065421232F9 /* AskViews.swift */; };
 		5962467C92C8AB4DEFA7BE43 /* FilingPagesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25183A23F01D3B2D30CA923 /* FilingPagesUITests.swift */; };
 		5CF728439C83D42D509D1871 /* WalkthroughUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25277992F37EB499CCB294CB /* WalkthroughUITests.swift */; };
+		5FF0B8AC0ECBF8CD35FFFD0A /* CompanyFilingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1C24B3FD31A34B1F429991 /* CompanyFilingsView.swift */; };
 		65603A66B51C890443BF4D11 /* FootnoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEB9F0F6A890E7BA9ADA8CB /* FootnoteTests.swift */; };
 		6F81BFCC91DCE5F89E6F3223 /* CompareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ADD23E58B0C1A1F660CFEA5 /* CompareTests.swift */; };
 		7043A98ED52874F41EE22664 /* Copy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49ED7013F79313CBCC67F084 /* Copy.swift */; };
@@ -147,6 +148,7 @@
 		DC289A12582A8B34DF6AD1CD /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DD018E5AFB38AC963AC69264 /* QuarterReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuarterReportView.swift; sourceTree = "<group>"; };
 		DD6276A0350C80D1FB466847 /* glossary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = glossary.json; path = ../contracts/glossary.json; sourceTree = "<group>"; };
+		DF1C24B3FD31A34B1F429991 /* CompanyFilingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyFilingsView.swift; sourceTree = "<group>"; };
 		F2BE5D1D3401BA171B90ECB1 /* AccessibilityLabelsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityLabelsUITests.swift; sourceTree = "<group>"; };
 		F3BC53A364995EEBA70750C3 /* CompanyCompare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyCompare.swift; sourceTree = "<group>"; };
 		F3EEEDE3C8248C6812127F6B /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
@@ -279,6 +281,7 @@
 				6B5364F703B43065421232F9 /* AskViews.swift */,
 				83D0E13ABF3BD2C1B509E51D /* CompaniesView.swift */,
 				F3BC53A364995EEBA70750C3 /* CompanyCompare.swift */,
+				DF1C24B3FD31A34B1F429991 /* CompanyFilingsView.swift */,
 				1451043C5F97E78360D49B1A /* CompanyPageView.swift */,
 				0AB4DEC26CD67CDABF505B64 /* CompanySummaryCard.swift */,
 				03173DCF226C21F70DD7DD42 /* FigureScreens.swift */,
@@ -546,6 +549,7 @@
 				E148A9BF946DEB2D444F01AE /* CardCopy.swift in Sources */,
 				7F5D19558056B19C0D92F257 /* CompaniesView.swift in Sources */,
 				7743B85CF8598A5146EDB016 /* CompanyCompare.swift in Sources */,
+				5FF0B8AC0ECBF8CD35FFFD0A /* CompanyFilingsView.swift in Sources */,
 				856E929B508D21E78AD3CADF /* CompanyName.swift in Sources */,
 				38E071F6C439E5A6631C71EF /* CompanyPageView.swift in Sources */,
 				F20BD55EC6EF1C4D5930EEB8 /* CompanySummaryCard.swift in Sources */,

@@ -6,7 +6,7 @@ import Foundation
 /// around them.
 enum AskCopy {
     static func sectionTitle(_ language: Language) -> String {
-        language("이 기업에 물어보기", "Ask about this company")
+        language("질문", "Questions")
     }
 
     static func sectionNote(_ language: Language) -> String {
