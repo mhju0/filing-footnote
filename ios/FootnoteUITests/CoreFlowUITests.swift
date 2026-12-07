@@ -2,8 +2,8 @@ import XCTest
 
 /// Roadmap Q1: the core flow end to end by taps alone, on iPhone (tabs) and iPad (split
 /// view), in Korean then English: company → filing and its original → the annual report →
-/// figure and earlier years → compare with last year and its calculation → compare with
-/// another company (refused, then the margin with its caveat) and its calculation → the
+/// figure and earlier years → compare with
+/// another company (refused, then the margin with its caveat) → the
 /// glossary → switch the language. Runs on the glossary copy of the FootnoteKit fixture.
 final class CoreFlowUITests: XCTestCase {
     private static let samsung = "dart:00126380"
@@ -60,7 +60,7 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
 
-    @MainActor func testCompanyMarketAndSortControls() throws {
+    @MainActor func testCompanyMarketControlAndSearch() throws {
         // Landscape on iPad, like every other test here: the search field's dismiss button
         // differs in the portrait overlay, and the orientation was whatever the test before left.
         AuditFixture.prepareDevice(for: self)
@@ -78,17 +78,6 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(samsung.exists)
         XCTAssertTrue(apple.label.contains("AAPL"), apple.label)
 
-        let sort = app.buttons["company-sort"]
-        XCTAssertEqual(sort.value as? String, "Latest filing")
-        sort.tap()
-        app.buttons["Market cap"].tap()
-        XCTAssertTrue(element("Market cap ranking as of", in: app).waitForExistence(timeout: 5))
-        sort.tap()
-        app.buttons["Company name"].tap()
-        XCTAssertFalse(element("Market cap ranking as of", in: app).exists)
-        XCTAssertTrue(apple.exists)
-        XCTAssertEqual(sort.value as? String, "Company name")
-
         // The system search field (owner pick 2026-11-26); its clear button is the system's.
         let field = app.searchFields.firstMatch
         let clear = field.buttons.firstMatch
@@ -97,21 +86,10 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(identified("company-search-empty", in: app).waitForExistence(timeout: 5))
         clear.tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5))
-        // On iPhone, while the field has focus the system hides the bar's toolbar items. Its
-        // dismiss button (Cancel before iOS 26, Close after, in the device language) ends the
-        // search and brings the sort menu back with its choice kept. The iPad sidebar's field
-        // has no dismiss button and keeps the menu in its bar once the query is empty.
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소", "Close", "닫기"])).firstMatch.tap()
-        }
-        XCTAssertTrue(sort.waitForExistence(timeout: 5))
-        XCTAssertEqual(sort.value as? String, "Company name")
-
         field.tap()
         field.typeText("005930")
         XCTAssertTrue(samsung.waitForExistence(timeout: 5))
         XCTAssertTrue(element("Companies", in: app).exists)
-        XCTAssertFalse(sort.exists)
         samsung.tap()
         XCTAssertTrue(app.navigationBars["Samsung Electronics"].waitForExistence(timeout: 5))
     }
@@ -240,16 +218,6 @@ final class CoreFlowUITests: XCTestCase {
         reveal(prior, in: app)
         XCTAssertTrue(prior.exists)
 
-        // Compare with last year and its calculation.
-        tapRevealed(app.buttons["compare-last-year"], in: app)
-        XCTAssertTrue(identified("year-compare-page", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(identified("year-change", in: app).label.contains(ko ? "증가" : "increased"))
-        tapRevealed(app.buttons["see-calculation"], in: app)
-        XCTAssertTrue(identified("calculation-page", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(identified("equation", in: app).exists)
-        goBack(from: "calculation-page", in: app)
-        goBack(from: "year-compare-page", in: app)
-
         // Compare with another company: growth is refused (Apple has one year in the
         // fixture), the margin is possible instead and carries the caveat.
         tapRevealed(app.buttons["compare-company"], in: app)
@@ -261,9 +229,8 @@ final class CoreFlowUITests: XCTestCase {
         let caveat = identified("caveat", in: app)
         reveal(caveat, in: app)
         XCTAssertTrue(caveat.label.contains("K-IFRS, US GAAP"), caveat.label)
-        tapRevealed(app.buttons["see-calculation"], in: app)
-        XCTAssertTrue(identified("calculation-page", in: app).waitForExistence(timeout: 5))
-        goBack(from: "calculation-page", in: app)
+        // The margin has no calculation screen.
+        XCTAssertFalse(app.buttons["see-calculation"].exists)
         goBack(from: "company-compare-page", in: app)
 
         // The glossary entry for the figure.

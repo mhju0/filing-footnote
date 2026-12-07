@@ -6,8 +6,7 @@ import XCTest
 /// for the viewer and needs the git-ignored bundle. `ios/scripts/walkthrough.sh` records it.
 ///
 /// Korean first, from a fresh install: Samsung Electronics → a buyback filing and its
-/// summary → the annual report → revenue and its earlier years → compare with last year and
-/// the calculation → compare with Apple (an amount comparison is refused, then growth with
+/// summary → the annual report → revenue and its earlier years → compare with Apple (an amount comparison is refused, then growth with
 /// its caveat) → the quarter report → one tap to English.
 final class WalkthroughUITests: XCTestCase {
     private static let samsung = "dart:00126380"
@@ -59,16 +58,6 @@ final class WalkthroughUITests: XCTestCase {
         hold(3)
         app.swipeUp()
         hold(2)
-
-        // Compare with last year, and how it was calculated.
-        tapRevealed(app.buttons["compare-last-year"], in: app)
-        XCTAssertTrue(identified("year-compare-page", in: app).waitForExistence(timeout: 5))
-        hold(3)
-        tapRevealed(app.buttons["see-calculation"], in: app)
-        XCTAssertTrue(identified("calculation-page", in: app).waitForExistence(timeout: 5))
-        hold(4)
-        goBack(from: "calculation-page", in: app)
-        goBack(from: "year-compare-page", in: app)
 
         // Compare with Apple: nothing is compared until a rate is chosen; amounts never are.
         tapRevealed(app.buttons["compare-company"], in: app)

@@ -277,13 +277,7 @@ public struct CompanyComparePage: Sendable {
                     priorSource: input.sources[input.figures[0].filingID],
                     currentSource: input.sources[input.figures[1].filingID]))
             case .operatingMargin:
-                guard input.figures.count == 2,
-                      case .result(let result) = Calculator.operatingMargin(
-                        metric: DerivedMetric.operatingMargin.rawValue, facts: input.figures.map(\.fact))
-                else { return nil }
-                return .margin(MarginCalculation(
-                    company: input.company, result: result, revenue: input.figures[0],
-                    operatingIncome: input.figures[1], source: input.sources[input.figures[0].filingID]))
+                return nil
             case .absoluteAmount:
                 return nil
             }
@@ -400,23 +394,12 @@ extension Comparison {
     }
 }
 
-/// One company's operating margin with its two inputs.
-public struct MarginCalculation: Sendable, Hashable {
-    public let company: Company
-    public let result: OperatingMargin
-    public let revenue: Figure
-    public let operatingIncome: Figure
-    public let source: Filing?
-}
-
 public enum CompanyCalculation: Sendable, Hashable {
     case growth(YearCalculation)
-    case margin(MarginCalculation)
 
     public var company: Company {
         switch self {
         case .growth(let calculation): calculation.company
-        case .margin(let calculation): calculation.company
         }
     }
 }

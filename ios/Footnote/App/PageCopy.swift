@@ -249,7 +249,6 @@ enum PageCopy {
     static func moreInGlossary(_ language: Language) -> String { language("용어 풀이 더 보기", "More in the glossary") }
     static func earlierYears(_ language: Language) -> String { language("연도별", "By year") }
     static func calculation(_ language: Language) -> String { language("계산", "Calculation") }
-    static func compareLastYear(_ language: Language) -> String { language("작년과 비교", "Compare with last year") }
     static func compareCompany(_ language: Language) -> String {
         language("다른 회사와 비교", "Compare with another company")
     }
@@ -310,31 +309,11 @@ enum PageCopy {
 
     // MARK: - Compare with last year (board 6)
 
-    /// `삼성전자 · 매출 · 연결 기준`.
-    static func compareContext(_ company: Company, metric: String?, basis: String?, _ language: Language) -> String {
-        var parts = [Titles.name(of: company, language: language)]
-        if let metric { parts.append(metric) }
-        if let basis = basisName(basis, language) { parts.append(basis) }
-        return parts.joined(separator: Copy.dot)
-    }
-
-    /// The direction word under the rate: `작년보다 늘었어요` / `Up from last year`.
-    static func direction(_ percent: Decimal, _ language: Language) -> String {
-        let rounded = DecimalText.roundHalfUp(percent, scale: 2)
-        if rounded > 0 { return language("작년보다 늘었어요", "Up from last year") }
-        if rounded < 0 { return language("작년보다 줄었어요", "Down from last year") }
-        return language("작년과 같아요", "Same as last year")
-    }
-
     /// The rate alone with its sign, as a calculation's result: `+16.20%`, `−19.47%`,
     /// `0.00%`. Elsewhere a change shows its glyph (`Formatting.percentWithGlyph`).
     static func signedPercent(_ percent: Decimal) -> String {
         let rounded = DecimalText.roundHalfUp(percent, scale: 2)
         return (rounded > 0 ? "+" : "") + Formatting.percent(rounded)
-    }
-
-    static func checksPassed(_ language: Language) -> String {
-        language("같은 조건인지 6가지를 확인했어요", "Six checks passed")
     }
 
     static func seeCalculation(_ language: Language) -> String { language("계산 보기", "See the calculation") }
@@ -346,11 +325,6 @@ enum PageCopy {
     /// D88: the growth formula, written out.
     static func growthFormula(_ language: Language) -> String {
         language("(올해 − 작년) ÷ 작년 × 100", "(this year − last year) ÷ last year × 100")
-    }
-
-    /// D88: the margin formula, written out for the calculation.
-    static func marginFormulaWritten(_ language: Language) -> String {
-        language("영업이익 ÷ 매출 × 100", "operating income ÷ revenue × 100")
     }
 
     /// D88.
@@ -398,12 +372,6 @@ enum PageCopy {
         case .consecutiveYears: language("이어지는 두 해, 같은 길이", "Consecutive years, same length")
         case .positiveBaseline: language("작년 숫자가 0보다 커요", "Last year is above zero")
         }
-    }
-
-    /// D88: the margin's own checks.
-    static func samePeriod(_ language: Language) -> String { language("같은 기간", "Same period") }
-    static func revenueAboveZero(_ language: Language) -> String {
-        language("매출이 0보다 커요", "Revenue is above zero")
     }
 
     static func checkValue(_ check: CalculationCheck, _ language: Language) -> String {
@@ -469,10 +437,6 @@ enum PageCopy {
     static func growthEquation(_ change: YearOverYear) -> String {
         let (current, prior) = (Formatting.number(change.currentValue), Formatting.number(change.priorValue))
         return "(\(current) \(Formatting.minus) \(prior)) ÷ \(prior) × 100"
-    }
-
-    static func marginEquation(_ margin: OperatingMargin) -> String {
-        "\(Formatting.number(margin.operatingIncome)) ÷ \(Formatting.number(margin.revenue)) × 100"
     }
 
     // MARK: - Company picker (board 7A)

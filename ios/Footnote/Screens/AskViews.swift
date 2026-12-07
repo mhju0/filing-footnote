@@ -23,8 +23,6 @@ struct AskSection: View {
     @Environment(\.filingSelection) private var selection
     @Environment(\.questionRouter) private var router
     let companyID: String
-    /// t3, shown on the first question (D104).
-    var tip: AskTip?
 
     var body: some View {
         Section {
@@ -59,14 +57,12 @@ struct AskSection: View {
                     open(intent)
                 }
                 .accessibilityIdentifier("ask-\(intent.rawValue)")
-                .footnoteTip(intent == QuestionIntent.offered.first ? tip : nil)
             }
         }
     }
 
     /// Opens a question's answer, from its button or from a typed question.
     private func open(_ intent: QuestionIntent) {
-        AskTip().invalidate(reason: .actionPerformed)
         if let selection {
             selection.wrappedValue = AskSelection.id(intent)
         } else {

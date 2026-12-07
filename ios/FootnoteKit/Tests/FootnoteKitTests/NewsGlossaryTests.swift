@@ -52,20 +52,9 @@ struct NewsFeedTests {
         #expect(feed.isCapped)
         // The newest thirty: the cut falls inside August 21.
         #expect(feed.filings.last?.filedOn == Support.date("2026-08-21"))
-        // A type can match eligible filings beyond the all-filings cap.
+        // Filings past the cap are still in `allFilings`.
         #expect(!feed.filings.contains { $0.category == .meeting })
-        #expect(feed.availableCategories.contains(.meeting))
-        let leadership = feed.filtered(to: .leadership)
-        #expect(leadership.days.map(\.id) == ["2026-09-01", "2026-01-02", "2025-12-05"])
-        #expect(leadership.filings.allSatisfy { $0.category == .leadership })
-        #expect(!leadership.isCapped)
-        #expect(feed.filtered(to: .annual).isEmpty)
-        let followed = feed.followedCompanies(["sec:0000320193"])
-        #expect(followed.filings == feed.allFilings.filter { $0.companyID == "sec:0000320193" })
-        #expect(!followed.isCapped)
-        #expect(!followed.filtered(to: .meeting).isEmpty)
-        #expect(feed.followedCompanies([]).isEmpty)
-        #expect(feed.followedCompanies(["missing-company"]).isEmpty)
+        #expect(feed.allFilings.contains { $0.category == .meeting })
     }
 
     @Test func emptyWhenNoFilingIsInTheWindow() throws {

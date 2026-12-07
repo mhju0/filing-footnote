@@ -38,26 +38,6 @@ struct CompanySummaryCard: View {
     @Environment(\.filingSelection) private var selection
     let summary: CompanySummary
     let companyID: String
-    /// t2 (D104), on the year's figure when the card links it.
-    var tip: FigureSourceTip?
-
-    /// Above the figure on iPhone and iPad. On the Mac a popover above it covered the
-    /// company's name, so it opens beside the figure, over the detail column.
-    #if os(macOS)
-    private static let tipAnchor: PopoverAttachmentAnchor? = .rect(.bounds)
-    private static let tipEdge: Edge = .trailing
-    #else
-    private static let tipAnchor: PopoverAttachmentAnchor? = nil
-    private static let tipEdge: Edge = .top
-    #endif
-
-    /// True when the card shows the year's figure as a link to its figure screen, where t2
-    /// goes.
-    static func linksYear(_ summary: CompanySummary, companyID: String) -> Bool {
-        guard case .figures(let figures) = summary.year, figures.rows.first?.current != nil,
-              case .year = figures.span else { return false }
-        return SummarySelection.year.route(summary, companyID: companyID) != nil
-    }
 
     var body: some View {
         Section {
@@ -73,10 +53,8 @@ struct CompanySummaryCard: View {
         switch summary.year {
         case .figures(let figures):
             if let row = figures.rows.first, row.current != nil, case .year = figures.span {
-                // The tip goes on the label, as on the report rows (CompanyPageView).
                 link(.year) {
                     YearHero(figures: figures, row: row)
-                        .footnoteTip(tip, anchor: Self.tipAnchor, arrowEdge: Self.tipEdge)
                 }
                 .accessibilityIdentifier("summary-year")
             } else if let statement = figures.statement {

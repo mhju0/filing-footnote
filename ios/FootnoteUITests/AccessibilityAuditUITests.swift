@@ -29,13 +29,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         let route: String?
         var swipes = 2
         var arguments: [String] = []
-        var guidePage: Int?
+        var showsWelcome = false
         var readyButton: String?
         var readyRow: String?
 
         @MainActor func launch(language: String, size: String? = nil, bundle: String) -> XCUIApplication {
             AuditFixture.launch(route, language: language, size: size, bundle: bundle,
-                                arguments: arguments, guidePage: guidePage)
+                                arguments: arguments, showsWelcome: showsWelcome)
         }
 
         @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
@@ -70,8 +70,6 @@ final class AccessibilityAuditUITests: XCTestCase {
                readyRow: "quarter-figure-change"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
         Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
-        Screen(name: "year-compare", route: "yearcompare=\(samsung)|revenue|2025"),
-        Screen(name: "year-calculation", route: "yearcalc=\(samsung)|revenue|2025", swipes: 3),
         Screen(name: "picker", route: "picker=\(samsung)|revenue|2025"),
         Screen(name: "company-compare", route: "compare=\(samsung)|\(apple)|revenue|operating_margin|2025"),
         Screen(name: "company-calculation", route: "companycalc=\(samsung)|\(apple)|revenue|operating_margin|2025",
@@ -79,12 +77,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "refusal-missing-period", route: "compare=\(samsung)|\(apple)|revenue|growth_rate|2025"),
         Screen(name: "refusal-ambiguous", route: "compare=\(samsung)|\(apple)|revenue|none|2025"),
         Screen(name: "refusal-currency", route: "compare=\(samsung)|\(apple)|revenue|absolute_amount|2025"),
-        Screen(name: "refusal-year", route: "yearcompare=\(apple)|revenue|2025"),
         Screen(name: "news", route: "news"),
         Screen(name: "glossary", route: "glossary"),
         Screen(name: "glossary-entry", route: "glossary=metric_revenue"),
-        // D137: the first-visit welcome page replaces the two guide pages.
-        Screen(name: "welcome", route: nil, swipes: 1, guidePage: 1, readyButton: "welcome-start"),
+        // D137: the first-visit welcome page.
+        Screen(name: "welcome", route: nil, swipes: 1, showsWelcome: true, readyButton: "welcome-start"),
         Screen(name: "about", route: "about", swipes: 16, readyButton: "about-close"),
         Screen(name: "about-bottom", route: "about", swipes: 0,
                arguments: ["-FootnoteScroll", "bottom"], readyButton: "guide-reopen",
@@ -175,13 +172,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         let textProbes: [Probe] = [
             (figure, { $0.staticTexts["연도별"] }),
             (figure, { $0.staticTexts["회사가 사업으로 벌어들인 돈이에요."] }),
-            (figure, { $0.buttons["compare-last-year"] }),
             (company, { $0.descendants(matching: .any)[Self.dividend].firstMatch }),
-            (company, { $0.staticTexts["정기 보고서"] }),
+            (company, { $0.staticTexts["최근 공시"] }),
             (about, { $0.staticTexts["Footnote"] }),
             (about, { textStartingWith("한국과", in: $0) }),
         ]
         let controlProbes: [Probe] = [
+            (figure, { $0.buttons["compare-company"] }),
             (welcome, { $0.buttons["welcome-start"] }),
             (aboutBottom, { $0.buttons["guide-reopen"] }),
         ]
@@ -259,12 +256,6 @@ final class AccessibilityAuditUITests: XCTestCase {
         let lastRefusal = "refusal_incompatible_comparison"
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
         let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
-        let guideScroll = try screen.guidePage.map { try self.guideScroll(in: app, page: $0, language: language) }
-        let guideTail = screen.guidePage.map { page in
-            if language == "ko" { return page == 1 ? "읽을 수 있어요" : "조언을 하지 않아요" }
-            return page == 1 ? "readable offline" : "investment advice"
-        }
-        var foundGuideTail = false
 
         func auditPass(_ pass: Int) throws {
             waitForStillScreen(app)
@@ -277,21 +268,14 @@ final class AccessibilityAuditUITests: XCTestCase {
                 XCTAssertTrue(label.contains(expected.plain), "\(config): explanation for \(key): \(label)")
                 return false
             }
-            if let guideScroll, let guideTail {
-                foundGuideTail = try textIsVisible(guideTail, language: language, in: app, frame: guideScroll.frame)
-            }
             try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
         }
         sleep(1)
         try auditPass(0)
-        let swipes = guideScroll == nil ? screen.swipes : 5
-        for pass in 1..<(swipes + 1) {
+        for pass in 1..<(screen.swipes + 1) {
             if isAboutTop && unseenRefusals.isEmpty { break }
-            if let guideScroll {
-                if foundGuideTail { break }
-                dragUp(in: guideScroll)
-            } else if isAboutTop {
+            if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
             } else {
                 app.swipeUp()
@@ -301,9 +285,6 @@ final class AccessibilityAuditUITests: XCTestCase {
             try auditPass(pass)
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
-        if let guideTail {
-            XCTAssertTrue(foundGuideTail, "\(config): missing the end of the guide copy: \(guideTail)")
-        }
     }
 
     @MainActor private func dragUp(in viewport: XCUIElement) {
@@ -312,18 +293,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
-    @MainActor private func guideScroll(in app: XCUIApplication, page: Int, language: String) throws -> XCUIElement {
-        let predicate = page == 1
-            ? NSPredicate(format: "identifier == %@", "guide-scope")
-            : NSPredicate(format: "label BEGINSWITH %@", language == "ko" ? "모든" : "Figures come")
-        let tail = app.staticTexts.matching(predicate).firstMatch
-        XCTAssertTrue(tail.waitForExistence(timeout: 10))
-        return try XCTUnwrap(app.scrollViews.containing(predicate).allElementsBoundByIndex.min {
-            $0.frame.height < $1.frame.height
-        }, "Guide page \(page) text scroll view")
-    }
-
-    /// The accessibility frames stay at their initial positions as the guide scrolls.
+    /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                           frame: CGRect) throws -> Bool {
         let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
@@ -440,19 +410,13 @@ final class AccessibilityAuditUITests: XCTestCase {
                                    usesLegacyFilters: Bool, usesTypedQuestionTopEdgeFilter: Bool) -> Bool {
         let where_ = "\(config) #\(pass): \(issue.auditType.name) · \(issue.compactDescription) · "
             + "id=\(element?.identifier ?? "-") label=\(element?.label ?? "-") type=\(element?.elementType.rawValue ?? 0)"
-        // The company preview and the About scroll edge can produce findings without
-        // an element. Keep the viewport for visual review alongside the growth checks.
-        let showsCompanyPreview = config.hasPrefix("guide-page-1 ") && !config.hasSuffix(" AX")
+        // The About scroll edge can produce findings without an element. Keep the viewport
+        // for visual review alongside the growth checks.
         let aboutScrolled = config.hasPrefix("about ") && pass > 0
         let aboutBottom = config.hasPrefix("about-bottom ")
-        let unlocatedClipping = issue.auditType == .textClipped && (showsCompanyPreview || aboutScrolled || aboutBottom)
+        let unlocatedClipping = issue.auditType == .textClipped && (aboutScrolled || aboutBottom)
         let unlocatedGrowth = issue.auditType == .dynamicType && (config.hasPrefix("about ") || aboutBottom)
-        // The muted caption meets contrast in the scaled preview. The operating-profit
-        // label and value sit below its crop in the bundled fixture.
-        let koreanCompanyPreview = config == "guide-page-1 ko" || config == "guide-page-1 ko dark"
-        let previewContrast = koreanCompanyPreview && issue.auditType == .contrast
-            && ["최근 실적", "영업이익", "12조 1,661억원"].contains(element?.label ?? "")
-        if (element == nil && (unlocatedClipping || unlocatedGrowth)) || previewContrast {
+        if element == nil && (unlocatedClipping || unlocatedGrowth) {
             let viewport = "\(config) #\(pass), attempt \(attempt)"
             if attachedClippingViewports.insert(viewport).inserted {
                 let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -654,14 +618,14 @@ enum AuditFixture {
 
     @MainActor static func launch(
         _ route: String?, language: String?, size: String? = nil, bundle: String, arguments extra: [String] = [],
-        guidePage: Int? = nil
+        showsWelcome: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
         // `-language` pins the stored language for the whole run (the argument domain wins
         // over what the app saves), so a launch that tests the switch passes nil.
         var arguments = ["-FootnoteBundle", bundle]
-        if let guidePage {
-            arguments += ["-FootnoteResetGuide", "-FootnoteGuidePage", String(guidePage)]
+        if showsWelcome {
+            arguments.append("-FootnoteResetGuide")
         } else {
             arguments.append("-FootnoteSkipGuideAndTips")
         }

@@ -45,9 +45,8 @@ final class QuarterReportUITests: XCTestCase {
         let row = identified(Self.samsungQuarter, in: app)
         reveal(row, in: app)
         XCTAssertTrue(row.exists)
-        // Board 14: the title, then revenue against the same quarter a year earlier.
-        XCTAssertTrue(row.label.hasPrefix("2026년 3분기 보고서"), row.label)
-        XCTAssertTrue(row.label.contains("전년보다 8.80퍼센트 증가"), row.label)
+        // The filing row names the kind, the date and the title (D137).
+        XCTAssertTrue(row.label.contains("2026년 3분기 보고서"), row.label)
         row.tap()
 
         XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
