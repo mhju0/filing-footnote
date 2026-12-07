@@ -200,7 +200,7 @@ struct PhoneTabs: View {
             }
             Tab(language("공시", "Filings"), systemImage: "doc.text", value: TabID.filings) {
                 NavigationStack(path: $filingsPath) {
-                    NewsView(store: store)
+                    FilingsView(store: store)
                         .navigationDestination(for: Route.self) {
                             RouteDestination(store: store, labels: labels, route: $0)
                         }
@@ -467,7 +467,7 @@ struct SplitShell: View {
         case .mine:
             MyCompaniesView(store: store, openFind: { sidebar = .find })
         case .filings:
-            NewsView(store: store, updateDetail: { filingID = $0 },
+            FilingsView(store: store, updateDetail: { filingID = $0 },
                      initialFilingID: LaunchRoute.current?.tab == .filings ? LaunchRoute.current?.filingID : nil)
         case .find:
             FindView(store: store, open: open)
