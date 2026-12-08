@@ -454,6 +454,25 @@ struct LaunchRouteTests {
         #expect(find.sidebarItem == .find)
     }
 
+    /// The split view puts the filing, answer and figure in the detail column, so its content
+    /// column holds only the company page (or its notices); the iPad drew them twice before.
+    @Test func splitContentColumnHoldsOnlyTheCompany() throws {
+        let company = Route.company("dart:00126380")
+        let filing = try #require(LaunchRoute(argument: "filing=dart:00126380|dart:20260821000616"))
+        #expect(filing.splitFindPath == [company])
+        #expect(filing.filingID == "dart:20260821000616")
+        let figure = try #require(LaunchRoute(argument: "figure=dart:00126380|revenue|2025"))
+        #expect(figure.splitFindPath == [company])
+        #expect(figure.detailPath == [.figure("dart:00126380", "revenue", 2025)])
+        let ask = try #require(LaunchRoute(argument: "ask=dart:00126380|recent_trend"))
+        #expect(ask.splitFindPath == [company])
+        let notices = try #require(LaunchRoute(argument: "notices=dart:00126380"))
+        #expect(notices.splitFindPath == [company, .companyFilings("dart:00126380")])
+        let glossary = try #require(LaunchRoute(argument: "glossary=metric_revenue"))
+        #expect(glossary.splitFindPath == [.glossary("metric_revenue")])
+        #expect(try #require(LaunchRoute(argument: "find")).splitFindPath.isEmpty)
+    }
+
     @Test func unknownKindIsIgnored() {
         #expect(LaunchRoute(argument: "settings") == nil)
     }
