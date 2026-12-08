@@ -53,11 +53,7 @@ final class NewsGlossaryUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
+        app.reveal(element)
     }
 
     /// 공시: newest first under day headings with the weekday; inside a day, a company's
@@ -241,10 +237,23 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertFalse(definition.exists)
         XCTAssertGreaterThanOrEqual(margin.frame.height, 44)
         margin.tap()
+        guard !isPad else {
+            XCTAssertTrue(detailShows("Formal term: Operating income divided by revenue", in: app))
+            return
+        }
         XCTAssertTrue(definition.waitForExistence(timeout: 5))
         XCTAssertTrue(definition.label.contains("Formal term: Operating income divided by revenue"), definition.label)
         margin.tap()
         XCTAssertTrue(definition.waitForNonExistence(timeout: 5))
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// On the iPad a tapped term opens in the detail column instead of under its row.
+    @MainActor private func detailShows(_ text: String, in app: XCUIApplication) -> Bool {
+        identified("glossary-detail", in: app).staticTexts
+            .matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+            .waitForExistence(timeout: 5)
     }
 
     @MainActor func testGlossarySearchMatchesOtherLanguageAndClears() throws {
@@ -265,7 +274,11 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertEqual(dividend.label, "배당")
         XCTAssertFalse(identified("glossary-metric_revenue", in: app).exists)
         dividend.tap()
-        XCTAssertTrue(identified("glossary-definition-category_dividend", in: app).waitForExistence(timeout: 5))
+        if isPad {
+            XCTAssertTrue(identified("glossary-detail", in: app).staticTexts["배당"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(identified("glossary-definition-category_dividend", in: app).waitForExistence(timeout: 5))
+        }
     }
 
     /// The figure screen's "용어 풀이 더 보기" opens the glossary at the metric's entry.

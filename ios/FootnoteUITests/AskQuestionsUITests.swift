@@ -26,12 +26,8 @@ final class AskQuestionsUITests: XCTestCase {
         app.descendants(matching: .any)[id].firstMatch
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
+        app.reveal(element, column: column)
     }
 
     @MainActor func testQuestionOpensItsAnswerAndTheSourceFiling() throws {
@@ -148,7 +144,7 @@ final class AskQuestionsUITests: XCTestCase {
         let app = try launch("company=\(Self.samsung)", language: "ko",
                              arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask"])
         let field = identified("typed-question", in: app)
-        reveal(field, in: app)
+        reveal(field, in: app, column: identified("company-page", in: app))
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         let submit = identified("typed-submit", in: app)
         XCTAssertFalse(submit.isEnabled, "nothing to ask yet")

@@ -30,12 +30,9 @@ final class QuarterReportUITests: XCTestCase {
             .firstMatch
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication,
+                                   column: XCUIElement? = nil, up: Bool = true) {
+        app.reveal(element, column: column, up: up)
     }
 
     @MainActor func testCompanyRowOpensTheQuarterReportAndAFigure() throws {
@@ -43,7 +40,7 @@ final class QuarterReportUITests: XCTestCase {
         XCTAssertTrue(identified("summary-quarter", in: app).waitForExistence(timeout: 10))
         // The summary card and the questions come first (D106); the report row is below them.
         let row = identified(Self.samsungQuarter, in: app)
-        reveal(row, in: app)
+        reveal(row, in: app, column: identified("company-page", in: app))
         XCTAssertTrue(row.exists)
         // The filing row names the kind, the date and the title (D137).
         XCTAssertTrue(row.label.contains("2026년 3분기 보고서"), row.label)
@@ -60,14 +57,17 @@ final class QuarterReportUITests: XCTestCase {
         XCTAssertTrue(operating.label.contains("작년 숫자가 0 이하라 증가율을 계산하지 않아요"), operating.label)
         XCTAssertTrue(identified("quarter-net_income_attributable", in: app).exists)
 
+        let page = identified("quarter-page", in: app)
         let preliminary = identified(Self.preliminary, in: app)
-        reveal(preliminary, in: app)
+        reveal(preliminary, in: app, column: page)
         XCTAssertTrue(preliminary.label.contains("이 보고서보다 먼저 냈어요"), preliminary.label)
-        XCTAssertTrue(identified("investor-event", in: app).exists)
+        let event = identified("investor-event", in: app)
+        reveal(event, in: app, column: page)
+        XCTAssertTrue(event.exists)
 
         // The detail keeps the quarter’s figure and comparison.
         let figure = identified("quarter-revenue", in: app)
-        if !figure.isHittable { app.swipeDown() }
+        reveal(figure, in: app, column: page, up: false)
         let revenueLabel = figure.label
         figure.tap()
         XCTAssertTrue(identified("quarter-figure-page", in: app).waitForExistence(timeout: 5))

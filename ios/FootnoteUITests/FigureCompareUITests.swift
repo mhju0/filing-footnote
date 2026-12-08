@@ -27,11 +27,7 @@ final class FigureCompareUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
+        app.reveal(element)
     }
 
     /// Annual page → figure and its earlier years.
