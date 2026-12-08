@@ -305,8 +305,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                           frame: CGRect) throws -> Bool {
-        let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
         let window = app.frame
+        let pixels = try XCTUnwrap(Self.upright(app.screenshot().image.cgImage, window: window))
         let region = frame.intersection(window)
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
@@ -352,9 +352,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         // (a strip at the top or bottom) count, or every element would pass as "under a bar".
         let bars = allBars.filter { $0.height < window.height / 4 }
         // The iPad split view: the sidebar floats over the content column (its bar starts at the
-        // leading edge and is narrower than a third of the window).
-        let sidebar = bars.first { $0.minX == 0 && $0.width < window.width / 3 }
-            .map { CGRect(x: 0, y: 0, width: $0.width, height: window.height) }
+        // leading edge and is narrower than a third of the window). On iPadOS 27 the sidebar
+        // floats inset from the edge: its bar is (10, 32, 280, 54) in a 1210-point window.
+        let sidebar = bars.first { $0.minX <= 16 && $0.width < window.width / 3 }
+            .map { CGRect(x: 0, y: 0, width: $0.maxX, height: window.height) }
         // The quarter report's investor event row (I11), for the `bottom-edge` filter.
         let investorRow = app.descendants(matching: .any)["investor-event"].firstMatch
         let investorEvent = investorRow.exists ? investorRow.frame : nil
@@ -390,6 +391,15 @@ final class AccessibilityAuditUITests: XCTestCase {
                             print("AUDIT-OCR|\(config) full company heading: \(name)")
                             return true
                         }
+                    }
+                    // The welcome sheet on the iPad at Accessibility XL: rows scrolled below the
+                    // pinned Just look around button are below the sheet's bottom edge and not
+                    // drawn (iPad audit shot welcome-en-AX-1: `Apple`, `AAPL`, `US · SEC` over the
+                    // dimmed backdrop). They are audited at the iPhone sizes and after the swipe.
+                    if issue.auditType == .contrast, config.hasPrefix("welcome "), app.frame.width > 700,
+                       let element, element.frame.minY >= app.buttons["welcome-start"].frame.minY {
+                        if self.recording { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
+                        return true
                     }
                     // iOS 27 warns that these "may be clipped at larger Dynamic Type sizes". Each
                     // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
@@ -468,6 +478,27 @@ final class AccessibilityAuditUITests: XCTestCase {
             if self.recording { print("FILTERED|bottom-band \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
         }
+        // The welcome and About pages are sheets on the iPad, over the dimmed split view, whose
+        // text the sheet hides from VoiceOver as it should (`Choose a filing to see it here`
+        // behind the welcome sheet, iPad audit shot welcome-en-AX-0, 2026-12-08). The audit
+        // reports that text as "Potentially inaccessible text" with no element.
+        if element == nil, window.width > 700, issue.auditType == .elementDetection,
+           ["welcome ", "about ", "about-bottom "].contains(where: { config.hasPrefix($0) }),
+           issue.compactDescription == "Potentially inaccessible text" {
+            if self.recording { print("FILTERED|behind-sheet|" + where_) }
+            return true
+        }
+        // The iPad's sheets (welcome, About, notices) fade their rows at the sheet's bottom edge,
+        // where no bar is (`No buy or sell advice`; `Rules check each line` drawn #0D201F,
+        // 10.06:1; `Investor event notice` 9.48:1, iPad shots 2026-12-08). Only the lowest 140
+        // points, and only when the drawn pixels measure 4.5:1 or more.
+        if issue.auditType == .contrast, window.width > 700, let element,
+           ["welcome ", "about ", "about-bottom ", "notices "].contains(where: { config.hasPrefix($0) }),
+           element.frame.maxY > window.maxY - 140,
+           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
+            if self.recording { print("FILTERED|sheet-edge \(String(format: "%.2f", ratio)):1|" + where_) }
+            return true
+        }
         // The quarter figure page after a swipe: "Potentially inaccessible text" with no element,
         // in Korean only. Every text on audit shots quarter-figure-ko-1 and -2 is in the tree;
         // the only text drawn outside it is the scrolled-away figure fading under the top bar.
@@ -495,10 +526,11 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// WCAG contrast between the lightest and darkest pixel drawn inside `frame` on screen now:
     /// the text colour and the background it sits on, as the eye sees them.
     @MainActor static func drawnContrast(in frame: CGRect, window: CGRect) -> Double? {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage, window.width > 0 else { return nil }
+        guard window.width > 0, let image = upright(XCUIScreen.main.screenshot().image.cgImage, window: window)
+        else { return nil }
+        let region = frame.intersection(window).offsetBy(dx: -window.minX, dy: -window.minY)
         let scale = CGFloat(image.width) / window.width
-        let region = frame.intersection(window)
-        let pixels = CGRect(x: (region.minX - window.minX) * scale, y: (region.minY - window.minY) * scale,
+        let pixels = CGRect(x: region.minX * scale, y: region.minY * scale,
                             width: region.width * scale, height: region.height * scale).integral
         guard pixels.width >= 1, pixels.height >= 1, let crop = image.cropping(to: pixels) else { return nil }
         let width = crop.width, height = crop.height
@@ -523,6 +555,22 @@ final class AccessibilityAuditUITests: XCTestCase {
             darkest = min(darkest, luminance)
         }
         return (lightest + 0.05) / (darkest + 0.05)
+    }
+
+    /// A landscape iPad screenshot comes back in portrait, a quarter turn clockwise (the
+    /// window's top-left corner at the image's top-right, iPad audit shots 2026-12-08). Turns
+    /// it back so image and window coordinates match.
+    static func upright(_ image: CGImage?, window: CGRect) -> CGImage? {
+        guard let image else { return nil }
+        guard (image.width > image.height) != (window.width > window.height) else { return image }
+        let width = image.height, height = image.width
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.translateBy(x: CGFloat(width), y: 0)
+        context.rotate(by: .pi / 2)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
     }
 
     /// `XCUIAccessibilityAuditError` "Audit failed to complete in time".
