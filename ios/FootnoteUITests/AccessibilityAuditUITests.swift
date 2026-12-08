@@ -1,3 +1,4 @@
+import ImageIO
 import SQLite3
 import Vision
 import XCTest
@@ -306,7 +307,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                           frame: CGRect) throws -> Bool {
         let window = app.frame
-        let pixels = try XCTUnwrap(Self.upright(app.screenshot().image.cgImage, window: window))
+        let pixels = try XCTUnwrap(Self.upright(XCUIScreen.main.screenshot(), window: window))
         let region = frame.intersection(window)
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
@@ -318,6 +319,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         try VNImageRequestHandler(cgImage: pixels).perform([request])
         let lines = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         let text = lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        if recording { print("AUDIT-OCR-READ|\(frame): \(text)") }
         func letters(_ text: String) -> String { String(text.lowercased().filter(\.isLetter)) }
         return letters(text).contains(letters(tail))
     }
@@ -395,9 +397,12 @@ final class AccessibilityAuditUITests: XCTestCase {
                     // The welcome sheet on the iPad at Accessibility XL: rows scrolled below the
                     // pinned Just look around button are below the sheet's bottom edge and not
                     // drawn (iPad audit shot welcome-en-AX-1: `Apple`, `AAPL`, `US · SEC` over the
-                    // dimmed backdrop). They are audited at the iPhone sizes and after the swipe.
+                    // dimmed backdrop), and after the swipe, rows scrolled above the sheet's top
+                    // edge, which sits at y 87 in the 834-point window (`Footnote` at y 11). They
+                    // are audited at the iPhone sizes and on the other pass.
                     if issue.auditType == .contrast, config.hasPrefix("welcome "), app.frame.width > 700,
-                       let element, element.frame.minY >= app.buttons["welcome-start"].frame.minY {
+                       let element, element.frame.minY >= app.buttons["welcome-start"].frame.minY
+                        || element.frame.maxY <= 60 {
                         if self.recording { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
                         return true
                     }
@@ -405,11 +410,11 @@ final class AccessibilityAuditUITests: XCTestCase {
                     // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
                     // default and Accessibility XL audit shots (2026-12-08): the welcome title,
                     // the typed-question note, the How it's made link and the quarter figure
-                    // page's rows. Passes only when the whole label is read from the pixels inside
+                    // page's rows (on the iPad too, in dark). Passes only when the whole label is read from the pixels inside
                     // the reported frame.
                     if issue.auditType == .textClipped, let element,
                        ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
-                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기"].contains(element.label) {
+                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기", "Filing details", "공시 정보"].contains(element.label) {
                         let label = element.label.replacingOccurrences(of: "\n", with: " ")
                         if (try? self.textIsVisible(label, language: config.contains(" ko") ? "ko" : "en", in: app, frame: element.frame)) == true {
                             print("AUDIT-OCR|\(config) #\(pass) shown in full: \(label)")
@@ -526,7 +531,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// WCAG contrast between the lightest and darkest pixel drawn inside `frame` on screen now:
     /// the text colour and the background it sits on, as the eye sees them.
     @MainActor static func drawnContrast(in frame: CGRect, window: CGRect) -> Double? {
-        guard window.width > 0, let image = upright(XCUIScreen.main.screenshot().image.cgImage, window: window)
+        guard window.width > 0, let image = upright(XCUIScreen.main.screenshot(), window: window)
         else { return nil }
         let region = frame.intersection(window).offsetBy(dx: -window.minX, dy: -window.minY)
         let scale = CGFloat(image.width) / window.width
@@ -557,11 +562,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         return (lightest + 0.05) / (darkest + 0.05)
     }
 
-    /// A landscape iPad screenshot comes back in portrait, a quarter turn clockwise (the
-    /// window's top-left corner at the image's top-right, iPad audit shots 2026-12-08). Turns
-    /// it back so image and window coordinates match.
-    static func upright(_ image: CGImage?, window: CGRect) -> CGImage? {
-        guard let image else { return nil }
+    /// The screen's pixels in window coordinates. On a landscape iPad `app.screenshot()` holds
+    /// the screen turned and cut off; the screen's own shot holds it whole in portrait, a
+    /// quarter turn clockwise (the window's top-left corner at the image's top-right, iPad
+    /// audit shots 2026-12-08), and is turned back here.
+    static func upright(_ screenshot: XCUIScreenshot, window: CGRect) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
         guard (image.width > image.height) != (window.width > window.height) else { return image }
         let width = image.height, height = image.width
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
