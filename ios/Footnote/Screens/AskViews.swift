@@ -107,6 +107,7 @@ private struct TypedQuestionField: View {
                         .accessibilityIdentifier("typed-none")
                 }
                 SectionNote(text: wrapped(AskCopy.typedNote(language)))
+                    .accessibilityIdentifier("typed-note")
             }
             .padding(.horizontal, 16)
         }

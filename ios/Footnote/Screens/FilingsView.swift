@@ -50,6 +50,7 @@ struct FilingsView: View {
                                 .accessibilityIdentifier("news-empty")
                         } description: {
                             Text(words: language("최근 12개월 동안 낸 공시가 없어요.", "Nothing filed in the last 12 months."))
+                                .foregroundStyle(Theme.muted)
                         }
                         .listRowBackground(Theme.surface)
                     }

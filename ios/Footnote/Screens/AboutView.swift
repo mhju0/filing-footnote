@@ -227,6 +227,7 @@ struct HowWrittenNote: View {
                     Text(words: AboutCopy.howWrittenLink(language))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.pine)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: Theme.minTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }

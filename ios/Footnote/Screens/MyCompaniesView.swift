@@ -54,6 +54,8 @@ struct MyCompaniesView: View {
         } description: {
             Text(words: language("회사를 담으면 실적을 여기서 한눈에 볼 수 있어요.",
                                  "Add some to see their results here."))
+                // The system's secondary grey measured 3.6:1 on Background (#86868B on #F5F6F8).
+                .foregroundStyle(Theme.muted)
         } actions: {
             Button(action: openFind) {
                 Text(words: language("회사 찾아서 담기", "Find companies to add"))

@@ -117,6 +117,7 @@ private struct CompanyDirectory<Row: View>: View {
                     } description: {
                         Text(words: language("회사 이름이나 종목코드로 찾아보세요. 예: 삼성전자, AAPL",
                                               "Try a company name or ticker, like Samsung or AAPL."))
+                            .foregroundStyle(Theme.muted)
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityElement(children: .combine)

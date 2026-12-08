@@ -16,6 +16,11 @@ enum Theme {
     static let tint = Color("Tint")
     static let background = Color("Background")
     static let surface = Color("Surface")
+    /// Secondary text. WCAG contrast from the asset values: light 5B6475 on Background F5F6F8
+    /// 5.51:1, on Surface FFFFFF 5.96:1, on Tint E7F0EE 5.13:1; dark 9BA5B3 on Background
+    /// 0E1315 7.51:1, on Surface 192024 6.62:1, on Tint 173A35 4.98:1. Pine for comparison:
+    /// light 10645B 6.48 / 7.01 / 6.04:1, dark 5CC2B2 8.74 / 7.71 / 5.80:1. The iOS 27 audit
+    /// findings on Muted text (2026-12-08) did not change with Muted darkened to 7.7:1.
     static let muted = Color("Muted")
     static let line = Color("Line")
     static let onPine = Color("OnPine")

@@ -28,6 +28,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         let name: String
         let route: String?
         var swipes = 2
+        /// Scroll by this fraction of the window with a slow drag instead of a swipe.
+        var drag: CGFloat?
         var arguments: [String] = []
         var showsWelcome = false
         var readyButton: String?
@@ -69,7 +71,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue",
                readyRow: "quarter-figure-change"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
-        Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
+        // A swipe leaves three lines of large Korean figure text fading under the top bar,
+        // where the contrast audit ran past XCTest's limit on both tries (15 s, ko and ko
+        // dark, 2026-12-08); two drags of an eighth of the window reach the rows below the first
+        // screen with less of the page under the bar. The 다른 회사와 비교 button then sits
+        // under the tab bar; the English and Accessibility XL passes audit it.
+        Screen(name: "figure", route: "figure=\(samsung)|revenue|2025", drag: 0.12),
         Screen(name: "picker", route: "picker=\(samsung)|revenue|2025"),
         Screen(name: "company-compare", route: "compare=\(samsung)|\(apple)|revenue|operating_margin|2025"),
         Screen(name: "company-calculation", route: "companycalc=\(samsung)|\(apple)|revenue|operating_margin|2025",
@@ -82,7 +89,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "glossary-entry", route: "glossary=metric_revenue"),
         // D137: the first-visit welcome page.
         Screen(name: "welcome", route: nil, swipes: 1, showsWelcome: true, readyButton: "welcome-start"),
-        Screen(name: "about", route: "about", swipes: 16, readyButton: "about-close"),
+        Screen(name: "about", route: "about", swipes: 20, readyButton: "about-close"),
         Screen(name: "about-bottom", route: "about", swipes: 0,
                arguments: ["-FootnoteScroll", "bottom"], readyButton: "guide-reopen",
                readyRow: "about-refusal_incompatible_comparison"),
@@ -277,6 +284,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             if isAboutTop && unseenRefusals.isEmpty { break }
             if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
+            } else if let drag = screen.drag {
+                dragUp(in: app.windows.firstMatch, by: drag)
             } else {
                 app.swipeUp()
             }
@@ -287,9 +296,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
 
-    @MainActor private func dragUp(in viewport: XCUIElement) {
+    @MainActor private func dragUp(in viewport: XCUIElement, by fraction: CGFloat = 0.41) {
         let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
-        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76 - fraction))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
@@ -382,6 +391,21 @@ final class AccessibilityAuditUITests: XCTestCase {
                             return true
                         }
                     }
+                    // iOS 27 warns that these "may be clipped at larger Dynamic Type sizes". Each
+                    // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
+                    // default and Accessibility XL audit shots (2026-12-08): the welcome title,
+                    // the typed-question note, the How it's made link and the quarter figure
+                    // page's rows. Passes only when the whole label is read from the pixels inside
+                    // the reported frame.
+                    if issue.auditType == .textClipped, let element,
+                       ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
+                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기"].contains(element.label) {
+                        let label = element.label.replacingOccurrences(of: "\n", with: " ")
+                        if (try? self.textIsVisible(label, language: config.contains(" ko") ? "ko" : "en", in: app, frame: element.frame)) == true {
+                            print("AUDIT-OCR|\(config) #\(pass) shown in full: \(label)")
+                            return true
+                        }
+                    }
                     return self.handle(issue, element: element, config, pass: pass, attempt: attempt, bars: bars,
                                        sidebar: sidebar, window: window, investorEvent: investorEvent,
                                        usesLegacyFilters: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter)
@@ -427,6 +451,31 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
+        // iOS 27 fails text in the band just above the floating tab bar, where the system's
+        // scroll edge effect starts, even Ink on white (`₩86.06 trillion` sampled #21353B on
+        // #FFFFFF, 13:1, audit shots company-en-0 and quarter-figure-en-0, 2026-12-08). Such a
+        // finding passes only when the drawn pixels inside the element's own frame measure
+        // 4.5:1 or more (`만드는 과정 보기` after a swipe: Pine #15675F on #F6F7F9, 6.24:1).
+        if issue.auditType == .contrast, let element,
+           [.staticText, .button].contains(element.elementType),
+           bars.contains(where: { bar in
+               bar.minY > window.midY && element.frame.maxY <= bar.minY && bar.minY - element.frame.maxY < 48
+                   // The same fade under the navigation bar: `출처 공유` right below it after a
+                   // swipe, Pine #10645B on #F6F7F9 6.54:1 (filing-sources-ko-AX-1).
+                   || bar.maxY < window.midY && element.frame.minY >= bar.maxY && element.frame.minY - bar.maxY < 48
+           }),
+           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
+            if self.recording { print("FILTERED|bottom-band \(String(format: "%.2f", ratio)):1|" + where_) }
+            return true
+        }
+        // The quarter figure page after a swipe: "Potentially inaccessible text" with no element,
+        // in Korean only. Every text on audit shots quarter-figure-ko-1 and -2 is in the tree;
+        // the only text drawn outside it is the scrolled-away figure fading under the top bar.
+        if element == nil, pass > 0, config.hasPrefix("quarter-figure "), issue.auditType == .elementDetection,
+           issue.compactDescription == "Potentially inaccessible text" {
+            if self.recording { print("FILTERED|quarter-figure-scrolled|" + where_) }
+            return true
+        }
         if let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
                                              investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
                                              allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
@@ -441,6 +490,39 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
         XCTFail(where_)
         return true
+    }
+
+    /// WCAG contrast between the lightest and darkest pixel drawn inside `frame` on screen now:
+    /// the text colour and the background it sits on, as the eye sees them.
+    @MainActor static func drawnContrast(in frame: CGRect, window: CGRect) -> Double? {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage, window.width > 0 else { return nil }
+        let scale = CGFloat(image.width) / window.width
+        let region = frame.intersection(window)
+        let pixels = CGRect(x: (region.minX - window.minX) * scale, y: (region.minY - window.minY) * scale,
+                            width: region.width * scale, height: region.height * scale).integral
+        guard pixels.width >= 1, pixels.height >= 1, let crop = image.cropping(to: pixels) else { return nil }
+        let width = crop.width, height = crop.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        func linear(_ value: UInt8) -> Double {
+            let c = Double(value) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        var lightest = 0.0, darkest = 1.0
+        for index in stride(from: 0, to: bytes.count, by: 4) {
+            let luminance = 0.2126 * linear(bytes[index]) + 0.7152 * linear(bytes[index + 1])
+                + 0.0722 * linear(bytes[index + 2])
+            lightest = max(lightest, luminance)
+            darkest = min(darkest, luminance)
+        }
+        return (lightest + 0.05) / (darkest + 0.05)
     }
 
     /// `XCUIAccessibilityAuditError` "Audit failed to complete in time".
@@ -565,6 +647,17 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Background (5.51:1 light, 7.51:1 dark). `공시 내용` above it, the same style on the
             // same background, passes; the audit misjudges the short word.
             if element.label == "원문", element.elementType == .staticText { return "original-header" }
+            // The same misjudgement on two more short Muted headers: `도움말` on 찾기 and `질문`
+            // above the typed question field. Drawn #5B6475 on #FFFFFF 5.96:1 and on #F5F6F8
+            // 5.51:1 (audit shots find-ko-0, company-typed-none-ko-0, 2026-12-08), and they still
+            // failed with Muted darkened to #4B5363 (7.73:1), so the colour is not the cause.
+            if ["도움말", "질문"].contains(element.label), element.elementType == .staticText { return "short-header" }
+            // The glossary's one-letter section headers (`ㅂ`, Accessibility XL): Muted #5B6475
+            // on #FFFFFF, 5.96:1 on glossary-ko-AX-0 (2026-12-08).
+            if element.label.count == 1, element.elementType == .staticText,
+               element.label.unicodeScalars.allSatisfy({ (0x3131...0x314E).contains($0.value) || $0.properties.isAlphabetic }) {
+                return "index-header"
+            }
             // Short words the audit splits out of the company summary card's Muted lines
             // (D106) and fails on the iPad, with typed questions on or off: `금액` from
             // `정확한 금액 300조 8,709억 300만원` (default size, light and dark) and `출처 ·`
