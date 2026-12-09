@@ -34,7 +34,7 @@ final class AskQuestionsUITests: XCTestCase {
         let app = try launch("company=\(Self.samsung)", language: "ko")
         let question = identified("ask-revenue", in: app)
         // The summary card sits above the questions; a list creates a row only near the screen.
-        reveal(question, in: app)
+        reveal(question, in: app, column: identified("company-page", in: app))
         XCTAssertTrue(question.waitForExistence(timeout: 10))
         XCTAssertEqual(question.label, "매출은 얼마예요?")
         // Every question is a full-size target.
@@ -112,7 +112,7 @@ final class AskQuestionsUITests: XCTestCase {
         let app = try launch("company=\(Self.samsung)", language: "en",
                              arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask"])
         let field = identified("typed-question", in: app)
-        reveal(field, in: app)
+        reveal(field, in: app, column: identified("company-page", in: app))
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Should I buy this?\n")
@@ -174,7 +174,7 @@ final class AskQuestionsUITests: XCTestCase {
         let app = try launch("company=\(Self.samsung)", language: "en",
                              arguments: ["-FootnoteTypedQuestions", "off", "-FootnoteScroll", "ask"])
         let question = identified("ask-revenue", in: app)
-        reveal(question, in: app)
+        reveal(question, in: app, column: identified("company-page", in: app))
         XCTAssertTrue(question.waitForExistence(timeout: 10))
         XCTAssertFalse(identified("typed-question", in: app).exists)
     }

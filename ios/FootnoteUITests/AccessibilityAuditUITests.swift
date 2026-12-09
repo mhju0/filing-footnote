@@ -448,12 +448,14 @@ final class AccessibilityAuditUITests: XCTestCase {
                     // iOS 27 warns that these "may be clipped at larger Dynamic Type sizes". Each
                     // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
                     // default and Accessibility XL audit shots (2026-12-08): the welcome title,
-                    // the typed-question note, the How it's made link and the quarter figure
-                    // page's rows (on the iPad too, in dark). Passes only when the whole label is read from the pixels inside
-                    // the reported frame.
+                    // the typed-question note, the How it's made link, the quarter figure page's
+                    // rows (on the iPad too, in dark) and About's Show the welcome again (iPad,
+                    // dark, 2026-12-09). Passes only when the whole label is read from the pixels
+                    // inside the reported frame.
                     if issue.auditType == .textClipped, let element,
                        ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
-                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기", "Filing details", "공시 정보"].contains(element.label) {
+                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기", "Filing details", "공시 정보",
+                           "Show the welcome again", "처음 안내 다시 보기"].contains(element.label) {
                         let label = element.label.replacingOccurrences(of: "\n", with: " ")
                         if (try? self.textIsVisible(label, language: config.contains(" ko") ? "ko" : "en", in: app, frame: element.frame)) == true {
                             print("AUDIT-OCR|\(config) #\(pass) shown in full: \(label)")
@@ -545,15 +547,19 @@ final class AccessibilityAuditUITests: XCTestCase {
             if self.recording { print("FILTERED|ipad-text \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
         }
-        // The iPad's About sheet ends at y 736 of the 834-point window; rows scrolled below that
-        // edge stay in the tree but are not drawn (`Version 1.0.0 (1)` at y 746 drawn 1.00:1,
-        // `Currencies differ` at y 743; audit shot about-en-dark-1, 2026-12-09). Only rows that
-        // start at or below the About page's own bottom edge.
+        // The iPad's About sheet runs from about y 87 to y 736 of the 834-point window; rows
+        // scrolled past either edge stay in the tree but are not drawn (`Version 1.0.0 (1)` at
+        // y 746 drawn 1.00:1, `Currencies differ` at y 743, audit shot about-en-dark-1; the same
+        // row at y 9 drawn 1.03:1, full run 2026-12-09), and a row cut by the edge shows a sliver
+        // (`The figures are in different currencies…` at y 735 to 774, drawn 3.37:1). The About
+        // page's frame is the sheet, (315, 87, 580, 650). Only rows less than a quarter inside
+        // it; the next drag brings them in, and they are audited there.
         if issue.auditType == .contrast, window.width > 700, let element,
            ["about ", "about-bottom "].contains(where: { config.hasPrefix($0) }) {
             let page = XCUIApplication().descendants(matching: .any)["about-page"].firstMatch.frame
-            if !page.isEmpty, element.frame.minY >= page.maxY - 1 {
-                if self.recording { print("FILTERED|below-about-sheet \(page.integral)|" + where_) }
+            let inside = element.frame.intersection(page)
+            if !page.isEmpty, inside.isNull || inside.height < element.frame.height / 4 {
+                if self.recording { print("FILTERED|outside-about-sheet \(page.integral)|" + where_) }
                 return true
             }
         }
