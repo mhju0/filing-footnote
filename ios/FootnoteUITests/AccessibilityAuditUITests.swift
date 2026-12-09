@@ -284,6 +284,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTFail("\(config): expected screen content did not appear")
             return
         }
+        let dark = config.hasSuffix(" dark")
+        AuditFixture.relaunchUntilAppearance(dark: dark, app) { screen.waitUntilReady(in: app) }
+        AuditFixture.checkAppearance(dark: dark, config)
         let isAboutTop = screen.name == "about"
         let isAboutBottom = screen.name == "about-bottom"
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
@@ -877,9 +880,59 @@ enum AuditFixture {
     /// Sets the appearance (put back to light after the test) and turns an iPad to landscape,
     /// where the split view shows all three columns.
     @MainActor static func prepareDevice(dark: Bool = false, for test: XCTestCase) {
+        // Switched while the previous test's app was still running, the next launch kept the
+        // old appearance: a dark test after a light one drew light (iPhone 17 Pro, iOS 26.0;
+        // iPad Pro 11-inch, iOS 27.2; 2026-12-09). Quit it first; `checkAppearance` verifies.
+        let app = XCUIApplication()
+        if app.state != .notRunning { app.terminate() }
         XCUIDevice.shared.appearance = dark ? .dark : .light
         if dark { test.addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light } }
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+    }
+
+    /// Whether the screen looks dark (mean luminance under half), or nil when unreadable.
+    @MainActor static func looksDark() -> Bool? {
+        meanLuminance(XCUIScreen.main.screenshot()).map { $0 < 128 }
+    }
+
+    /// Relaunches `app` when it came up in the other appearance, after switching the device
+    /// away and back. Even with the app quit first, a launch right after the switch could keep
+    /// the old appearance (iPad Pro 11-inch, iOS 26.0, 2026-12-10). `ready` waits for the
+    /// first screen; the caller still runs `checkAppearance`.
+    @MainActor static func relaunchUntilAppearance(dark: Bool, _ app: XCUIApplication, ready: () -> Bool) {
+        for _ in 0..<2 {
+            guard let isDark = looksDark(), isDark != dark else { return }
+            app.terminate()
+            XCUIDevice.shared.appearance = dark ? .light : .dark
+            Thread.sleep(forTimeInterval: 1)
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            Thread.sleep(forTimeInterval: 3)
+            app.launch()
+            _ = ready()
+        }
+    }
+
+    /// Fails when the screen does not look like the appearance the test set: the mean
+    /// luminance of a dark screen is far below a light one's (about 30 against 240 of 255 in
+    /// the 2026-12-09 shots).
+    @MainActor static func checkAppearance(dark: Bool, _ context: String) {
+        guard let luminance = meanLuminance(XCUIScreen.main.screenshot()) else {
+            return XCTFail("\(context): could not read the screenshot")
+        }
+        XCTAssert(dark ? luminance < 128 : luminance >= 128,
+                  "\(context): expected a \(dark ? "dark" : "light") screen, mean luminance \(Int(luminance))")
+    }
+
+    static func meanLuminance(_ screenshot: XCUIScreenshot) -> Double? {
+        guard let source = CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let context = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 16,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        guard let data = context.data else { return nil }
+        let pixels = data.bindMemory(to: UInt8.self, capacity: 256)
+        return Double((0..<256).reduce(0) { $0 + Int(pixels[$1]) }) / 256
     }
 
     @MainActor static func launch(

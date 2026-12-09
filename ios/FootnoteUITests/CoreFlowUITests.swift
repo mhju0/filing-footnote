@@ -178,6 +178,88 @@ final class CoreFlowUITests: XCTestCase {
         add(screenshot)
     }
 
+    /// D138: a filing outside the 12-month window is listed under 이전 공시 and opens.
+    @MainActor func testEarlierFilingOpensFromTheFullList() throws {
+        continueAfterFailure = false
+        AuditFixture.prepareDevice(for: self)
+        let bundle = try AuditFixture.edited(for: self,
+            "UPDATE filings SET filed_on = '2025-11-17' WHERE id = '\(Self.dividend)'")
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "ko", bundle: bundle)
+        let page = identified("company-page", in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        tapRevealed(app.buttons["browse-filings"], in: app, column: page)
+        let list = identified("company-filings-page", in: app)
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let row = identified(Self.dividend, in: app)
+        reveal(row, in: app, column: list)
+        XCTAssertTrue(identified("earlier-filings", in: app).exists)
+        XCTAssertLessThan(identified("earlier-filings", in: app).frame.minY, row.frame.minY)
+        row.tap()
+        XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+    }
+
+    /// D138: the 이전 공시 section in light, dark and the largest accessibility size. Set
+    /// `TEST_RUNNER_FOOTNOTE_EARLIER_SHOTS=<folder>` to save each as a PNG for review.
+    @MainActor func testEarlierSectionLight() throws { try earlierSection("light") }
+    @MainActor func testEarlierSectionDark() throws { try earlierSection("dark", dark: true) }
+    @MainActor func testEarlierSectionAccessibilitySize() throws {
+        try earlierSection("ax", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    @MainActor private func earlierSection(_ name: String, dark: Bool = false, size: String? = nil) throws {
+        continueAfterFailure = false
+        AuditFixture.prepareDevice(dark: dark, for: self)
+        // One filing and one notice outside the 12-month window, so both earlier rows show.
+        let bundle = try AuditFixture.edited(for: self, """
+            UPDATE filings SET filed_on = '2025-11-17' WHERE id = '\(Self.dividend)';
+            UPDATE notices SET filed_on = '2025-10-01' WHERE id = (SELECT id FROM notices
+              WHERE company_id = '\(Self.samsung)' ORDER BY filed_on, id LIMIT 1);
+            """)
+        // The notices launch opens the full list with its notices sheet over it; closing the
+        // sheet leaves the list. Through the company page, the largest size on the iPad kept
+        // 「N건 모두 보기」 out of reach (2026-12-10).
+        let app = AuditFixture.launch("notices=\(Self.samsung)", language: "ko", size: size, bundle: bundle)
+        let close = app.buttons["닫기"]
+        let ready = { close.waitForExistence(timeout: 10) }
+        XCTAssertTrue(ready())
+        AuditFixture.relaunchUntilAppearance(dark: dark, app, ready: ready)
+        close.tap()
+        let list = identified("company-filings-page", in: app)
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        // At the largest size the landscape iPad needs more than one reveal's eight drags.
+        let notices = app.buttons["earlier-notices"]
+        for _ in 0..<3 where !(notices.exists && notices.isHittable) { reveal(notices, in: app, column: list) }
+        XCTAssertTrue(notices.isHittable)
+        let header = identified("earlier-filings", in: app)
+        if !header.exists { app.reveal(header, column: list, up: false) }
+        XCTAssertTrue(header.exists)
+        AuditFixture.checkAppearance(dark: dark, "earlier \(name)")
+        guard let folder = ProcessInfo.processInfo.environment["FOOTNOTE_EARLIER_SHOTS"] else { return }
+        let window = app.windows.firstMatch.frame
+        if let image = AccessibilityAuditUITests.upright(XCUIScreen.main.screenshot(), window: window),
+           let data = UIImage(cgImage: image).pngData() {
+            let idiom = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(idiom)-earlier-\(name).png"))
+        }
+    }
+
+    /// D138: notices filed before the oldest listed filing open from 이전 안내 공시.
+    @MainActor func testEarlierNoticesOpenFromTheFullList() throws {
+        continueAfterFailure = false
+        AuditFixture.prepareDevice(for: self)
+        let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
+                                      bundle: try AuditFixture.glossaryBundle(for: self))
+        let page = identified("company-page", in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        tapRevealed(app.buttons["browse-filings"], in: app, column: page)
+        let list = identified("company-filings-page", in: app)
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let earlier = app.buttons["earlier-notices"]
+        tapRevealed(earlier, in: app, column: list)
+        let intro = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*7.before.*")).firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 5), app.debugDescription)
+    }
+
     enum Lang { case ko, en }
 
     @MainActor private func coreFlow(_ lang: Lang) throws {
