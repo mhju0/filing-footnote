@@ -117,6 +117,19 @@ enum Copy {
     }
 
     /// `since` carries its year when it falls in an earlier year than the data date.
+    static func earlierNoticesRow(count: Int, _ language: Language) -> String {
+        language("이전 안내 공시 \(count)건", count == 1 ? "1 earlier notice" : "\(count) earlier notices")
+    }
+
+    /// The earlier notices sheet's intro: the same line as the recent one, then the span (D138).
+    static func earlierNoticesIntro(count: Int, before: CivilDate, _ language: Language) -> String {
+        let base = language(
+            "일정이나 절차를 알리는 공시예요. 요약하지 않고 날짜와 원문만 보여 줘요.",
+            "Filings that announce a date or a procedure. Shown with the date and the original only, no summary.")
+        let day = unbroken(Formatting.fullDate(before, language: language))
+        return base + " " + language("\(day) 전에 낸 \(count)건이에요.", "\(count)\(noBreak)before\(noBreak)\(day).")
+    }
+
     static func noticesIntro(count: Int, since: CivilDate, dataAsOf: CivilDate, _ language: Language) -> String {
         let base = language(
             "일정이나 절차를 알리는 공시예요. 요약하지 않고 날짜와 원문만 보여 줘요.",
@@ -129,7 +142,12 @@ enum Copy {
             "\(day)부터 낸 \(count)건이에요.", "\(count)\(noBreak)since\(noBreak)\(day).")
     }
 
-    static func endNote(listed: Int, capped: Bool, _ language: Language) -> String {
+    static func endNote(listed: Int, capped: Bool, earlier: Int = 0, _ language: Language) -> String {
+        if earlier > 0 {
+            return language(
+                "앱에 담긴 이 회사 공시를 모두 보여 줘요. 그보다 오래된 공시는 \(unbroken("위 링크에서")) 볼 수 있어요.",
+                "Every filing of this company in the app. Older ones are behind the \(unbroken("link above")).")
+        }
         if listed == 0 {
             return language("최근 1년 동안 낸 공시가 없어요.", "No filings in the last 12 months.")
         }

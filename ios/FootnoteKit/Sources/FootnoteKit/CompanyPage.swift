@@ -21,6 +21,12 @@ public struct CompanyPage: Sendable {
     public let noticesSince: CivilDate
     /// True when ten filings are listed, so older ones in the 12-month window may be left out.
     public let isCapped: Bool
+    /// Every other filing of the company in the bundle, newest first: older periodic reports
+    /// and event filings past the ten or the 12-month window (D138). The full list shows them
+    /// under 이전 공시, so no filing in the app is out of reach.
+    public let earlierFilings: [Filing]
+    /// Notices filed before `noticesSince`, newest first (D138).
+    public let earlierNotices: [Notice]
 
     public init?(store: BundleStore, companyID: String) {
         guard let company = store.company(id: companyID) else { return nil }
@@ -40,7 +46,13 @@ public struct CompanyPage: Sendable {
         isCapped = inWindow.count >= Self.maxFilings
         let since = isCapped ? events.last?.filedOn ?? windowStart : windowStart
         noticesSince = since
-        notices = store.notices(forCompany: companyID).filter { $0.filedOn >= since && $0.filedOn <= dataAsOf }
+        let companyNotices = store.notices(forCompany: companyID).filter { $0.filedOn <= dataAsOf }
+        notices = companyNotices.filter { $0.filedOn >= since }
+        earlierNotices = companyNotices.filter { $0.filedOn < since }.sorted { ($0.filedOn, $0.id) > ($1.filedOn, $1.id) }
+        let shown = Set([quarterReport?.filing.id].compactMap { $0 } + periodicReports.map(\.filing.id) + events.map(\.id))
+        earlierFilings = store.filings(forCompany: companyID)
+            .filter { !shown.contains($0.id) && $0.filedOn <= dataAsOf }
+            .sorted { ($0.filedOn, $0.id) > ($1.filedOn, $1.id) }
     }
 
     /// The first day of the 12 months ending on `date`, both ends inclusive: the day after
@@ -56,7 +68,10 @@ public struct CompanyPage: Sendable {
     public var filings: [Filing] { months.flatMap(\.filings) }
 
     /// Notice categories by how many there are, most first; ties keep category order.
-    public var noticeCounts: [(category: NoticeCategory, count: Int)] {
+    public var noticeCounts: [(category: NoticeCategory, count: Int)] { Self.counts(of: notices) }
+
+    /// Categories of these notices by how many there are, most first; ties keep category order.
+    public static func counts(of notices: [Notice]) -> [(category: NoticeCategory, count: Int)] {
         NoticeCategory.allCases
             .map { category in (category, notices.filter { $0.category == category }.count) }
             .filter { $0.1 > 0 }

@@ -2,8 +2,9 @@ import FootnoteKit
 import SwiftUI
 
 /// A company's full filing list (D106 kept under D137): the periodic reports, up to ten
-/// filings by month, the notices row, then the end note and the link to every filing on
-/// DART or SEC. The company page's 「공시 N건 모두 보기」 opens it.
+/// filings by month, the notices row, every other filing and notice in the app under 이전 공시
+/// (D138), then the end note and the link to every filing on DART or SEC. The company
+/// page's 「N건 모두 보기」 opens it.
 struct CompanyFilingsView: View {
     @Environment(\.language) private var language
     @Environment(\.filingSelection) private var selection
@@ -11,7 +12,8 @@ struct CompanyFilingsView: View {
     let page: CompanyPage
     private struct NoticeList: Identifiable {
         var notice: Notice?
-        var id: String { notice?.id ?? "recent" }
+        var earlier = false
+        var id: String { notice?.id ?? (earlier ? "earlier" : "recent") }
     }
     @State private var noticeList: NoticeList?
 
@@ -26,7 +28,8 @@ struct CompanyFilingsView: View {
     /// A title another filing on the page shares gets its approved summary's first line
     /// under it, to tell the two apart (2026-11-26 review, issue 13; D106).
     private func secondLine(_ filing: Filing) -> String? {
-        guard Titles.repeatedTitleIDs(page.filings, language: language).contains(filing.id) else { return nil }
+        guard Titles.repeatedTitleIDs(page.filings + page.earlierFilings, language: language).contains(filing.id)
+        else { return nil }
         return store.firstSummaryLine(filingID: filing.id, language: language)
     }
 
@@ -42,7 +45,7 @@ struct CompanyFilingsView: View {
         .languageToolbar()
         .accessibilityIdentifier("company-filings-page")
         .sheet(item: $noticeList) { list in
-            NoticesSheet(page: page, matchingNotice: list.notice)
+            NoticesSheet(page: page, matchingNotice: list.notice, earlier: list.earlier)
         }
     }
 
@@ -79,10 +82,26 @@ struct CompanyFilingsView: View {
             }
             if !page.notices.isEmpty {
                 Section {
-                    noticesRow
+                    noticesRow(earlier: false)
                 } header: {
                     SectionTitle(language("그 밖의 공시", "Other filings"))
                         .accessibilityAddTraits(.isHeader)
+                }
+            }
+            if !page.earlierFilings.isEmpty || !page.earlierNotices.isEmpty {
+                Section {
+                    ForEach(page.earlierFilings) { filing in
+                        FilingRowLink(filingID: filing.id) {
+                            FilingRow(filing: filing, dataAsOf: page.dataAsOf, dateStyle: .full, secondLine: secondLine(filing))
+                        }
+                    }
+                    if !page.earlierNotices.isEmpty {
+                        noticesRow(earlier: true)
+                    }
+                } header: {
+                    SectionTitle(language("이전 공시", "Earlier filings"))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("earlier-filings")
                 }
             }
             Section {
@@ -93,7 +112,8 @@ struct CompanyFilingsView: View {
             } header: {
                 EmptyView()
             } footer: {
-                Text(words: Copy.endNote(listed: page.filings.count, capped: page.isCapped, language))
+                Text(words: Copy.endNote(
+                    listed: page.filings.count, capped: page.isCapped, earlier: page.earlierFilings.count, language))
                     .font(.footnote)
                     .foregroundStyle(Theme.muted)
             }
@@ -104,16 +124,19 @@ struct CompanyFilingsView: View {
         Formatting.month(month.month, year: month.year, currentYear: page.dataAsOf.year, language: language)
     }
 
-    private var noticesRow: some View {
+    private func noticesRow(earlier: Bool) -> some View {
         Button {
-            noticeList = NoticeList()
+            noticeList = NoticeList(earlier: earlier)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(words: Copy.noticesRow(count: page.notices.count, language))
+                    Text(words: earlier
+                        ? Copy.earlierNoticesRow(count: page.earlierNotices.count, language)
+                        : Copy.noticesRow(count: page.notices.count, language))
                         .font(.body)
                         .foregroundStyle(Theme.ink)
-                    Text(words: Copy.noticeBreakdown(page.noticeCounts, language))
+                    Text(words: Copy.noticeBreakdown(
+                        earlier ? CompanyPage.counts(of: page.earlierNotices) : page.noticeCounts, language))
                         .font(.footnote)
                         .monospacedDigit()
                         .foregroundStyle(Theme.muted)
@@ -130,5 +153,6 @@ struct CompanyFilingsView: View {
         .listRowBackground(Theme.surface)
         .accessibilityElement(children: .combine)
         .accessibilityHint(language("날짜와 원문 목록을 열어요", "Opens the list of dates and originals"))
+        .accessibilityIdentifier(earlier ? "earlier-notices" : "recent-notices")
     }
 }
