@@ -50,6 +50,7 @@ struct FilingsView: View {
                                 .accessibilityIdentifier("news-empty")
                         } description: {
                             Text(words: language("최근 12개월 동안 낸 공시가 없어요.", "Nothing filed in the last 12 months."))
+                                .foregroundStyle(Theme.muted)
                         }
                         .listRowBackground(Theme.surface)
                     }
@@ -190,7 +191,9 @@ struct FilingsView: View {
         .accessibilityIdentifier("news-chip-\(id)")
         .id(id)
         if isSelected {
-            button.buttonStyle(.borderedProminent)
+            // OnPine, not the system's white: on dark mode's pale Pine that measured 2.14:1
+            // (iPad audit 2026-12-09); OnPine there is 0E1315 on 5CC2B2, 8.74:1.
+            button.buttonStyle(.borderedProminent).foregroundStyle(Theme.onPine)
         } else {
             button.buttonStyle(.bordered)
         }

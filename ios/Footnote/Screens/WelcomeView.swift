@@ -52,6 +52,7 @@ struct WelcomeView: View {
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("welcome-title")
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(WelcomeCopy.promises, id: \.symbol) { promise in
                     HStack(alignment: .top, spacing: 12) {

@@ -79,7 +79,13 @@ struct CompanyPageView: View {
     private struct FollowStyle: ViewModifier {
         let isOn: Bool
         @ViewBuilder func body(content: Content) -> some View {
-            if isOn { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
+            // OnPine: the system's white label on dark mode's pale Pine measured 2.14:1 (the 공시
+            // chip, iPad audit 2026-12-09); OnPine there is 0E1315 on 5CC2B2, 8.74:1.
+            if isOn {
+                content.buttonStyle(.borderedProminent).foregroundStyle(Theme.onPine)
+            } else {
+                content.buttonStyle(.bordered)
+            }
         }
     }
 

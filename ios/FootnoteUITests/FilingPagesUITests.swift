@@ -26,11 +26,7 @@ final class FilingPagesUITests: XCTestCase {
 
     /// Scrolls the page up until `element` exists and is on screen, at most eight times.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
+        app.reveal(element)
     }
 
     @MainActor func testEventFilingShowsNumbersInReviewStateAndOpensTheOriginal() throws {
@@ -75,7 +71,9 @@ final class FilingPagesUITests: XCTestCase {
     @MainActor func testApprovedSummaryShowsWithTheHowWrittenNote() throws {
         let app = try launch("filing=\(Self.samsung)|\(Self.purchase)")
         XCTAssertTrue(app.descendants(matching: .any)["filing-page"].waitForExistence(timeout: 10))
-        let sentence = app.buttons["회사는 이 공시를 제출했다고 밝혔어요"]
+        // `.firstMatch`: on the iPad the disclosure lists its label as a button inside the
+        // `source-sentence` button, both with the sentence (2026-12-09 UI hierarchy).
+        let sentence = app.buttons["회사는 이 공시를 제출했다고 밝혔어요"].firstMatch
         reveal(sentence, in: app)
         XCTAssertTrue(sentence.exists)
         XCTAssertFalse(element("요약을 확인하고 있어요", in: app).exists)

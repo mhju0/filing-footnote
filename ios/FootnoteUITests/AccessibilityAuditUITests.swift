@@ -1,3 +1,4 @@
+import ImageIO
 import SQLite3
 import Vision
 import XCTest
@@ -12,6 +13,9 @@ import XCTest
 /// Set `TEST_RUNNER_FOOTNOTE_AUDIT_RECORD=1` to print every issue (`AUDIT|…`) instead of
 /// failing, when looking for new findings, and `TEST_RUNNER_FOOTNOTE_AUDIT_SHOTS=<folder>`
 /// to save a screenshot of each audited pass there.
+///
+/// The findings and filters dated 2026-12-08 and 2026-12-09 were measured on the iOS 26.0
+/// simulator (iPhone 17 Pro, iPad Pro 11-inch (M5) in landscape) under Xcode 27.2.
 final class AccessibilityAuditUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let apple = "sec:0000320193"
@@ -28,10 +32,26 @@ final class AccessibilityAuditUITests: XCTestCase {
         let name: String
         let route: String?
         var swipes = 2
+        /// Scroll by this fraction of the window with a slow drag instead of a swipe.
+        var drag: CGFloat?
         var arguments: [String] = []
         var showsWelcome = false
         var readyButton: String?
         var readyRow: String?
+
+        /// On the iPad a filing, an answer, a figure and the compare screens open in the detail
+        /// column, right of the company page, and are scrolled there.
+        var opensInDetail: Bool {
+            ["filing=", "quarterfigure=", "figure=", "picker=", "compare=", "companycalc=", "ask="]
+                .contains { route?.hasPrefix($0) == true }
+        }
+
+        /// Where a scroll gesture starts across the window: the middle, or on a landscape iPad
+        /// the middle of the detail column (x 700 to 1210 of 1210 points).
+        @MainActor func scrollX(in app: XCUIApplication) -> CGFloat {
+            let window = app.windows.firstMatch.frame
+            return opensInDetail && window.width > 700 && window.width > window.height ? 0.79 : 0.5
+        }
 
         @MainActor func launch(language: String, size: String? = nil, bundle: String) -> XCUIApplication {
             AuditFixture.launch(route, language: language, size: size, bundle: bundle,
@@ -69,7 +89,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "quarter-figure", route: "quarterfigure=\(samsung)|\(samsungQuarter)|revenue",
                readyRow: "quarter-figure-change"),
         Screen(name: "quarter-sec", route: "filing=\(apple)|\(appleQuarter)"),
-        Screen(name: "figure", route: "figure=\(samsung)|revenue|2025"),
+        // A swipe leaves three lines of large Korean figure text fading under the top bar,
+        // where the contrast audit ran past XCTest's limit on both tries (15 s, ko and ko
+        // dark, 2026-12-08); two drags of an eighth of the window reach the rows below the first
+        // screen with less of the page under the bar. The 다른 회사와 비교 button then sits
+        // under the tab bar; the English and Accessibility XL passes audit it.
+        Screen(name: "figure", route: "figure=\(samsung)|revenue|2025", drag: 0.12),
         Screen(name: "picker", route: "picker=\(samsung)|revenue|2025"),
         Screen(name: "company-compare", route: "compare=\(samsung)|\(apple)|revenue|operating_margin|2025"),
         Screen(name: "company-calculation", route: "companycalc=\(samsung)|\(apple)|revenue|operating_margin|2025",
@@ -82,7 +107,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "glossary-entry", route: "glossary=metric_revenue"),
         // D137: the first-visit welcome page.
         Screen(name: "welcome", route: nil, swipes: 1, showsWelcome: true, readyButton: "welcome-start"),
-        Screen(name: "about", route: "about", swipes: 16, readyButton: "about-close"),
+        Screen(name: "about", route: "about", swipes: 20, readyButton: "about-close"),
         Screen(name: "about-bottom", route: "about", swipes: 0,
                arguments: ["-FootnoteScroll", "bottom"], readyButton: "guide-reopen",
                readyRow: "about-refusal_incompatible_comparison"),
@@ -166,6 +191,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         let about = try XCTUnwrap(Self.screens.first { $0.name == "about" })
         let aboutBottom = try XCTUnwrap(Self.screens.first { $0.name == "about-bottom" })
         typealias Probe = (screen: Screen, find: (XCUIApplication) -> XCUIElement)
+        // Within the page: on the iPad the sidebar's title, behind the sheet, is also "Footnote".
+        func aboutTitle(in app: XCUIApplication) -> XCUIElement {
+            app.descendants(matching: .any)["about-page"].staticTexts["Footnote"]
+        }
         func textStartingWith(_ prefix: String, in app: XCUIApplication) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
         }
@@ -174,7 +203,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             (figure, { $0.staticTexts["회사가 사업으로 벌어들인 돈이에요."] }),
             (company, { $0.descendants(matching: .any)[Self.dividend].firstMatch }),
             (company, { $0.staticTexts["최근 공시"] }),
-            (about, { $0.staticTexts["Footnote"] }),
+            (about, { aboutTitle(in: $0) }),
             (about, { textStartingWith("한국과", in: $0) }),
         ]
         let controlProbes: [Probe] = [
@@ -190,8 +219,13 @@ final class AccessibilityAuditUITests: XCTestCase {
             var tries = 0
             // Slow swipes: a fast one flings a tall row from under the tab bar past the top
             // in one go, so whether a probe is found would hang on where the row starts.
+            let x = probe.screen.scrollX(in: app)
             while !(element.exists && element.isHittable) && tries < 10 {
-                app.swipeUp(velocity: .slow)
+                if x == 0.5 {
+                    app.swipeUp(velocity: .slow)
+                } else {
+                    dragUp(in: app.windows.firstMatch, x: x)
+                }
                 tries += 1
             }
             XCTAssertTrue(element.exists && element.isHittable, "\(probe.screen.name): \(element)")
@@ -214,7 +248,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             verifyGrowth(longerCopy, language: language, minimumGrowth: 1.4)
         }
         verifyGrowth([
-            (about, { $0.staticTexts["Footnote"] }),
+            (about, { aboutTitle(in: $0) }),
             (about, { textStartingWith("Company filings from", in: $0) }),
         ], language: "en", minimumGrowth: 1.4)
         verifyGrowth(controlProbes, language: "en", minimumGrowth: 1)
@@ -261,7 +295,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             waitForStillScreen(app)
             unseenRefusals = unseenRefusals.filter { key in
                 let row = app.descendants(matching: .any)["about-\(key)"].firstMatch
-                guard row.exists, row.isHittable, let entry = refusals[key] else { return true }
+                // On the iPad sheet, `isHittable` on a row at the sheet's edge failed the test
+                // ("Activation point invalid", 2026-12-08); a row counts once it lies on screen.
+                guard row.exists, !row.frame.isEmpty, app.windows.firstMatch.frame.contains(row.frame),
+                      let entry = refusals[key] else { return true }
                 let expected = language == "ko" ? entry.ko : entry.en
                 let label = row.label
                 XCTAssertTrue(label.contains(expected.term), "\(config): title for \(key): \(label)")
@@ -275,8 +312,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         try auditPass(0)
         for pass in 1..<(screen.swipes + 1) {
             if isAboutTop && unseenRefusals.isEmpty { break }
+            let x = screen.scrollX(in: app)
             if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
+            } else if let drag = screen.drag ?? (attempt > 1 ? 0.12 : nil) {
+                // A retry after a timeout scrolls in short drags, so it audits a different
+                // position: the iPad company page in dark timed out twice at the same swipe,
+                // its contrast pass at 15 s (2026-12-08).
+                dragUp(in: app.windows.firstMatch, by: drag, x: x)
+            } else if x != 0.5 {
+                swipeUp(in: app.windows.firstMatch, x: x)
             } else {
                 app.swipeUp()
             }
@@ -287,17 +332,24 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
 
-    @MainActor private func dragUp(in viewport: XCUIElement) {
-        let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
-        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+    @MainActor private func dragUp(in viewport: XCUIElement, by fraction: CGFloat = 0.41, x: CGFloat = 0.5) {
+        let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76))
+        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76 - fraction))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+    }
+
+    /// `swipeUp()` at a chosen x: a quick flick over half the window.
+    @MainActor private func swipeUp(in viewport: XCUIElement, x: CGFloat) {
+        let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.75))
+        let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25))
+        start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                           frame: CGRect) throws -> Bool {
-        let pixels = try XCTUnwrap(app.screenshot().image.cgImage)
         let window = app.frame
+        let pixels = try XCTUnwrap(Self.upright(XCUIScreen.main.screenshot(), window: window))
         let region = frame.intersection(window)
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = [language == "ko" ? "ko-KR" : "en-US"]
@@ -309,6 +361,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         try VNImageRequestHandler(cgImage: pixels).perform([request])
         let lines = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         let text = lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+        if recording { print("AUDIT-OCR-READ|\(frame): \(text)") }
         func letters(_ text: String) -> String { String(text.lowercased().filter(\.isLetter)) }
         return letters(text).contains(letters(tail))
     }
@@ -343,9 +396,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         // (a strip at the top or bottom) count, or every element would pass as "under a bar".
         let bars = allBars.filter { $0.height < window.height / 4 }
         // The iPad split view: the sidebar floats over the content column (its bar starts at the
-        // leading edge and is narrower than a third of the window).
-        let sidebar = bars.first { $0.minX == 0 && $0.width < window.width / 3 }
-            .map { CGRect(x: 0, y: 0, width: $0.width, height: window.height) }
+        // leading edge and is narrower than a third of the window). On the iPad (iOS 26.0
+        // simulator) it floats inset from the edge: its bar is (10, 32, 280, 54) in a 1210-point
+        // window.
+        let sidebar = bars.first { $0.minX <= 16 && $0.width < window.width / 3 }
+            .map { CGRect(x: 0, y: 0, width: $0.maxX, height: window.height) }
         // The quarter report's investor event row (I11), for the `bottom-edge` filter.
         let investorRow = app.descendants(matching: .any)["investor-event"].firstMatch
         let investorEvent = investorRow.exists ? investorRow.frame : nil
@@ -379,6 +434,35 @@ final class AccessibilityAuditUITests: XCTestCase {
                            (try? self.textIsVisible(name, language: korean ? "ko" : "en", in: app,
                                                     frame: element.frame)) == true {
                             print("AUDIT-OCR|\(config) full company heading: \(name)")
+                            return true
+                        }
+                    }
+                    // The welcome sheet on the iPad at Accessibility XL: rows scrolled below the
+                    // pinned Just look around button are below the sheet's bottom edge and not
+                    // drawn (iPad audit shot welcome-en-AX-1: `Apple`, `AAPL`, `US · SEC` over the
+                    // dimmed backdrop), and after the swipe, rows scrolled above the sheet's top
+                    // edge, which sits at y 87 in the 834-point window (`Footnote` at y 11). They
+                    // are audited at the iPhone sizes and on the other pass.
+                    if issue.auditType == .contrast, config.hasPrefix("welcome "), app.frame.width > 700,
+                       let element, element.frame.minY >= app.buttons["welcome-start"].frame.minY
+                        || element.frame.maxY <= 60 {
+                        if self.recording { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
+                        return true
+                    }
+                    // The audit warns that these "may be clipped at larger Dynamic Type sizes". Each
+                    // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
+                    // default and Accessibility XL audit shots (2026-12-08): the welcome title,
+                    // the typed-question note, the How it's made link, the quarter figure page's
+                    // rows (on the iPad too, in dark) and About's Show the welcome again (iPad,
+                    // dark, 2026-12-09). Passes only when the whole label is read from the pixels
+                    // inside the reported frame.
+                    if issue.auditType == .textClipped, let element,
+                       ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
+                        || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기", "Filing details", "공시 정보",
+                           "Show the welcome again", "처음 안내 다시 보기"].contains(element.label) {
+                        let label = element.label.replacingOccurrences(of: "\n", with: " ")
+                        if (try? self.textIsVisible(label, language: config.contains(" ko") ? "ko" : "en", in: app, frame: element.frame)) == true {
+                            print("AUDIT-OCR|\(config) #\(pass) shown in full: \(label)")
                             return true
                         }
                     }
@@ -427,6 +511,81 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
+        // The audit fails text in the band just above the floating tab bar, where the system's
+        // scroll edge effect starts, even Ink on white (`₩86.06 trillion` sampled #21353B on
+        // #FFFFFF, 13:1, audit shots company-en-0 and quarter-figure-en-0, 2026-12-08). Such a
+        // finding passes only when the drawn pixels inside the element's own frame measure
+        // 4.5:1 or more (`만드는 과정 보기` after a swipe: Pine #15675F on #F6F7F9, 6.24:1).
+        if issue.auditType == .contrast, let element,
+           [.staticText, .button].contains(element.elementType),
+           bars.contains(where: { bar in
+               bar.minY > window.midY && element.frame.maxY <= bar.minY && bar.minY - element.frame.maxY < 48
+                   // The same fade under the navigation bar: `출처 공유` right below it after a
+                   // swipe, Pine #10645B on #F6F7F9 6.54:1 (filing-sources-ko-AX-1).
+                   || bar.maxY < window.midY && element.frame.minY >= bar.maxY && element.frame.minY - bar.maxY < 48
+           }),
+           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
+            if self.recording { print("FILTERED|bottom-band \(String(format: "%.2f", ratio)):1|" + where_) }
+            return true
+        }
+        // The welcome and About pages are sheets on the iPad, over the dimmed split view, whose
+        // text the sheet hides from VoiceOver as it should (`Choose a filing to see it here`
+        // behind the welcome sheet, iPad audit shot welcome-en-AX-0, 2026-12-08). The audit
+        // reports that text as "Potentially inaccessible text" with no element.
+        if element == nil, window.width > 700, issue.auditType == .elementDetection,
+           ["welcome ", "about ", "about-bottom "].contains(where: { config.hasPrefix($0) }),
+           issue.compactDescription == "Potentially inaccessible text" {
+            if self.recording { print("FILTERED|behind-sheet|" + where_) }
+            return true
+        }
+        // iPad only, at the default text size: the audit fails these labels on some runs and
+        // passes them on others, and passes the same labels on the iPhone. Each frame holds only
+        // the text on its background, and the drawn pixels measure the asset ratio (iPad audits
+        // 2026-12-09): 005930 5.96:1 (Muted on Surface); Payouts and 배당·자사주, an unselected
+        // chip, 6.48:1 light and 8.74:1 dark (Pine on its tint); Korea, 최근 실적 and 연도별
+        // 5.51:1 light, 연도별 7.51:1 dark (Muted section headers on Background). Only these
+        // labels, and only when the drawn ratio is 4.5:1 or more.
+        if issue.auditType == .contrast, window.width > 700, let element, element.elementType == .staticText,
+           Self.iPadMisjudgedText.contains(element.label),
+           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
+            if self.recording { print("FILTERED|ipad-text \(String(format: "%.2f", ratio)):1|" + where_) }
+            return true
+        }
+        // The iPad's About sheet runs from about y 87 to y 736 of the 834-point window; rows
+        // scrolled past either edge stay in the tree but are not drawn (`Version 1.0.0 (1)` at
+        // y 746 drawn 1.00:1, `Currencies differ` at y 743, audit shot about-en-dark-1; the same
+        // row at y 9 drawn 1.03:1, full run 2026-12-09), and a row cut by the edge shows a sliver
+        // (`The figures are in different currencies…` at y 735 to 774, drawn 3.37:1). The About
+        // page's frame is the sheet, (315, 87, 580, 650). Only rows less than a quarter inside
+        // it; the next drag brings them in, and they are audited there.
+        if issue.auditType == .contrast, window.width > 700, let element,
+           ["about ", "about-bottom "].contains(where: { config.hasPrefix($0) }) {
+            let page = XCUIApplication().descendants(matching: .any)["about-page"].firstMatch.frame
+            let inside = element.frame.intersection(page)
+            if !page.isEmpty, inside.isNull || inside.height < element.frame.height / 4 {
+                if self.recording { print("FILTERED|outside-about-sheet \(page.integral)|" + where_) }
+                return true
+            }
+        }
+        // The iPad's sheets (welcome, About, notices) fade their rows at the sheet's bottom edge,
+        // where no bar is (`No buy or sell advice`; `Rules check each line` drawn #0D201F,
+        // 10.06:1; `Investor event notice` 9.48:1, iPad shots 2026-12-08). Only the lowest 140
+        // points, and only when the drawn pixels measure 4.5:1 or more.
+        if issue.auditType == .contrast, window.width > 700, let element,
+           ["welcome ", "about ", "about-bottom ", "notices "].contains(where: { config.hasPrefix($0) }),
+           element.frame.maxY > window.maxY - 140,
+           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
+            if self.recording { print("FILTERED|sheet-edge \(String(format: "%.2f", ratio)):1|" + where_) }
+            return true
+        }
+        // The quarter figure page after a swipe: "Potentially inaccessible text" with no element,
+        // in Korean only. Every text on audit shots quarter-figure-ko-1 and -2 is in the tree;
+        // the only text drawn outside it is the scrolled-away figure fading under the top bar.
+        if element == nil, pass > 0, config.hasPrefix("quarter-figure "), issue.auditType == .elementDetection,
+           issue.compactDescription == "Potentially inaccessible text" {
+            if self.recording { print("FILTERED|quarter-figure-scrolled|" + where_) }
+            return true
+        }
         if let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
                                              investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
                                              allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
@@ -434,14 +593,80 @@ final class AccessibilityAuditUITests: XCTestCase {
             if self.recording || element == nil { print("FILTERED|\(reason)|" + where_) }
             return true
         }
+        // The frame and the drawn contrast, so a failure in a full run can be checked by hand,
+        // and with FOOTNOTE_AUDIT_FAILSHOTS a screenshot taken after the audit. Some iPad
+        // findings come and go between runs of the same screen (2026-12-09).
+        let frame = element.map { "\($0.frame.integral)" } ?? "-"
+        let drawn = element.flatMap { Self.drawnContrast(in: $0.frame, window: window) }
+            .map { String(format: " drawn %.2f:1", $0) } ?? ""
+        if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_FAILSHOTS"] {
+            let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass).png"
+            if !FileManager.default.fileExists(atPath: file) {
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
+            }
+        }
         if self.recording {
-            let frame = element.map { "\($0.frame.integral)" } ?? "-"
-            print("AUDIT|" + where_ + " frame=\(frame) · \(issue.detailedDescription)")
+            print("AUDIT|" + where_ + " frame=\(frame)" + drawn + " · \(issue.detailedDescription)")
             return true
         }
-        XCTFail(where_)
+        XCTFail(where_ + " frame=\(frame)" + drawn)
         return true
     }
+
+    /// WCAG contrast between the lightest and darkest pixel drawn inside `frame` on screen now:
+    /// the text colour and the background it sits on, as the eye sees them.
+    @MainActor static func drawnContrast(in frame: CGRect, window: CGRect) -> Double? {
+        guard window.width > 0, let image = upright(XCUIScreen.main.screenshot(), window: window)
+        else { return nil }
+        let region = frame.intersection(window).offsetBy(dx: -window.minX, dy: -window.minY)
+        let scale = CGFloat(image.width) / window.width
+        let pixels = CGRect(x: region.minX * scale, y: region.minY * scale,
+                            width: region.width * scale, height: region.height * scale).integral
+        guard pixels.width >= 1, pixels.height >= 1, let crop = image.cropping(to: pixels) else { return nil }
+        let width = crop.width, height = crop.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        func linear(_ value: UInt8) -> Double {
+            let c = Double(value) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        var lightest = 0.0, darkest = 1.0
+        for index in stride(from: 0, to: bytes.count, by: 4) {
+            let luminance = 0.2126 * linear(bytes[index]) + 0.7152 * linear(bytes[index + 1])
+                + 0.0722 * linear(bytes[index + 2])
+            lightest = max(lightest, luminance)
+            darkest = min(darkest, luminance)
+        }
+        return (lightest + 0.05) / (darkest + 0.05)
+    }
+
+    /// The screen's pixels in window coordinates. On a landscape iPad `app.screenshot()` holds
+    /// the screen turned and cut off; the screen's own shot holds it whole in portrait, a
+    /// quarter turn clockwise (the window's top-left corner at the image's top-right, iPad
+    /// audit shots 2026-12-08), and is turned back here.
+    static func upright(_ screenshot: XCUIScreenshot, window: CGRect) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(screenshot.pngRepresentation as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard (image.width > image.height) != (window.width > window.height) else { return image }
+        let width = image.height, height = image.width
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.translateBy(x: CGFloat(width), y: 0)
+        context.rotate(by: .pi / 2)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
+    }
+
+    /// Labels the iPad audit misjudges (see `handle`).
+    static let iPadMisjudgedText: Set<String> = ["005930", "Payouts", "배당·자사주", "Korea", "최근 실적", "연도별"]
 
     /// `XCUIAccessibilityAuditError` "Audit failed to complete in time".
     private static let auditTimedOut = -56
@@ -565,6 +790,17 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Background (5.51:1 light, 7.51:1 dark). `공시 내용` above it, the same style on the
             // same background, passes; the audit misjudges the short word.
             if element.label == "원문", element.elementType == .staticText { return "original-header" }
+            // The same misjudgement on two more short Muted headers: `도움말` on 찾기 and `질문`
+            // above the typed question field. Drawn #5B6475 on #FFFFFF 5.96:1 and on #F5F6F8
+            // 5.51:1 (audit shots find-ko-0, company-typed-none-ko-0, 2026-12-08), and they still
+            // failed with Muted darkened to #4B5363 (7.73:1), so the colour is not the cause.
+            if ["도움말", "질문"].contains(element.label), element.elementType == .staticText { return "short-header" }
+            // The glossary's one-letter section headers (`ㅂ`, Accessibility XL): Muted #5B6475
+            // on #FFFFFF, 5.96:1 on glossary-ko-AX-0 (2026-12-08).
+            if element.label.count == 1, element.elementType == .staticText,
+               element.label.unicodeScalars.allSatisfy({ (0x3131...0x314E).contains($0.value) || $0.properties.isAlphabetic }) {
+                return "index-header"
+            }
             // Short words the audit splits out of the company summary card's Muted lines
             // (D106) and fails on the iPad, with typed questions on or off: `금액` from
             // `정확한 금액 300조 8,709억 300만원` (default size, light and dark) and `출처 ·`
@@ -603,6 +839,36 @@ extension XCUIAccessibilityAuditType {
         case .trait: "trait"
         default: "type\(rawValue)"
         }
+    }
+}
+
+extension XCUIApplication {
+    /// Scrolls until `element` exists and is on screen, at most eight times. On iPhone a swipe
+    /// anywhere scrolls the one screen. On the iPad's split view the window's centre lies in
+    /// the content column, so the swipe goes to the column the element is in: the content
+    /// column for the company page and its rows, the detail column for a filing, an answer or
+    /// a figure. A row the list has not loaded yet has no frame, so the swipe goes to `column`,
+    /// the screen that holds it, or else to the detail column.
+    @MainActor func reveal(_ element: XCUIElement, column: XCUIElement? = nil, up: Bool = true) {
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < 8 {
+            scroll(up: up, toward: element, column: column)
+            tries += 1
+        }
+    }
+
+    /// One swipe in the column that holds `element` (see `reveal`).
+    @MainActor func scroll(up: Bool, toward element: XCUIElement, column: XCUIElement? = nil) {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            if up { swipeUp() } else { swipeDown() }
+            return
+        }
+        let window = windows.firstMatch.frame
+        let target = element.exists && !element.frame.isEmpty ? element : column
+        let x = target.map { $0.exists ? $0.frame.midX / window.width : 0.8 } ?? 0.8
+        let from = coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.7 : 0.3))
+        let to = coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.3 : 0.7))
+        from.press(forDuration: 0.05, thenDragTo: to)
     }
 }
 

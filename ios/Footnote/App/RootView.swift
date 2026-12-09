@@ -242,7 +242,7 @@ struct SplitShell: View {
         self.isPortrait = isPortrait
         let launch = LaunchRoute.current
         let item: SidebarView.Item = launch?.sidebarItem ?? (LaunchRoute.searchQuery == nil ? .mine : .find)
-        let path = item == .find ? launch?.findPath ?? [] : []
+        let path = item == .find ? launch?.splitFindPath ?? [] : []
         let detailPath = launch?.detailPath ?? []
         _sidebar = State(initialValue: item)
         _contentPath = State(initialValue: path)

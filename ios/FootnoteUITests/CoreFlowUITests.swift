@@ -23,7 +23,8 @@ final class CoreFlowUITests: XCTestCase {
         defer { if !wasEnabled { try? voiceOver.disable() } }
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
                                       bundle: try AuditFixture.glossaryBundle(for: self))
-        var speechTrail = [try voiceOver.currentSpeech().utterance]
+        // Right after launch VoiceOver may not have spoken yet ("No speech available").
+        var speechTrail = [(try? voiceOver.currentSpeech().utterance) ?? ""]
         // VoiceOver can restore its previous position partway down this company.
         for forward in [false, true] {
             for _ in 0..<70 {
@@ -52,10 +53,13 @@ final class CoreFlowUITests: XCTestCase {
         func matches(_ speech: String) -> Bool {
             speech.filter { $0.isLetter || $0.isNumber }.lowercased().hasPrefix(expected)
         }
-        while !matches(speech) && ContinuousClock.now < deadline {
+        while !matches(speech) && !speech.hasPrefix("Periodic reports") && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(200))
             speech = try voiceOver.currentSpeech().utterance
         }
+        // Since simple5 (#128) the list opens with its Periodic reports heading, where VoiceOver
+        // lands first (iOS 27.2 simulator, 2026-12-09); the quarter is the next element.
+        if speech.hasPrefix("Periodic reports") { speech = try voiceOver.moveForward().utterance }
         XCTAssertTrue(matches(speech), "Expected \(quarter.label), heard \(speech)")
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
@@ -189,8 +193,9 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(company.waitForExistence(timeout: 10))
         company.tap()
 
-        // An event filing, its sentences and its original.
-        tapRevealed(app.buttons["browse-filings"], in: app)
+        // An event filing, its sentences and its original. On the iPad the company page is
+        // the content column; the row is below its first screen.
+        tapRevealed(app.buttons["browse-filings"], in: app, column: identified("company-page", in: app))
         XCTAssertTrue(identified("company-filings-page", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(identified("dart:20261116000111", in: app).isHittable)
         let filingRow = identified(Self.dividend, in: app)
@@ -274,43 +279,15 @@ final class CoreFlowUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            swipe(up: true, toward: element, in: app, column: column)
-            tries += 1
-        }
+        app.reveal(element, column: column)
     }
 
     @MainActor private func revealUpward(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 {
-            swipe(up: false, toward: element, in: app, column: column)
-            tries += 1
-        }
+        app.reveal(element, column: column, up: false)
     }
 
-    /// On iPhone a swipe anywhere scrolls the one screen. On the iPad's split view the
-    /// window's centre lies in the content column, so the swipe goes to the column the
-    /// element is in: the content column for a filing row, the detail column otherwise. A
-    /// row the list has not loaded yet has no frame, so the swipe goes to `column`, the
-    /// screen that holds it, or else to the detail column.
-    @MainActor private func swipe(
-        up: Bool, toward element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil
-    ) {
-        guard UIDevice.current.userInterfaceIdiom == .pad else {
-            if up { app.swipeUp() } else { app.swipeDown() }
-            return
-        }
-        let window = app.windows.firstMatch.frame
-        let target = element.exists ? element : column
-        let x = target.map { $0.exists ? $0.frame.midX / window.width : 0.8 } ?? 0.8
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.7 : 0.3))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.3 : 0.7))
-        from.press(forDuration: 0.05, thenDragTo: to)
-    }
-
-    @MainActor private func tapRevealed(_ element: XCUIElement, in app: XCUIApplication) {
-        reveal(element, in: app)
+    @MainActor private func tapRevealed(_ element: XCUIElement, in app: XCUIApplication, column: XCUIElement? = nil) {
+        reveal(element, in: app, column: column)
         XCTAssertTrue(element.isHittable, element.debugDescription)
         element.tap()
     }
@@ -319,8 +296,13 @@ final class CoreFlowUITests: XCTestCase {
     /// filing from the content column instead, so a filing page needs no back there.
     @MainActor private func goBack(from page: String, in app: XCUIApplication) {
         if UIDevice.current.userInterfaceIdiom == .pad && (page == "filing-page" || page == "annual-page") { return }
-        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), app.debugDescription)
+        let backs = app.navigationBars.buttons.matching(identifier: "BackButton")
+        XCTAssertTrue(backs.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        // On the iPad each column has its own back button: take the one above the page.
+        let screen = identified(page, in: app).frame
+        let back = backs.allElementsBoundByIndex.first {
+            $0.frame.minX >= screen.minX - 1 && $0.frame.minX < screen.maxX
+        } ?? backs.firstMatch
         back.tap()
         XCTAssertTrue(identified(page, in: app).waitForNonExistence(timeout: 5), page)
     }

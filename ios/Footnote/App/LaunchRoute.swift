@@ -150,6 +150,15 @@ struct LaunchRoute: Sendable {
     /// The screens a launch pushes under 찾기: the company path, or the glossary.
     var findPath: [Route] { kind == .glossary ? [.glossary(id)] : companiesPath }
 
+    /// The split view's content column under 찾기: the company page, or its notices. The
+    /// filing, answer and figure open in the detail column (`filingID`, `detailPath`); pushed
+    /// here as well, the iPad drew them in both columns (2026-12-08).
+    var splitFindPath: [Route] {
+        if kind == .glossary { return [.glossary(id)] }
+        guard let company = parts.company else { return [] }
+        return kind == .notices ? [.company(company), .companyFilings(company)] : [.company(company)]
+    }
+
     var sidebarItem: SidebarView.Item {
         switch kind {
         case .news: .filings
