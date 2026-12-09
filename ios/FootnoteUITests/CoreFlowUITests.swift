@@ -23,7 +23,8 @@ final class CoreFlowUITests: XCTestCase {
         defer { if !wasEnabled { try? voiceOver.disable() } }
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
                                       bundle: try AuditFixture.glossaryBundle(for: self))
-        var speechTrail = [try voiceOver.currentSpeech().utterance]
+        // Right after launch VoiceOver may not have spoken yet ("No speech available").
+        var speechTrail = [(try? voiceOver.currentSpeech().utterance) ?? ""]
         // VoiceOver can restore its previous position partway down this company.
         for forward in [false, true] {
             for _ in 0..<70 {
@@ -52,10 +53,13 @@ final class CoreFlowUITests: XCTestCase {
         func matches(_ speech: String) -> Bool {
             speech.filter { $0.isLetter || $0.isNumber }.lowercased().hasPrefix(expected)
         }
-        while !matches(speech) && ContinuousClock.now < deadline {
+        while !matches(speech) && !speech.hasPrefix("Periodic reports") && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(200))
             speech = try voiceOver.currentSpeech().utterance
         }
+        // Since simple5 (#128) the list opens with its Periodic reports heading, where VoiceOver
+        // lands first (iOS 27.2 simulator, 2026-12-09); the quarter is the next element.
+        if speech.hasPrefix("Periodic reports") { speech = try voiceOver.moveForward().utterance }
         XCTAssertTrue(matches(speech), "Expected \(quarter.label), heard \(speech)")
         XCTAssertFalse(identified("quarter-page", in: app).exists)
     }
