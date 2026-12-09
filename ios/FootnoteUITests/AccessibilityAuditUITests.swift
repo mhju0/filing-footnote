@@ -542,9 +542,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         // passes them on others, and passes the same labels on the iPhone. Each frame holds only
         // the text on its background, and the drawn pixels measure the asset ratio (iPad audits
         // 2026-12-09): 005930 5.96:1 (Muted on Surface); Payouts and 배당·자사주, an unselected
-        // chip, 6.48:1 light and 8.74:1 dark (Pine on its tint); Korea and 최근 실적 5.51:1 and
-        // 연도별 7.51:1 dark (Muted section headers on Background); 용어 뜻 (a Muted header,
-        // quarter figure page). Only these labels, and only when the drawn ratio is 4.5:1 or more.
+        // chip, 6.48:1 light and 8.74:1 dark (Pine on its tint); Korea, 최근 실적 and 연도별
+        // 5.51:1 light, 연도별 7.51:1 dark (Muted section headers on Background). Only these
+        // labels, and only when the drawn ratio is 4.5:1 or more.
         if issue.auditType == .contrast, window.width > 700, let element, element.elementType == .staticText,
            Self.iPadMisjudgedText.contains(element.label),
            let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
@@ -666,7 +666,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     /// Labels the iPad audit misjudges (see `handle`).
-    static let iPadMisjudgedText: Set<String> = ["005930", "Payouts", "배당·자사주", "Korea", "최근 실적", "연도별", "용어 뜻"]
+    static let iPadMisjudgedText: Set<String> = ["005930", "Payouts", "배당·자사주", "Korea", "최근 실적", "연도별"]
 
     /// `XCUIAccessibilityAuditError` "Audit failed to complete in time".
     private static let auditTimedOut = -56
