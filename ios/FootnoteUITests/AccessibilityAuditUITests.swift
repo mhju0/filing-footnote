@@ -13,6 +13,9 @@ import XCTest
 /// Set `TEST_RUNNER_FOOTNOTE_AUDIT_RECORD=1` to print every issue (`AUDIT|…`) instead of
 /// failing, when looking for new findings, and `TEST_RUNNER_FOOTNOTE_AUDIT_SHOTS=<folder>`
 /// to save a screenshot of each audited pass there.
+///
+/// The findings and filters dated 2026-12-08 and 2026-12-09 were measured on the iOS 26.0
+/// simulator (iPhone 17 Pro, iPad Pro 11-inch (M5) in landscape) under Xcode 27.2.
 final class AccessibilityAuditUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let apple = "sec:0000320193"
@@ -393,8 +396,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         // (a strip at the top or bottom) count, or every element would pass as "under a bar".
         let bars = allBars.filter { $0.height < window.height / 4 }
         // The iPad split view: the sidebar floats over the content column (its bar starts at the
-        // leading edge and is narrower than a third of the window). On iPadOS 27 the sidebar
-        // floats inset from the edge: its bar is (10, 32, 280, 54) in a 1210-point window.
+        // leading edge and is narrower than a third of the window). On the iPad (iOS 26.0
+        // simulator) it floats inset from the edge: its bar is (10, 32, 280, 54) in a 1210-point
+        // window.
         let sidebar = bars.first { $0.minX <= 16 && $0.width < window.width / 3 }
             .map { CGRect(x: 0, y: 0, width: $0.maxX, height: window.height) }
         // The quarter report's investor event row (I11), for the `bottom-edge` filter.
@@ -445,7 +449,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                         if self.recording { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
                         return true
                     }
-                    // iOS 27 warns that these "may be clipped at larger Dynamic Type sizes". Each
+                    // The audit warns that these "may be clipped at larger Dynamic Type sizes". Each
                     // wraps (`fixedSize(horizontal: false, vertical: true)`) and shows in full on the
                     // default and Accessibility XL audit shots (2026-12-08): the welcome title,
                     // the typed-question note, the How it's made link, the quarter figure page's
@@ -507,7 +511,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
-        // iOS 27 fails text in the band just above the floating tab bar, where the system's
+        // The audit fails text in the band just above the floating tab bar, where the system's
         // scroll edge effect starts, even Ink on white (`₩86.06 trillion` sampled #21353B on
         // #FFFFFF, 13:1, audit shots company-en-0 and quarter-figure-en-0, 2026-12-08). Such a
         // finding passes only when the drawn pixels inside the element's own frame measure
@@ -590,8 +594,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             return true
         }
         // The frame and the drawn contrast, so a failure in a full run can be checked by hand,
-        // and with FOOTNOTE_AUDIT_FAILSHOTS a screenshot taken after the audit (shots taken
-        // before it delay the audit and changed its findings on the iPad, 2026-12-09).
+        // and with FOOTNOTE_AUDIT_FAILSHOTS a screenshot taken after the audit. Some iPad
+        // findings come and go between runs of the same screen (2026-12-09).
         let frame = element.map { "\($0.frame.integral)" } ?? "-"
         let drawn = element.flatMap { Self.drawnContrast(in: $0.frame, window: window) }
             .map { String(format: " drawn %.2f:1", $0) } ?? ""
