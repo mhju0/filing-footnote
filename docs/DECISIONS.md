@@ -2948,3 +2948,23 @@ Where this entry and an older one disagree, this entry wins; the older entries a
   내 회사), the year-compare screen and margin calculations, and the onboarding guide and tips.
 - **Unchanged:** approved summaries, figures, exact decimals and the neutrality guard. This is
   UI only.
+
+## D138 · Every filing in the app stays reachable from the company · 2026-12-09 (`ACCEPTED`)
+
+#128 removed the company page's 「최신 공시」 link. Since then the full filing list showed
+only the newest periodic reports, ten event filings from the last 12 months, and the notices
+since the oldest of those ten. Anything else in the bundle was unreachable from the company.
+In the December 5 release that meant Costco's FY2025 annual report and 101 notices across
+8 Korean companies. The owner asked on 2026-12-09 that older filings stay reachable.
+
+- The full list (`CompanyFilingsView`) keeps its recent part unchanged. It then adds a section
+  **이전 공시 / Earlier filings**: every other filing of the company in the bundle, newest
+  first and with the full date, followed by a row 「이전 안내 공시 N건」 that opens the
+  notices filed before the recent span.
+- The company page's 「N건 모두 보기」 count includes the earlier filings.
+- With earlier filings listed, the end note says the list holds every filing of the
+  company in the app; older ones remain behind the DART or SEC link.
+- The ten-filing and 12-month caps (D106) still shape the recent part; this entry only
+  adds what they left out. D106 is not edited.
+- Also decided the same day: the growth-rate calculation stays reachable only from company
+  compare (removed elsewhere in #130).

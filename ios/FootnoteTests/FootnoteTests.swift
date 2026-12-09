@@ -272,6 +272,8 @@ struct CopyTests {
                 Copy.dataDate(date, language), Copy.noticesRow(count: 3, language),
                 Copy.noticesIntro(count: 3, since: date, dataAsOf: date, language),
                 Copy.endNote(listed: 9, capped: false, language), Copy.endNote(listed: 10, capped: true, language),
+                Copy.endNote(listed: 10, capped: true, earlier: 2, language), Copy.earlierNoticesRow(count: 3, language),
+                Copy.earlierNoticesIntro(count: 3, before: date, language),
                 Copy.allFilingsLink(.dart, language), Copy.openOriginal(.sec, language),
                 Copy.filedOn(date, language), Copy.market(.dart, language),
             ]
@@ -410,6 +412,18 @@ struct FilingPageTests {
     @Test func endNoteWithNoFilings() {
         #expect(Copy.endNote(listed: 0, capped: false, .ko) == "최근 1년 동안 낸 공시가 없어요.")
         #expect(Copy.endNote(listed: 0, capped: false, .en) == "No filings in the last 12 months.")
+    }
+
+    /// D138: with earlier filings listed, the end note says the list holds every filing in the
+    /// app, even when nothing falls in the last 12 months.
+    @Test func endNoteWithEarlierFilings() throws {
+        #expect(Copy.endNote(listed: 0, capped: false, earlier: 1, .ko)
+            == "앱에 담긴 이 회사 공시를 모두 보여 줘요. 그보다 오래된 공시는 위\u{00A0}링크에서 볼 수 있어요.")
+        #expect(Copy.endNote(listed: 10, capped: true, earlier: 3, .en)
+            == "Every filing of this company in the app. Older ones are behind the link\u{00A0}above.")
+        let before = try #require(CivilDate(iso: "2026-08-21"))
+        #expect(Copy.earlierNoticesIntro(count: 7, before: before, .ko).hasSuffix("2026년\u{00A0}8월\u{00A0}21일 전에 낸 7건이에요."))
+        #expect(Copy.earlierNoticesRow(count: 1, .en) == "1 earlier notice")
     }
 
     /// The notices intro names the year when the span starts in an earlier year.

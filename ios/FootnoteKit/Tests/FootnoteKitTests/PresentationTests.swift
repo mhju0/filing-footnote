@@ -159,6 +159,42 @@ struct CompanyPageTests {
         #expect(!page.filings.contains { $0.id == "dart:20261029000539" })
     }
 
+    /// D138: every filing and notice of the company in the bundle is on the full list once,
+    /// either in the recent part or under 이전 공시.
+    @Test func everyFilingAndNoticeIsListedOnce() throws {
+        for companyID in [BundleStoreTests.samsung, BundleStoreTests.apple] {
+            let page = try #require(CompanyPage(store: store, companyID: companyID))
+            let listed = [page.quarterReport?.filing.id].compactMap { $0 } + page.periodicReports.map(\.filing.id)
+                + page.filings.map(\.id) + page.earlierFilings.map(\.id)
+            #expect(listed.sorted() == store.filings(forCompany: companyID).map(\.id).sorted())
+            let notices = (page.notices + page.earlierNotices).map(\.id)
+            #expect(notices.sorted() == store.notices(forCompany: companyID).map(\.id).sorted())
+        }
+        let samsung = try #require(CompanyPage(store: store, companyID: BundleStoreTests.samsung))
+        // Samsung has exactly ten event filings in the fixture: none earlier, 7 earlier notices.
+        #expect(samsung.earlierFilings.isEmpty)
+        #expect(samsung.earlierNotices.count == 7)
+        #expect(samsung.earlierNotices.allSatisfy { $0.filedOn < samsung.noticesSince })
+    }
+
+    /// An older annual report behind a quarterly one (Costco in the December 5 release) and
+    /// a filing outside the 12-month window both land under 이전 공시.
+    @Test func olderReportsAndFilingsAreEarlier() throws {
+        let store = try Support.editedFixture("""
+            UPDATE filings SET filed_on = '2025-11-17' WHERE id = 'dart:20261029000539';
+            INSERT INTO filings (id, company_id, kind, category, form, sec_items, title_original,
+                filed_on, period_label, source_url, is_corrected, source_text_sha256)
+            SELECT 'dart:20250311000001', company_id, kind, category, form, sec_items, title_original,
+                '2025-03-11', 'FY2024', source_url, is_corrected, source_text_sha256
+            FROM filings WHERE id = 'dart:20260310000123'
+            """)
+        let page = try #require(CompanyPage(store: store, companyID: BundleStoreTests.samsung))
+        #expect(page.periodicReports.map(\.filing.id) == ["dart:20260310000123"])
+        #expect(page.earlierFilings.map(\.id).contains("dart:20250311000001"))
+        #expect(page.earlierFilings.map(\.id).contains("dart:20261029000539"))
+        #expect(page.earlierFilings.map(\.filedOn) == page.earlierFilings.map(\.filedOn).sorted(by: >))
+    }
+
     /// The restated tag follows the figure: here the prior year's revenue is restated.
     @Test func restatedPriorYear() throws {
         let store = try Support.editedFixture(

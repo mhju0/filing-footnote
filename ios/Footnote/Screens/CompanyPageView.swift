@@ -110,7 +110,7 @@ struct CompanyPageView: View {
                         secondLine: store.firstSummaryLine(filingID: filing.id, language: language), showsCompany: false)
                 }
             }
-            if listedCount > 0 || !page.notices.isEmpty {
+            if listedCount > 0 || !page.notices.isEmpty || !page.earlierNotices.isEmpty {
                 NavigationLink(value: Route.companyFilings(page.company.id)) {
                     Text(words: language("\(listedCount)건 모두 보기", "All \(listedCount)"))
                         .font(.body.weight(.semibold))
@@ -129,9 +129,10 @@ struct CompanyPageView: View {
 
     private static let recentCount = 5
 
-    /// The rows the full list shows: the reports, then the event filings of the last 12 months.
+    /// The filings the full list shows: the reports, the event filings of the last 12 months
+    /// and the earlier ones (D138). Notices are not counted.
     private var listedCount: Int {
-        (page.quarterReport == nil ? 0 : 1) + page.periodicReports.count + page.filings.count
+        (page.quarterReport == nil ? 0 : 1) + page.periodicReports.count + page.filings.count + page.earlierFilings.count
     }
 
     /// The title (name, origin tag, Pine underline) and under it the ticker and data date.
@@ -162,8 +163,13 @@ struct NoticesSheet: View {
     @Environment(\.dismiss) private var dismiss
     let page: CompanyPage
     var matchingNotice: Notice?
+    /// Lists the notices filed before the recent ones (D138).
+    var earlier = false
 
     private var intro: String {
+        if earlier {
+            return Copy.earlierNoticesIntro(count: page.earlierNotices.count, before: page.noticesSince, language)
+        }
         if let matchingNotice {
             let receipt = matchingNotice.id.split(separator: ":").last.map(String.init) ?? matchingNotice.id
             return Titles.name(of: page.company, language: language) + Copy.dot + receipt
@@ -175,7 +181,7 @@ struct NoticesSheet: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(matchingNotice.map { [$0] } ?? page.notices) { notice in
+                    ForEach(earlier ? page.earlierNotices : matchingNotice.map { [$0] } ?? page.notices) { notice in
                         NoticeRow(notice: notice, regulator: page.company.regulator)
                     }
                 } header: {
