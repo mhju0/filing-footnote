@@ -17,6 +17,9 @@ struct FootnoteApp: App {
         WindowGroup {
             RootView(library: library, guide: guide, about: about)
                 .environment(following)
+                #if DEBUG && os(iOS)
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-FootnoteDarkAppearance") ? .dark : nil)
+                #endif
         }
         .commands { GuideCommands(guide: guide, about: about) }
         #if os(macOS)

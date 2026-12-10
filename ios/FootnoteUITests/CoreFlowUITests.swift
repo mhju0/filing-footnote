@@ -19,11 +19,22 @@ final class CoreFlowUITests: XCTestCase {
         AuditFixture.prepareDevice(for: self)
         let voiceOver = XCUIDevice.shared.voiceOverService
         let wasEnabled = voiceOver.isEnabled
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .portrait }
         if !wasEnabled { try voiceOver.enable() }
-        defer { if !wasEnabled { try? voiceOver.disable() } }
+        defer { if !wasEnabled && voiceOver.isEnabled { try? voiceOver.disable() } }
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
-                                      bundle: try AuditFixture.glossaryBundle(for: self))
-        // Right after launch VoiceOver may not have spoken yet ("No speech available").
+                                      bundle: try AuditFixture.glossaryBundle(for: self),
+                                      arguments: isPad ? ["-FootnoteScroll", "filings"] : [])
+        let link = app.buttons["browse-filings"]
+        if isPad {
+            // Start in the company column. With VoiceOver already on, a swipe from the
+            // window's resize handle moves focus instead of scrolling the list.
+            guard link.wait(for: \.isHittable, toEqual: true, timeout: 10) else {
+                return XCTFail("The company's All filings link did not come on screen")
+            }
+            link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         var speechTrail = [(try? voiceOver.currentSpeech().utterance) ?? ""]
         // VoiceOver can restore its previous position partway down this company.
         for forward in [false, true] {
@@ -38,8 +49,13 @@ final class CoreFlowUITests: XCTestCase {
         guard speechTrail.last?.contains("All ") == true else {
             return XCTFail("VoiceOver did not reach All filings link: \(speechTrail)")
         }
-        app.buttons["browse-filings"].doubleTap()
-        let quarter = identified("dart:20261116000111", in: app)
+        link.doubleTap()
+        let list = identified("company-filings-page", in: app)
+        guard list.waitForExistence(timeout: 8) else {
+            let heard = try voiceOver.currentSpeech().utterance
+            return XCTFail("VoiceOver did not open All filings: \(heard). \(app.debugDescription)")
+        }
+        let quarter = list.descendants(matching: .any)["dart:20261116000111"].firstMatch
         guard quarter.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             let heard = try voiceOver.currentSpeech().utterance
             return XCTFail("VoiceOver after activation: \(heard). \(app.debugDescription)")
@@ -218,7 +234,7 @@ final class CoreFlowUITests: XCTestCase {
         // The notices launch opens the full list with its notices sheet over it; closing the
         // sheet leaves the list. Through the company page, the largest size on the iPad kept
         // 「N건 모두 보기」 out of reach (2026-12-10).
-        let app = AuditFixture.launch("notices=\(Self.samsung)", language: "ko", size: size, bundle: bundle)
+        let app = AuditFixture.launch("notices=\(Self.samsung)", language: "ko", size: size, bundle: bundle, dark: dark)
         let close = app.buttons["닫기"]
         let ready = { close.waitForExistence(timeout: 10) }
         XCTAssertTrue(ready())

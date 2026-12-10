@@ -32,7 +32,18 @@ struct PeerPicker: View {
             .navigationTitle(PageCopy.pickerTitle(language))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button { dismiss() } label: {
+                    Text(words: PageCopy.cancel(language))
+                        .foregroundStyle(Theme.pine)
+                        .frame(maxWidth: .infinity, minHeight: Theme.minTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(Theme.background)
+                .accessibilityIdentifier("picker-cancel")
+            }
+            #else
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(PageCopy.cancel(language)) { dismiss() }
@@ -40,6 +51,7 @@ struct PeerPicker: View {
                         .accessibilityIdentifier("picker-cancel")
                 }
             }
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 400, minHeight: 560)

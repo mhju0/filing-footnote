@@ -115,6 +115,7 @@ struct CompanyPageView: View {
                     Text(words: language("\(listedCount)건 모두 보기", "All \(listedCount)"))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Theme.pine)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
                 }
                 .listRowBackground(Theme.surface)
