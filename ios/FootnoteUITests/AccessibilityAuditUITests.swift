@@ -291,6 +291,16 @@ final class AccessibilityAuditUITests: XCTestCase {
             defer { app.terminate() }
             XCTAssertTrue(screen.waitUntilReady(in: app))
             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+            let comparison = language == "ko"
+                ? ["2025 회계연도 3분기, 7–9월", "79조 987억원", "2026년 11월 16일"]
+                : ["Q3 FY2025, Jul–Sep", "₩79.10 trillion", "Nov 16, 2026"]
+            var result: [String: CGFloat] = [:]
+            for name in comparison {
+                let text = page.staticTexts[name].firstMatch
+                app.reveal(text, column: page)
+                XCTAssertTrue(text.exists, name)
+                result[name] = text.frame.height
+            }
             let link = page.buttons["open-original"]
             app.reveal(link, column: page)
             XCTAssertTrue(link.isHittable)
@@ -301,7 +311,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                 let file = "quarter-source-\(language)-\(dark ? "dark" : "light")-\(size == nil ? "default" : "AX").png"
                 try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
             }
-            var result = ["original title": label.frame.height, "original caption": caption.frame.height]
+            result["original title"] = label.frame.height
+            result["original caption"] = caption.frame.height
             let disclosures = language == "ko"
                 ? ["공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
                 : ["Share filing citation", "Filing details", "Exact figures and calculation", "What it means", "See annual figures"]
@@ -478,8 +489,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         while let node = nodes.popLast() {
             nodes.append(contentsOf: node.children)
             if node.elementType == .staticText, node.children.isEmpty, !node.label.isEmpty,
-               !node.frame.isEmpty, node.frame.minY >= page.frame.minY, node.frame.maxY <= page.frame.maxY {
+               !node.frame.isEmpty, node.frame.intersects(page.frame) {
                 guard node.frame.minX >= page.frame.minX, node.frame.maxX <= page.frame.maxX else { return false }
+                if !page.frame.contains(node.frame),
+                   try !textIsVisible(node.label, language: "en", in: app, frame: node.frame.intersection(page.frame)) {
+                    return false
+                }
                 labels.insert(node.label)
             }
         }
@@ -634,8 +649,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                             && issue.compactDescription == "Dynamic Type font sizes are unsupported"
                         if clipping || growth {
                             let labels = korean
-                                ? ["DART에서 분기 보고서 원문 보기", "공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
-                                : ["Open the quarterly report on DART", "Share filing citation", "Filing details",
+                                ? ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기", "공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
+                                : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
                                    "Exact figures and calculation", "What it means", "See annual figures"]
                             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
                             let caption = page.buttons["open-original"].staticTexts["dart.fss.or.kr, Needs an internet connection"]
