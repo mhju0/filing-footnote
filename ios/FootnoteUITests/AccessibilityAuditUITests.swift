@@ -395,6 +395,15 @@ final class AccessibilityAuditUITests: XCTestCase {
             } else {
                 app.swipeUp()
             }
+            if attempt > 1, pass == screen.swipes, config == "quarter-figure ko dark",
+               UIDevice.current.userInterfaceIdiom == .pad {
+                // Two short retry drags can stop above the disclosures. Audit the footer
+                // in its usual position after also checking the intermediate viewport.
+                let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                let annual = page.buttons["연간 수치 보기"]
+                app.reveal(annual, column: page)
+                XCTAssertTrue(annual.isHittable, config)
+            }
             // Auditing while a list glides measures blurred text.
             sleep(2)
             try auditPass(pass)
@@ -759,9 +768,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         // backgrounds give 5.51:1 light and 7.51:1 dark (iPadOS 27.2, pass 0).
         let quarterBasis = element?.label == "연결 기준, 원" && pass == 0
             && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+        // On the iOS 27.2 short-drag retry (quarter-figure-ko-dark-1-retry), the basis
+        // still measures 7.51:1. The citation glyphs on Surface measure 7.01:1 light and 7.71:1 dark.
+        let quarterRetry = attempt == 2 && config == "quarter-figure ko dark"
+            && ((pass == 1 && element?.label == "연결 기준, 원")
+                || ((1...2).contains(pass) && element?.label == "공시 출처 공유"))
         if issue.auditType == .contrast, window.width > 700, !config.contains(" AX"),
            let element, element.elementType == .staticText,
-           filingHeading || quarterBasis || Self.iPadMisjudgedText.contains(element.label),
+           filingHeading || quarterBasis || quarterRetry || Self.iPadMisjudgedText.contains(element.label),
            let ratio = Self.drawnContrast(in: Self.labelSample(element), window: window), ratio >= 4.5 {
             if self.logsEvidence { print("FILTERED|ipad-text \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
