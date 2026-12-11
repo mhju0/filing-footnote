@@ -337,6 +337,7 @@ struct SourceSection: View {
                 ShareLink(item: Copy.filingCitation(filing, company: company, source: source, url: url, language)) {
                     HStack(spacing: 12) {
                         Text(words: language("공시 출처 공유", "Share filing citation"))
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Image(systemName: "square.and.arrow.up").accessibilityHidden(true)
                     }

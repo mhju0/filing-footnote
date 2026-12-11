@@ -14,8 +14,8 @@ import XCTest
 /// failing, when looking for new findings, and `TEST_RUNNER_FOOTNOTE_AUDIT_SHOTS=<folder>`
 /// to save a screenshot of each audited pass there.
 ///
-/// The findings and filters dated 2026-12-08 and 2026-12-09 were measured on the iOS 26.0
-/// simulator (iPhone 17 Pro, iPad Pro 11-inch (M5) in landscape) under Xcode 27.2.
+/// The iOS 27.2 baseline uses iPhone 17 Pro and landscape iPad Pro 11-inch (M5).
+/// The 2026-12-08 and 2026-12-09 measurements below used the iOS 26.0 runtime.
 final class AccessibilityAuditUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let apple = "sec:0000320193"
@@ -53,9 +53,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             return opensInDetail && window.width > 700 && window.width > window.height ? 0.79 : 0.5
         }
 
-        @MainActor func launch(language: String, size: String? = nil, bundle: String) -> XCUIApplication {
+        @MainActor func launch(language: String, size: String? = nil, bundle: String, dark: Bool = false) -> XCUIApplication {
             AuditFixture.launch(route, language: language, size: size, bundle: bundle,
-                                arguments: arguments, showsWelcome: showsWelcome)
+                                arguments: arguments, showsWelcome: showsWelcome, dark: dark)
         }
 
         @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
@@ -139,6 +139,10 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     private var attachedClippingViewports: Set<String> = []
     private var recording: Bool { ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_RECORD"] == "1" }
+
+    private var logsEvidence: Bool {
+        recording || ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] != nil
+    }
 
     @MainActor func testAuditKoreanDefault() throws { try auditAll(language: "ko") }
     @MainActor func testAuditEnglishDefault() throws { try auditAll(language: "en") }
@@ -252,6 +256,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             (about, { textStartingWith("Company filings from", in: $0) }),
         ], language: "en", minimumGrowth: 1.4)
         verifyGrowth(controlProbes, language: "en", minimumGrowth: 1)
+
     }
 
     @MainActor private func auditAll(language: String, size: String? = nil, dark: Bool = false) throws {
@@ -273,18 +278,72 @@ final class AccessibilityAuditUITests: XCTestCase {
                     if attempt == 2 { XCTFail("\(config): audit timed out twice") }
                 }
             }
+            if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || (language == "ko" && dark) {
+                try checkQuarterSourceGrowth(screen, language: language, dark: dark, bundle: bundle)
+            }
+        }
+    }
+
+    @MainActor private func checkQuarterSourceGrowth(_ screen: Screen, language: String, dark: Bool, bundle: String) throws {
+        let title = language == "ko" ? "DART에서 분기 보고서 원문 보기" : "Open the quarterly report on DART"
+        func heights(size: String?) throws -> [String: CGFloat] {
+            let app = screen.launch(language: language, size: size, bundle: bundle, dark: dark)
+            defer { app.terminate() }
+            XCTAssertTrue(screen.waitUntilReady(in: app))
+            let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+            let comparison = language == "ko"
+                ? ["2025 회계연도 3분기, 7–9월", "79조 987억원", "2026년 11월 16일"]
+                : ["Q3 FY2025, Jul–Sep", "₩79.10 trillion", "Nov 16, 2026"]
+            var result: [String: CGFloat] = [:]
+            for name in comparison {
+                let text = page.staticTexts[name].firstMatch
+                app.reveal(text, column: page)
+                XCTAssertTrue(text.exists, name)
+                result[name] = text.frame.height
+            }
+            let link = page.buttons["open-original"]
+            app.reveal(link, column: page)
+            XCTAssertTrue(link.isHittable)
+            let label = link.staticTexts[title]
+            let caption = link.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "dart.fss.or.kr")).firstMatch
+            XCTAssertTrue(label.exists && caption.exists)
+            if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] {
+                let file = "quarter-source-\(language)-\(dark ? "dark" : "light")-\(size == nil ? "default" : "AX").png"
+                try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(file))
+            }
+            result["original title"] = label.frame.height
+            result["original caption"] = caption.frame.height
+            let disclosures = language == "ko"
+                ? ["공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
+                : ["Share filing citation", "Filing details", "Exact figures and calculation", "What it means", "See annual figures"]
+            for name in disclosures {
+                let button = page.buttons[name]
+                app.reveal(button, column: page)
+                let text = button.staticTexts[name]
+                XCTAssertTrue(text.exists, name)
+                result[name] = text.frame.height
+            }
+            return result
+        }
+        let normal = try heights(size: nil)
+        let large = try heights(size: Self.accessibilityXL)
+        print("AUDIT-GROWTH|quarter source \(language): \(normal) → \(large)")
+        for (name, height) in normal {
+            XCTAssertGreaterThan(height, 0, name)
+            // Disclosure labels include the 44 pt minimum target at default size.
+            XCTAssertGreaterThan(try XCTUnwrap(large[name]), name.hasPrefix("original ") ? height * 1.4 : height, name)
         }
     }
 
     @MainActor private func auditScreen(_ screen: Screen, _ config: String, language: String, size: String?,
                                         bundle: String, attempt: Int) throws {
-        let app = screen.launch(language: language, size: size, bundle: bundle)
+        let dark = config.hasSuffix(" dark")
+        let app = screen.launch(language: language, size: size, bundle: bundle, dark: dark)
         defer { app.terminate() }
         guard screen.waitUntilReady(in: app) else {
             XCTFail("\(config): expected screen content did not appear")
             return
         }
-        let dark = config.hasSuffix(" dark")
         AuditFixture.relaunchUntilAppearance(dark: dark, app) { screen.waitUntilReady(in: app) }
         AuditFixture.checkAppearance(dark: dark, config)
         let isAboutTop = screen.name == "about"
@@ -312,6 +371,14 @@ final class AccessibilityAuditUITests: XCTestCase {
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
         }
         sleep(1)
+        if isAboutBottom, config == "about-bottom ko AX", UIDevice.current.userInterfaceIdiom == .pad, attempt > 1 {
+            // scrollTo(.bottom) aligns the link with the sheet edge. On iPadOS 27.2
+            // the contrast audit at that exact offset timed out twice in 15 s. Finish
+            // scrolling the list, then check the same footer and refusal at the resting offset.
+            let page = app.descendants(matching: .any)["about-page"].firstMatch
+            dragUp(in: page, by: 0.12)
+            XCTAssertTrue(screen.waitUntilReady(in: app), config)
+        }
         try auditPass(0)
         for pass in 1..<(screen.swipes + 1) {
             if isAboutTop && unseenRefusals.isEmpty { break }
@@ -327,6 +394,15 @@ final class AccessibilityAuditUITests: XCTestCase {
                 swipeUp(in: app.windows.firstMatch, x: x)
             } else {
                 app.swipeUp()
+            }
+            if attempt > 1, pass == screen.swipes, config == "quarter-figure ko dark",
+               UIDevice.current.userInterfaceIdiom == .pad {
+                // Two short retry drags can stop above the disclosures. Audit the footer
+                // in its usual position after also checking the intermediate viewport.
+                let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                let annual = page.buttons["연간 수치 보기"]
+                app.reveal(annual, column: page)
+                XCTAssertTrue(annual.isHittable, config)
             }
             // Auditing while a list glides measures blurred text.
             sleep(2)
@@ -351,6 +427,21 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
                                           frame: CGRect) throws -> Bool {
+        try labelsAreVisible([tail], language: language, in: app, frame: frame)
+    }
+
+    @MainActor private func labelsAreVisible(_ labels: [String], language: String, in app: XCUIApplication,
+                                             frame: CGRect) throws -> Bool {
+        let text = try recognizedLines(language: language, in: app, frame: frame).joined(separator: " ")
+        let visible = Self.normalized(text)
+        return labels.allSatisfy { visible.contains(Self.normalized($0)) }
+    }
+
+    private static func normalized(_ value: String) -> String {
+        String(value.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    @MainActor private func recognizedLines(language: String, in app: XCUIApplication, frame: CGRect) throws -> [String] {
         let window = app.frame
         let pixels = try XCTUnwrap(Self.upright(XCUIScreen.main.screenshot(), window: window))
         let region = frame.intersection(window)
@@ -363,10 +454,68 @@ final class AccessibilityAuditUITests: XCTestCase {
             height: region.height / window.height)
         try VNImageRequestHandler(cgImage: pixels).perform([request])
         let lines = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-        let text = lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        if recording { print("AUDIT-OCR-READ|\(frame): \(text)") }
-        func letters(_ text: String) -> String { String(text.lowercased().filter(\.isLetter)) }
-        return letters(text).contains(letters(tail))
+        let recognized = lines.compactMap { $0.topCandidates(1).first?.string }
+        if logsEvidence { print("AUDIT-OCR-READ|\(frame): \(recognized.joined(separator: " "))") }
+        return recognized
+    }
+
+    @MainActor private func quarterTextIsAccessible(in app: XCUIApplication, bars: [CGRect]) throws -> Bool {
+        let window = app.frame
+        guard let top = bars.filter({ $0.maxY < window.midY }).map(\.maxY).max(),
+              let bottom = bars.filter({ $0.minY > window.midY }).map(\.minY).min() else { return false }
+        let body = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+        let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+        let headline = page.staticTexts["quarter-figure-change"].label
+        guard headline.contains("86조 617억 4,700만원"), headline.contains("8.80퍼센트 증가") else { return false }
+        var nodes: [any XCUIElementSnapshot] = [try page.snapshot()]
+        var labels = Set<String>()
+        while let node = nodes.popLast() {
+            nodes.append(contentsOf: node.children)
+            if node.frame.intersects(body), !node.label.isEmpty { labels.insert(Self.normalized(node.label)) }
+        }
+        let lines = try recognizedLines(language: "ko", in: app, frame: body)
+        guard lines.contains(where: { $0.contains("617억원") }) else { return false }
+        let copy = page.buttons["copy-figure"]
+        return lines.allSatisfy { line in
+            // Vision sometimes reads the upward triangle as A. The headline above
+            // separately verifies that VoiceOver speaks the increase and its exact rate.
+            // In quarter-figure-ko-dark-0 the two overlapping sheets of the copy icon
+            // were read as “2)” immediately before the button text.
+            if line == "2) 수치 복사" {
+                return copy.label == "수치 복사" && copy.images["doc.on.doc"].exists
+            }
+            let value = Self.normalized(line.replacingOccurrences(of: "A 8.80%", with: "▲ 8.80%"))
+            let represented = !value.isEmpty && labels.contains(where: { $0.contains(value) })
+            if !represented { print("AUDIT-OCR-UNMATCHED|quarter figure: \(line)") }
+            return represented
+        }
+    }
+
+    @MainActor private func aboutTextIsVisible(in app: XCUIApplication) throws -> Bool {
+        let page = try app.descendants(matching: .any)["about-page"].firstMatch.snapshot()
+        var nodes: [any XCUIElementSnapshot] = [page]
+        var labels = Set<String>()
+        while let node = nodes.popLast() {
+            nodes.append(contentsOf: node.children)
+            if node.elementType == .staticText, node.children.isEmpty, !node.label.isEmpty,
+               !node.frame.isEmpty, node.frame.intersects(page.frame) {
+                guard node.frame.minX >= page.frame.minX, node.frame.maxX <= page.frame.maxX else { return false }
+                if !page.frame.contains(node.frame),
+                   try !textIsVisible(node.label, language: "en", in: app, frame: node.frame.intersection(page.frame)) {
+                    return false
+                }
+                labels.insert(node.label)
+            }
+        }
+        let steps: Set<String> = [
+            "A model drafts", "Rules check each line", "Matched to the source", "The owner approves",
+            "A language model reads the filing and drafts plain sentences. Some filings get a fixed sentence filled in from the filing's table.",
+            "A line with an amount, percentage or period in digits, judgement words, a prediction or advice, or one not attributed to the company, is rejected.",
+            "Each line is matched to the filing's own sentences it rests on. You can open them under the summary.",
+            "Only lines the owner has read and approved ship in the app.",
+        ]
+        guard steps.isSubset(of: labels) else { return false }
+        return try labelsAreVisible(Array(labels), language: "en", in: app, frame: page.frame)
     }
 
     /// Waits, up to ten seconds, until two screenshots half a second apart match. Under load
@@ -390,7 +539,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] {
             let suffix = attempt == 1 ? "" : "-retry"
             let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass)\(suffix).png"
-            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
+            let screenshot = URL(fileURLWithPath: file)
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: screenshot)
+            // Pair the pixels with labels and frames, including text the audit passed.
+            let tree = screenshot.deletingPathExtension().appendingPathExtension("txt")
+            try app.debugDescription.write(to: tree, atomically: true, encoding: .utf8)
         }
         let allBars = (app.navigationBars.allElementsBoundByIndex + app.tabBars.allElementsBoundByIndex
             + app.toolbars.allElementsBoundByIndex).map(\.frame)
@@ -399,9 +552,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         // (a strip at the top or bottom) count, or every element would pass as "under a bar".
         let bars = allBars.filter { $0.height < window.height / 4 }
         // The iPad split view: the sidebar floats over the content column (its bar starts at the
-        // leading edge and is narrower than a third of the window). On the iPad (iOS 26.0
-        // simulator) it floats inset from the edge: its bar is (10, 32, 280, 54) in a 1210-point
-        // window.
+        // leading edge and is narrower than a third of the window). Its bar starts at x 0
+        // on iPadOS 27.2 and x 10 on 26.0 in the 1210-point landscape window.
         let sidebar = bars.first { $0.minX <= 16 && $0.width < window.width / 3 }
             .map { CGRect(x: 0, y: 0, width: $0.maxX, height: window.height) }
         // The quarter report's investor event row (I11), for the `bottom-edge` filter.
@@ -449,7 +601,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                     if issue.auditType == .contrast, config.hasPrefix("welcome "), app.frame.width > 700,
                        let element, element.frame.minY >= app.buttons["welcome-start"].frame.minY
                         || element.frame.maxY <= 60 {
-                        if self.recording { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
+                        if self.logsEvidence { print("FILTERED|below-sheet|\(config) #\(pass): \(element.label)") }
                         return true
                     }
                     // The audit warns that these "may be clipped at larger Dynamic Type sizes". Each
@@ -459,14 +611,66 @@ final class AccessibilityAuditUITests: XCTestCase {
                     // rows (on the iPad too, in dark) and About's Show the welcome again (iPad,
                     // dark, 2026-12-09). Passes only when the whole label is read from the pixels
                     // inside the reported frame.
+                    // On iOS 27.2 the 43 × 21 pt frame on company-typed-none-en-dark-0
+                    // contains “All 12”, including both digits. Check its pixels on each run.
+                    let browseCount = pass == 0 && ["company-typed-none en", "company-typed-none en dark"].contains(config)
+                        && element?.label == "All 12"
                     if issue.auditType == .textClipped, let element,
-                       ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
+                       browseCount || ["welcome-title", "typed-note", "how-written-link"].contains(element.identifier)
                         || ["What it means", "용어 뜻", "See annual figures", "연간 수치 보기", "Filing details", "공시 정보",
                            "Show the welcome again", "처음 안내 다시 보기"].contains(element.label) {
                         let label = element.label.replacingOccurrences(of: "\n", with: " ")
                         if (try? self.textIsVisible(label, language: config.contains(" ko") ? "ko" : "en", in: app, frame: element.frame)) == true {
                             print("AUDIT-OCR|\(config) #\(pass) shown in full: \(label)")
                             return true
+                        }
+                    }
+                    // iOS 27.2 on iPhone reports Korean text with no location at the top
+                    // of the quarter figure. Match each line between the bars to a label
+                    // in the visible tree (quarter-figure-ko-0 and quarter-figure-ko-dark-0).
+                    if element == nil, issue.auditType == .elementDetection,
+                       issue.compactDescription == "Potentially inaccessible text", pass == 0,
+                       UIDevice.current.userInterfaceIdiom == .phone, ["quarter-figure ko", "quarter-figure ko dark"].contains(config),
+                       (try? self.quarterTextIsAccessible(in: app, bars: bars)) == true {
+                        print("AUDIT-OCR|\(config) #0 visible quarter text represented in the tree")
+                        return true
+                    }
+                    // about-en-0 and about-en-dark-0 on iPadOS 27.2 show the four full
+                    // steps and their explanations. Compare every fully visible text label
+                    // in the sheet with its pixels when the audit supplies no element.
+                    if element == nil, issue.auditType == .textClipped, issue.compactDescription == "Text clipped",
+                       window.width > 700, pass == 0, ["about en", "about en dark"].contains(config),
+                       (try? self.aboutTextIsVisible(in: app)) == true {
+                        print("AUDIT-OCR|\(config) #0 About sheet text shown in full")
+                        return true
+                    }
+                    // The first or second swipe can reach the quarter figure footer. iOS 27.2 sometimes
+                    // supplies no frame. The source and disclosure labels must be drawn in
+                    // full. checkQuarterSourceGrowth also compares both source fonts
+                    // at default and AX sizes in this audit method.
+                    if element == nil, (1...2).contains(pass),
+                       ["quarter-figure en", "quarter-figure en dark", "quarter-figure ko", "quarter-figure ko dark"].contains(config) {
+                        let korean = config.contains(" ko")
+                        let clipping = !korean && issue.auditType == .textClipped && issue.compactDescription == "Text clipped"
+
+                        let growth = (window.width > 700 || (config == "quarter-figure ko dark" && pass == 2))
+                            && issue.auditType == .dynamicType
+                            && issue.compactDescription == "Dynamic Type font sizes are unsupported"
+                        if clipping || growth {
+                            let labels = korean
+                                ? ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기", "공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
+                                : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
+                                   "Exact figures and calculation", "What it means", "See annual figures"]
+                            let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                            let caption = page.buttons["open-original"].staticTexts["dart.fss.or.kr, Needs an internet connection"]
+                            let captionVisible = !clipping || (caption.exists &&
+                                (try? self.textIsVisible(caption.label, language: "en", in: app,
+                                                         frame: caption.frame.insetBy(dx: -2, dy: -2))) == true)
+                            if captionVisible, page.exists,
+                               (try? self.labelsAreVisible(labels, language: korean ? "ko" : "en", in: app, frame: page.frame)) == true {
+                                print("AUDIT-OCR|\(config) #\(pass) quarter source and disclosures shown in full")
+                                return true
+                            }
                         }
                     }
                     return self.handle(issue, element: element, config, pass: pass, attempt: attempt, bars: bars,
@@ -514,6 +718,15 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
+        // On iOS 27.2 a swipe can leave the quarter comparison under the iPhone status bar.
+        // In quarter-figure-en-dark-1 the number at y 16–37 is blurred behind the clock
+        // and Wi-Fi indicator. Before the swipe its own glyphs are #E9EEF0 on #192024 (14.10:1).
+        if config == "quarter-figure en dark", pass == 1, UIDevice.current.userInterfaceIdiom == .phone,
+           issue.auditType == .contrast, let element, element.elementType == .staticText, element.label == "₩86.06",
+           bars.contains(where: { $0.minY > 0 && $0.maxY < window.midY && element.frame.maxY <= $0.minY }) {
+            if logsEvidence { print("FILTERED|status-bar-quarter|" + where_) }
+            return true
+        }
         // The audit fails text in the band just above the floating tab bar, where the system's
         // scroll edge effect starts, even Ink on white (`₩86.06 trillion` sampled #21353B on
         // #FFFFFF, 13:1, audit shots company-en-0 and quarter-figure-en-0, 2026-12-08). Such a
@@ -528,7 +741,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                    || bar.maxY < window.midY && element.frame.minY >= bar.maxY && element.frame.minY - bar.maxY < 48
            }),
            let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
-            if self.recording { print("FILTERED|bottom-band \(String(format: "%.2f", ratio)):1|" + where_) }
+            if self.logsEvidence { print("FILTERED|bottom-band \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
         }
         // The welcome and About pages are sheets on the iPad, over the dimmed split view, whose
@@ -538,20 +751,33 @@ final class AccessibilityAuditUITests: XCTestCase {
         if element == nil, window.width > 700, issue.auditType == .elementDetection,
            ["welcome ", "about ", "about-bottom "].contains(where: { config.hasPrefix($0) }),
            issue.compactDescription == "Potentially inaccessible text" {
-            if self.recording { print("FILTERED|behind-sheet|" + where_) }
+            if self.logsEvidence { print("FILTERED|behind-sheet|" + where_) }
             return true
         }
         // iPad only, at the default text size: the audit fails these labels on some runs and
-        // passes them on others, and passes the same labels on the iPhone. Each frame holds only
-        // the text on its background, and the drawn pixels measure the asset ratio (iPad audits
-        // 2026-12-09): 005930 5.96:1 (Muted on Surface); Payouts and 배당·자사주, an unselected
-        // chip, 6.48:1 light and 8.74:1 dark (Pine on its tint); Korea, 최근 실적 and 연도별
-        // 5.51:1 light, 연도별 7.51:1 dark (Muted section headers on Background). Only these
-        // labels, and only when the drawn ratio is 4.5:1 or more.
-        if issue.auditType == .contrast, window.width > 700, let element, element.elementType == .staticText,
-           Self.iPadMisjudgedText.contains(element.label),
-           let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
-            if self.recording { print("FILTERED|ipad-text \(String(format: "%.2f", ratio)):1|" + where_) }
+        // passes them on others, and passes the same labels on the iPhone. A frame can extend
+        // beyond the label where the column ends. On iPadOS 27.2, Payouts and 배당·자사주 use Pine
+        // on the bordered button fill: 4.95:1 light and 5.32:1 dark. Including the adjacent
+        // column gave 6.48:1 and 8.74:1. For 005930 on Surface the ratios are 5.96:1 light
+        // and 6.62:1 dark. The section headings use Muted on Background (5.51:1 and 7.51:1).
+        // Accept these labels only when pixels within their own column reach 4.5:1.
+        let filingHeading = element?.label == "공시 내용" && pass == 0
+            && ["company ko", "filing-dividend ko", "filing-outlook ko", "filing-results ko", "filing-corrected ko",
+                "news ko", "company-typed ko", "company-typed-none ko"].contains(config)
+        // In the Korean filing header and quarter basis, samples of the glyphs and their
+        // backgrounds give 5.51:1 light and 7.51:1 dark (iPadOS 27.2, pass 0).
+        let quarterBasis = element?.label == "연결 기준, 원" && pass == 0
+            && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+        // On the iOS 27.2 short-drag retry (quarter-figure-ko-dark-1-retry), the basis
+        // still measures 7.51:1. The citation glyphs on Surface measure 7.01:1 light and 7.71:1 dark.
+        let quarterRetry = attempt == 2 && config == "quarter-figure ko dark"
+            && ((pass == 1 && element?.label == "연결 기준, 원")
+                || ((1...2).contains(pass) && element?.label == "공시 출처 공유"))
+        if issue.auditType == .contrast, window.width > 700, !config.contains(" AX"),
+           let element, element.elementType == .staticText,
+           filingHeading || quarterBasis || quarterRetry || Self.iPadMisjudgedText.contains(element.label),
+           let ratio = Self.drawnContrast(in: Self.labelSample(element), window: window), ratio >= 4.5 {
+            if self.logsEvidence { print("FILTERED|ipad-text \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
         }
         // The iPad's About sheet runs from about y 87 to y 736 of the 834-point window; rows
@@ -561,12 +787,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         // (`The figures are in different currencies…` at y 735 to 774, drawn 3.37:1). The About
         // page's frame is the sheet, (315, 87, 580, 650). Only rows less than a quarter inside
         // it; the next drag brings them in, and they are audited there.
-        if issue.auditType == .contrast, window.width > 700, let element,
+        // On iPhone 17 Pro (iOS 27.2), about-en-dark-1 shows “A model drafts” scrolled
+        // entirely above the sheet at y 2–23 (1.00:1). On about-ko-dark-1 the body
+        // at y 3–61 overlaps the status bar above the sheet.
+        if issue.auditType == .contrast, let element,
            ["about ", "about-bottom "].contains(where: { config.hasPrefix($0) }) {
             let page = XCUIApplication().descendants(matching: .any)["about-page"].firstMatch.frame
             let inside = element.frame.intersection(page)
-            if !page.isEmpty, inside.isNull || inside.height < element.frame.height / 4 {
-                if self.recording { print("FILTERED|outside-about-sheet \(page.integral)|" + where_) }
+            let clippedOnPad = window.width > 700 && inside.height < element.frame.height / 4
+            if !page.isEmpty, inside.isNull || clippedOnPad {
+                if self.logsEvidence { print("FILTERED|outside-about-sheet \(page.integral)|" + where_) }
                 return true
             }
         }
@@ -578,7 +808,7 @@ final class AccessibilityAuditUITests: XCTestCase {
            ["welcome ", "about ", "about-bottom ", "notices "].contains(where: { config.hasPrefix($0) }),
            element.frame.maxY > window.maxY - 140,
            let ratio = Self.drawnContrast(in: element.frame, window: window), ratio >= 4.5 {
-            if self.recording { print("FILTERED|sheet-edge \(String(format: "%.2f", ratio)):1|" + where_) }
+            if self.logsEvidence { print("FILTERED|sheet-edge \(String(format: "%.2f", ratio)):1|" + where_) }
             return true
         }
         // The quarter figure page after a swipe: "Potentially inaccessible text" with no element,
@@ -586,14 +816,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         // the only text drawn outside it is the scrolled-away figure fading under the top bar.
         if element == nil, pass > 0, config.hasPrefix("quarter-figure "), issue.auditType == .elementDetection,
            issue.compactDescription == "Potentially inaccessible text" {
-            if self.recording { print("FILTERED|quarter-figure-scrolled|" + where_) }
+            if self.logsEvidence { print("FILTERED|quarter-figure-scrolled|" + where_) }
             return true
         }
         if let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
                                              investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
                                              allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
             // Issues without an element are always printed, so a log shows them.
-            if self.recording || element == nil { print("FILTERED|\(reason)|" + where_) }
+            if self.logsEvidence || element == nil { print("FILTERED|\(reason)|" + where_) }
             return true
         }
         // The frame and the drawn contrast, so a failure in a full run can be checked by hand,
@@ -666,6 +896,18 @@ final class AccessibilityAuditUITests: XCTestCase {
         context.rotate(by: .pi / 2)
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         return context.makeImage()
+    }
+
+    @MainActor private static func labelSample(_ element: any XCUIElementSnapshot) -> CGRect {
+        let frame = element.frame
+        // The payouts chip crosses the iPad column edge. Sample its leading glyphs on
+        // the chip, away from the adjacent column (news-en-dark-0, iOS 27.2).
+        if ["Payouts", "배당·자사주"].contains(element.label) {
+            return CGRect(x: frame.minX, y: frame.minY + frame.height / 4,
+                          width: min(20, frame.width), height: frame.height / 2)
+        }
+        // Full-width section headings can include the next row's surface at the edge.
+        return frame.insetBy(dx: 0, dy: frame.height / 4)
     }
 
     /// Labels the iPad audit misjudges (see `handle`).
@@ -881,8 +1123,8 @@ enum AuditFixture {
     /// where the split view shows all three columns.
     @MainActor static func prepareDevice(dark: Bool = false, for test: XCTestCase) {
         // Switched while the previous test's app was still running, the next launch kept the
-        // old appearance: a dark test after a light one drew light (iPhone 17 Pro, iOS 26.0;
-        // iPad Pro 11-inch, iOS 27.2; 2026-12-09). Quit it first; `checkAppearance` verifies.
+        // old appearance. On iOS 27.2 both devices also need the debug launch override.
+        // Quit the previous app before setting the new appearance and verifying its screenshot.
         let app = XCUIApplication()
         if app.state != .notRunning { app.terminate() }
         XCUIDevice.shared.appearance = dark ? .dark : .light
@@ -937,12 +1179,13 @@ enum AuditFixture {
 
     @MainActor static func launch(
         _ route: String?, language: String?, size: String? = nil, bundle: String, arguments extra: [String] = [],
-        showsWelcome: Bool = false
+        showsWelcome: Bool = false, dark: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
         // `-language` pins the stored language for the whole run (the argument domain wins
         // over what the app saves), so a launch that tests the switch passes nil.
         var arguments = ["-FootnoteBundle", bundle]
+        if dark { arguments.append("-FootnoteDarkAppearance") }
         if showsWelcome {
             arguments.append("-FootnoteResetGuide")
         } else {

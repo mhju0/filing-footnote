@@ -266,6 +266,7 @@ struct QuarterFigureView: View {
         .listRowBackground(Theme.tint)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(PageCopy.quarterSpoken(row, currency: page.currency, language))
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier("quarter-figure-change")
     }
 

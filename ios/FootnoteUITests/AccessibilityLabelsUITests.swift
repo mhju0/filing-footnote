@@ -51,7 +51,9 @@ final class AccessibilityLabelsUITests: XCTestCase {
             let frame = button.frame
             XCTAssertFalse(button.label.trimmingCharacters(in: .whitespaces).isEmpty,
                            "\(config): a button has no label: \(button.debugDescription)")
-            guard screen.contains(frame), !bars.contains(where: { $0.contains(frame) }) else { continue }
+            // The picker supplies its own Cancel button above the bottom safe area.
+            let systemSized = button.identifier != "picker-cancel" && bars.contains { $0.contains(frame) }
+            guard screen.contains(frame), !systemSized else { continue }
             // A thousandth of a point of slack: a 44-point button can come back as
             // 43.99999999999994 after the frame is converted to screen coordinates.
             XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.001, "\(config): \(button.label) is \(frame)")
