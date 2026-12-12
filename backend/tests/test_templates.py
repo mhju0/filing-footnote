@@ -397,3 +397,26 @@ def test_the_outlook_prompt_attributes_and_avoids_forecast() -> None:
         assert summaries.CATEGORY_GUIDANCE[category] in summaries.event_system_prompt(category)
     target = _model_target()
     assert summaries.system_prompt(target) == summaries.event_system_prompt("outlook")
+
+
+def test_template_batch_writes_one_complete_checkpoint(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from app.build import summaries
+
+    writes = []
+    original = summaries.write_staged
+
+    def checkpoint(path, rows):
+        original(path, rows)
+        writes.append(read_jsonl(path))
+
+    monkeypatch.setattr(summaries, "write_staged", checkpoint)
+    target = _template_target()
+    batch = [replace(target, filing_id=f"dart:{n:014d}") for n in range(8)]
+    _run(_Model(), batch, tmp_path, max_calls=0)
+    assert len(writes) == 1
+    assert len(writes[0]) == 16
+    assert {row["filing_id"] for row in writes[0]} == {t.filing_id for t in batch}
+    again, _ = _run(_Model(), batch, tmp_path)
+    assert again.cached == len(batch) and len(writes) == 1

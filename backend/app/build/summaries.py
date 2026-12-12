@@ -1099,6 +1099,7 @@ async def generate(
             reviewed[(row["filing_id"], row["section"])].append(_summary_row(row))
     rows = {_row_key(row): row for row in staged}
     result = GenerateResult()
+    pending_templates = False
     for target in targets:
         reviewed_rows = reviewed.get((target.filing_id, target.section))
         if reviewed_rows and reviewed_event_pair_input_sha256(
@@ -1137,7 +1138,7 @@ async def generate(
                 rows[_row_key(row)] = row
             stats.record("generate", "template", target.filing_id, target.section,
                          model=TEMPLATE_MODEL)  # fmt: skip
-            write_staged(staged_path, rows.values())
+            pending_templates = True
             continue
         if limit is not None and result.generated + result.withheld + len(result.planned) >= limit:
             continue
@@ -1148,6 +1149,9 @@ async def generate(
         if dry_run:
             result.planned.append((target, key))
             continue
+        if pending_templates:
+            write_staged(staged_path, rows.values())
+            pending_templates = False
         assert client is not None
         try:
             new_rows = await generate_one(client, stats, target, key)
@@ -1166,6 +1170,8 @@ async def generate(
             result.generated += 1
         else:
             result.withheld += 1
+        write_staged(staged_path, rows.values())
+    if pending_templates:
         write_staged(staged_path, rows.values())
     return result, stats
 
