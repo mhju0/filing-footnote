@@ -379,7 +379,9 @@ async def load_build_input(
     engine = create_async_engine(database_url)
     try:
         async with engine.connect() as connection:
-            await connection.execute(text("SET TRANSACTION READ ONLY"))
+            await connection.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            )
             return BuildInput(
                 companies=tuple(await read_companies(connection)),
                 annual_filings=tuple(await read_annual_filings(connection)),
