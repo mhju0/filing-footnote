@@ -1254,6 +1254,37 @@ def _pr_text(name: str, tp: int, predicted: int, gold: int) -> str:
             f"recall {tp}/{gold} ({pct(tp, gold)})")  # fmt: skip
 
 
+# Evaluation vocabulary only. A related product elsewhere in the filing does not
+# establish the product named in a claim, and an equity award is not a cash award.
+_REVIEW_CONCEPTS = {
+    "system semiconductor": ("시스템반도체", "systemsemiconductor"),
+    "memory semiconductor": ("메모리반도체", "memorysemiconductor"),
+    "hydrogen vehicle": ("수소차", "수소전기차", "hydrogenvehicle", "hydrogencar"),
+    "cash bonus": ("현금보너스", "현금성과급", "cashbonus", "cashincentive"),
+    "stock option": ("주식매수선택권", "스톡옵션", "stockoption"),
+}
+
+
+def review_signals(line: LineResult) -> tuple[str, ...]:
+    """Evaluation only. Never alter the release verdict or an owner acceptance."""
+    if line.verdict == UNSUPPORTED:
+        return ()
+    signals = [reason for reason in line.reasons if reason in (
+        "direction differs", "negation differs", "parallel line is partly",
+    )]
+    claim = "".join(line.text.casefold().split())
+    evidence = "".join("".join(span.text.casefold().split()) for span in line.spans)
+    for concept, aliases in _REVIEW_CONCEPTS.items():
+        if any(a in claim for a in aliases) and not any(a in evidence for a in aliases):
+            signals.append(f"no matching {concept} in the cited sentences")
+    if line.lang == "ko" and line.method == "direct" and "보도" in claim:
+        pattern = r"([가-힣]{2,}(?:경제|일보|신문|뉴스|방송))(?:가|이|은|는)"
+        for outlet in re.findall(pattern, line.text):
+            if outlet not in evidence:
+                signals.append(f"unverified attribution: {outlet}")
+    return tuple(signals)
+
+
 def eval_report(result: EvalResult, show: bool = False) -> list[str]:
     out = [f"aligner {ALIGNER_VERSION}, lexicon {load_lexicon().version}: {len(result.pairs)} "
            "labelled lines"]  # fmt: skip
@@ -1270,11 +1301,18 @@ def eval_report(result: EvalResult, show: bool = False) -> list[str]:
     for gold, row in result.confusion().items():
         out.append(f"  {gold:<11} " + " ".join(f"{row[v]:>3}" for v in VERDICTS))
     if show:
+        for gold in VERDICTS:
+            rows = [line for _, label, line in result.pairs if label == gold]
+            signalled = sum(bool(review_signals(line)) for line in rows)
+            out.append(f"  Additional review signals on gold {gold}: {signalled}/{len(rows)}")
         for case, gold, line in result.pairs:
-            if gold != line.verdict:
-                out.append(f"  MISS {case['id']} {line.lang}{line.line_no} gold {gold} got "
+            signals = review_signals(line)
+            if gold != line.verdict or signals:
+                label = "MISS" if gold != line.verdict else "REVIEW"
+                reasons = dict.fromkeys((*line.reasons, *signals))
+                out.append(f"  {label} {case['id']} {line.lang}{line.line_no} gold {gold} got "
                            f"{line.verdict} {_ratio(line.coverage)} "
-                           + "; ".join(line.reasons))  # fmt: skip
+                           + "; ".join(reasons))  # fmt: skip
     return out
 
 

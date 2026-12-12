@@ -517,3 +517,27 @@ def test_the_eval_reproduces_the_recorded_numbers() -> None:
     flagged = frozenset({f.PARTLY, f.UNSUPPORTED})
     assert result.precision_recall(flagged) == (20, 24, 28)
     assert result.subset(split="test").precision_recall(flagged) == (6, 10, 11)
+
+
+def test_review_signals_cover_the_ten_misses_without_changing_release_verdicts():
+    pairs = f.run_eval().pairs
+    missed = [(case["id"], line) for case, gold, line in pairs
+              if gold == f.UNSUPPORTED and line.verdict != gold]
+    assert len(missed) == 10
+    for name, line in missed:
+        assert f.review_signals(line), (name, line.lang)
+    assert sum(bool(f.review_signals(line)) for _, gold, line in pairs
+               if gold == f.SUPPORTED) <= 2
+
+
+@pytest.mark.parametrize(("lang", "sentence"), [
+    ("en", "The board granted stock options to employees."),
+    ("en", "The board approved an annual cash incentive."),
+    ("ko", "회사는 임직원에게 주식매수선택권을 부여했어요."),
+    ("ko", "회사는 수소전기차 생산 계획을 발표했어요."),
+    ("ko", "한국일보가 신규 공장 계획을 보도했어요."),
+])
+def test_supported_control_claims_do_not_trigger_review(lang, sentence):
+    result = f.check_section({lang: [sentence]}, sentence)[lang][0]
+    assert result.verdict == f.SUPPORTED
+    assert not f.review_signals(result)
