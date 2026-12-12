@@ -140,8 +140,9 @@ struct DirectoryIndex: Sendable {
         func receipts(_ ids: [String]) -> [String: Int] {
             var result: [String: Int] = [:]
             for (index, id) in ids.enumerated() {
-                let receipt = id.split(separator: ":").last.map(String.init) ?? id
-                for key in [id, receipt].map(SearchText.normalized) where result[key] == nil {
+                let normalized = SearchText.normalized(id)
+                let receipt = normalized.split(separator: ":").last.map(String.init) ?? normalized
+                for key in [normalized, receipt] where result[key] == nil {
                     result[key] = index
                 }
             }
@@ -158,12 +159,20 @@ struct DirectoryIndex: Sendable {
             return (company.id, Set(names.map { SearchText.words($0).joined() }))
         }
         let candidates = store.newsFeed.allFilings + store.filings.filter { $0.kind != .event }
+        // Many rows share a form, category or translated title. Discard the lookup after construction.
+        var normalized: [String: String] = [:]
+        func titleKey(_ text: String) -> String {
+            if let key = normalized[text] { return key }
+            let key = SearchText.words(text).joined()
+            normalized[text] = key
+            return key
+        }
         entries = candidates.sorted { $0.filedOn > $1.filedOn }.map { filing in
             let titles = Language.allCases.flatMap { lang in
                 [filing.category.label(lang), Titles.title(for: filing, language: lang)]
             } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]
             return Entry(filing: filing, form: SearchText.normalized(filing.form),
-                         titles: titles.map { SearchText.words($0).joined() })
+                         titles: Array(Set(titles.map(titleKey))).filter { !$0.isEmpty })
         }
     }
 }
