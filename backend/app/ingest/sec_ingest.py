@@ -197,7 +197,8 @@ def select_target_filing(
         )
     return max(
         filings,
-        key=lambda f: (f.filing_date is not None, f.filing_date or datetime.date.min),
+        key=lambda f: (f.filing_date is not None, f.filing_date or datetime.date.min,
+                       f.accession_number),
     )
 
 
@@ -365,12 +366,14 @@ class SecFilingAdapter:
         else:
             target = select_target_filing(filings, self.accession_number)
 
-        document = await self.client.fetch_document(
-            self.cik, target.accession_number, target.primary_document
-        )
-        sections = extract_10k_prose(document.raw_bytes)
-        chunks = chunk_document(sections)
+        async def read_document():
+            document = await self.client.fetch_document(
+                self.cik, target.accession_number, target.primary_document
+            )
+            return document, chunk_document(extract_10k_prose(document.raw_bytes))
 
+        if not self.prior:
+            document, chunks = await read_document()
         save: dict = {}
         if self.pinned is not None:
             save["on_body"] = self.pinned.sink(sec_companyfacts_path(cik10))
@@ -383,6 +386,8 @@ class SecFilingAdapter:
         fiscal_year = _filing_fiscal_year(target, own_facts)
         if self.prior:
             _require_prior_year(filings, facts, target, fiscal_year)
+            document, chunks = await read_document()
+
         normalized = build_sec_normalized_filing(
             company_match=company_match,
             cik10=cik10,
