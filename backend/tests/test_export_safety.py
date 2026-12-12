@@ -113,3 +113,17 @@ def test_nested_pin_links_and_cycles_are_checked_before_cleanup(tmp_path):
                 "--pinned", str(pins), "--out", str(response), "--report", str(report)]) == 1
     assert response.read_text() == report.read_text() == "unchanged"
     validate_outputs(tmp_path / "other", report, pinned=(pins,))
+
+
+@pytest.mark.parametrize("flag", ["--out", "--report"])
+def test_refused_export_preserves_reviewed_event_receipts(tmp_path, monkeypatch, flag):
+    from app.build import model
+
+    receipt = tmp_path / "reviewed-event-receipts.json"
+    receipt.write_text("owner decision")
+    monkeypatch.setattr(model, "REVIEWED_EVENT_RECEIPTS", receipt)
+    output = receipt if flag == "--out" else tmp_path / "bundle"
+    report = receipt if flag == "--report" else tmp_path / "report"
+    assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
+                "--out", str(output), "--report", str(report)]) == 1
+    assert receipt.read_text() == "owner decision"

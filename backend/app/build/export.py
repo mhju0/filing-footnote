@@ -345,16 +345,19 @@ def run(
     argv: Sequence[str] | None = None,
     load: Callable[[argparse.Namespace], BuildInput] = _load_from_database,
 ) -> int:
-    from app.build import source, summaries
+    from app.build import model, source, summaries
 
     args = _parser().parse_args(argv)
     report_path = args.report or report_path_for(args.out)
     try:
         validate_outputs(
             args.out, report_path,
-            (args.approved or summaries.APPROVED_PATH, args.excluded or source.EXCLUDED_PATH,
-             args.excluded_sections or source.EXCLUDED_SECTIONS_PATH, args.faithfulness,
-             faithfulness.ACCEPTED_PATH, *(BACKEND_DIR.parent / "contracts").glob("*.json")),
+            (*(path for path in (args.approved, args.excluded, args.excluded_sections) if path),
+             args.faithfulness,
+             faithfulness.ACCEPTED_PATH, model.REVIEWED_EVENT_RECEIPTS,
+             summaries.APPROVED_PATH, source.EXCLUDED_PATH, source.EXCLUDED_SECTIONS_PATH,
+             summaries.STAGED_PATH, summaries.CALLS_PATH, faithfulness.REPORT_PATH,
+             *(BACKEND_DIR.parent / "contracts").glob("*.json")),
             tuple(args.pinned or [DEFAULT_PINNED_DIR]),
         )
     except (BuildError, OSError, RuntimeError) as exc:
