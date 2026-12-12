@@ -95,3 +95,21 @@ def test_symlinked_parent_and_missing_outputs_collide(tmp_path):
     alias.symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises(BuildError):
         validate_outputs(tmp_path / "new", alias / "new")
+
+
+def test_nested_pin_links_and_cycles_are_checked_before_cleanup(tmp_path):
+    pins = tmp_path / "pins"
+    pins.mkdir()
+    external = tmp_path / "external"
+    external.mkdir()
+    (pins / "sec").symlink_to(external, target_is_directory=True)
+    (external / "back").symlink_to(pins, target_is_directory=True)
+    response = tmp_path / "evidence.json"
+    response.write_text("unchanged")
+    (external / "response").symlink_to(response)
+    report = tmp_path / "report"
+    report.write_text("unchanged")
+    assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
+                "--pinned", str(pins), "--out", str(response), "--report", str(report)]) == 1
+    assert response.read_text() == report.read_text() == "unchanged"
+    validate_outputs(tmp_path / "other", report, pinned=(pins,))

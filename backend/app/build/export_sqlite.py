@@ -78,14 +78,32 @@ def validate_outputs(
             raise BuildError([f"expected a regular output file: {path}"])
         if any(aliases(path, source) for source in inputs):
             raise BuildError([f"output collides with an input: {path}"])
-        for root in pinned:
-            if canonical(path).is_relative_to(canonical(root)):
-                raise BuildError([f"output collides with pinned data: {path}"])
-            linked = path.exists() and path.stat().st_nlink > 1
-            for entry in root.rglob("*"):
-                if entry.is_symlink() and canonical(path).is_relative_to(canonical(entry)):
-                    raise BuildError([f"output collides with a pinned link: {path}"])
-                if linked and aliases(path, entry):
+
+    outputs = {canonical(out), canonical(report)}
+    linked = [p for p in (out, report) if p.exists() and p.stat().st_nlink > 1]
+    pending = list(pinned)
+    visited: set[tuple[int, int]] = set()
+    while pending:
+        root = pending.pop()
+        resolved = canonical(root)
+        if any(path.is_relative_to(resolved) for path in outputs):
+            raise BuildError([f"output collides with pinned data under {root}"])
+        try:
+            info = root.stat()
+        except FileNotFoundError:
+            continue
+        identity = info.st_dev, info.st_ino
+        if identity in visited:
+            continue
+        visited.add(identity)
+        with os.scandir(root) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                if entry.is_dir():
+                    pending.append(path)
+                elif (entry.is_symlink() and canonical(path) in outputs) or any(
+                    output.samefile(path) for output in linked if path.exists()
+                ):
                     raise BuildError([f"output aliases pinned data: {path}"])
 
 
