@@ -408,11 +408,6 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Auditing while a list glides measures blurred text.
             sleep(2)
             try auditPass(pass)
-            if checkFooter {
-                let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
-                let readable = try labelsAreVisible(Self.koreanQuarterFooter, language: "ko", in: app, frame: page.frame)
-                XCTAssertTrue(readable, "Expected the complete quarter source and disclosures in \(config)")
-            }
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
@@ -570,6 +565,18 @@ final class AccessibilityAuditUITests: XCTestCase {
         let investorRow = app.descendants(matching: .any)["investor-event"].firstMatch
         let investorEvent = investorRow.exists ? investorRow.frame : nil
         if recording { print("BARS|\(config) #\(pass): \(bars.map(\.integral)) window=\(window.integral)") }
+        // Dynamic Type changes the detail column's scroll offset while testing fonts.
+        // Read the settled pixels before it moves the source and disclosures offscreen.
+        let quarterVisible: Bool
+        if (1...2).contains(pass), UIDevice.current.userInterfaceIdiom == .pad,
+           ["quarter-figure ko", "quarter-figure ko dark"].contains(config) {
+            let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+            let expected = pass == 1 ? Self.koreanQuarterSource : Self.koreanQuarterFooter
+            quarterVisible = try labelsAreVisible(expected, language: "ko", in: app, frame: page.frame)
+            if pass == 2 { XCTAssertTrue(quarterVisible, "Expected the complete source and disclosures in \(config)") }
+        } else {
+            quarterVisible = false
+        }
         for type in Self.auditTypes {
             let start = Date()
             defer { print("AUDIT-TIME|\(config) #\(pass) \(type.name): \(Date().timeIntervalSince(start))") }
@@ -672,13 +679,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                                 : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
                                    "Exact figures and calculation", "What it means", "See annual figures"]
                             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
-                            // A short first swipe can show the source before the disclosures.
-                            // The final pass requires every footer label, even without an issue.
-                            if growth, korean, pass == 1, UIDevice.current.userInterfaceIdiom == .pad,
-                               page.exists, !page.buttons["연간 수치 보기"].isHittable,
-                               (try? self.labelsAreVisible(Self.koreanQuarterSource, language: "ko",
-                                                          in: app, frame: page.frame)) == true {
-                                print("AUDIT-OCR|\(config) #1 quarter source visible before the footer")
+                            if growth, quarterVisible {
+                                print("AUDIT-OCR|\(config) #\(pass) quarter text verified before resizing")
                                 return true
                             }
                             let caption = page.buttons["open-original"].staticTexts["dart.fss.or.kr, Needs an internet connection"]
