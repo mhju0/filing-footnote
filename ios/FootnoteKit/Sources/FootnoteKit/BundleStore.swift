@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import Synchronization
 
 public enum BundleError: Error, Equatable, Sendable {
     case cannotOpen(path: String, message: String)
@@ -49,6 +50,13 @@ public struct BundleStore: Sendable {
     public let glossary: [GlossaryEntry]
     /// The 소식 feed, built once when the bundle is opened.
     private var builtNewsFeed: NewsFeed?
+    private let byCompany: [String: [Filing]]
+    private let companyNotices: [String: [Notice]]
+    final class Indexes: Sendable {
+        let directory = Mutex<DirectoryIndex?>(nil)
+        let orderedFeed = Mutex<[Filing]?>(nil)
+    }
+    let indexes = Indexes()
 
     public init(contentsOf url: URL) throws(BundleError) {
         let db = try Database(path: url.path)
@@ -206,6 +214,8 @@ public struct BundleStore: Sendable {
                 termKey: try row.text(0), language: try row.choice(1), term: try row.text(2),
                 plain: try row.text(3), formal: try row.optionalText(4))
         }
+        byCompany = Dictionary(grouping: filings, by: \.companyID)
+        companyNotices = Dictionary(grouping: notices, by: \.companyID)
         builtNewsFeed = NewsFeed(store: self)
     }
 
@@ -247,28 +257,28 @@ public struct BundleStore: Sendable {
 
     /// Newest first: `filed_on` descending, then `id` descending.
     public func filings(forCompany companyID: String) -> [Filing] {
-        filings.filter { $0.companyID == companyID }
+        byCompany[companyID] ?? []
     }
 
     /// The exporter's annual scope ranks fiscal period first, then receipt date and filing ID.
     public func annualFilings(forCompany companyID: String) -> [Filing] {
-        filings.filter { $0.companyID == companyID && $0.kind == .annual }.sorted {
+        filings(forCompany: companyID).filter { $0.kind == .annual }.sorted {
             ($0.periodLabel ?? "", $0.filedOn, $0.id) > ($1.periodLabel ?? "", $1.filedOn, $1.id)
         }
     }
 
     /// Quarterly reports, newest first.
     public func quarterlyFilings(forCompany companyID: String) -> [Filing] {
-        filings.filter { $0.companyID == companyID && $0.kind == .quarterly }
+        filings(forCompany: companyID).filter { $0.kind == .quarterly }
     }
 
     public func eventFilings(forCompany companyID: String) -> [Filing] {
-        filings.filter { $0.companyID == companyID && $0.kind == .event }
+        filings(forCompany: companyID).filter { $0.kind == .event }
     }
 
     /// Newest first, as `filings(forCompany:)`.
     public func notices(forCompany companyID: String) -> [Notice] {
-        notices.filter { $0.companyID == companyID }
+        companyNotices[companyID] ?? []
     }
 
     /// In `position` order.

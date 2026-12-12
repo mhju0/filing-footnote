@@ -1,7 +1,7 @@
 import Foundation
 
 /// 소식 / News: the event filings the company pages list, across every company, newest first
-/// and grouped by the day they were filed (D86). Built on `CompanyPage`, so a filing shows here
+/// and grouped by the day they were filed (D86). Shares the company page’s event selection, so a filing shows here
 /// only when its company page lists it, and 새 공시 follows the same `Freshness` rule.
 public struct NewsFeed: Sendable {
     /// At most this many filings, so the feed stays a short read (DESIGN.md: each screen
@@ -18,9 +18,9 @@ public struct NewsFeed: Sendable {
 
     public init(store: BundleStore) {
         let order = Dictionary(uniqueKeysWithValues: store.companies.map { ($0.id, $0.sortOrder) })
+        let start = CompanyPage.windowStart(endingOn: store.meta.dataAsOf)
         let listed = store.companies
-            .compactMap { CompanyPage(store: store, companyID: $0.id) }
-            .flatMap(\.filings)
+            .flatMap { CompanyPage.recentEvents(in: store, companyID: $0.id, since: start) }
             // Newest first; on the same day, companies in list order, then the filing id.
             .sorted {
                 if $0.filedOn != $1.filedOn { return $0.filedOn > $1.filedOn }

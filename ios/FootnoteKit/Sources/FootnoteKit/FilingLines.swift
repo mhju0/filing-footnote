@@ -73,11 +73,7 @@ public enum SearchText {
     }
 
     /// Match both numbered forms and complete regulator form names present in the edition.
-    fileprivate static func filingQuery(_ words: [String], filings: [Filing]) -> (words: [String], forms: Set<String>) {
-        let forms = Set(filings.map(\.form)).flatMap { raw -> [String] in
-            let form = normalized(raw)
-            return [form, String(form.prefix { $0 != "/" })]
-        }
+    fileprivate static func filingQuery(_ words: [String], forms: [String]) -> (words: [String], forms: Set<String>) {
         var result: [String] = []
         var requestedForms: Set<String> = []
         var start = words.startIndex
@@ -127,53 +123,94 @@ public struct DirectoryMatches: Sendable {
     public var isEmpty: Bool { filings.isEmpty && notice == nil && terms.isEmpty }
 }
 
+struct DirectoryIndex: Sendable {
+    struct Entry: Sendable {
+        let filing: Filing
+        let form: String
+        let titles: [String]
+    }
+
+    let entries: [Entry]
+    let forms: [String]
+    let aliases: [(String, Set<String>)]
+    let filingReceipts: [String: Int]
+    let noticeReceipts: [String: Int]
+
+    init(store: BundleStore) {
+        func receipts(_ ids: [String]) -> [String: Int] {
+            var result: [String: Int] = [:]
+            for (index, id) in ids.enumerated() {
+                let receipt = id.split(separator: ":").last.map(String.init) ?? id
+                for key in [id, receipt].map(SearchText.normalized) where result[key] == nil {
+                    result[key] = index
+                }
+            }
+            return result
+        }
+        filingReceipts = receipts(store.filings.map(\.id))
+        noticeReceipts = receipts(store.notices.map(\.id))
+        forms = Set(store.filings.map(\.form)).flatMap { raw -> [String] in
+            let form = SearchText.normalized(raw)
+            return [form, String(form.prefix { $0 != "/" })]
+        }
+        aliases = store.companies.map { company in
+            let names = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
+            return (company.id, Set(names.map { SearchText.words($0).joined() }))
+        }
+        let candidates = store.newsFeed.allFilings + store.filings.filter { $0.kind != .event }
+        entries = candidates.sorted { $0.filedOn > $1.filedOn }.map { filing in
+            let titles = Language.allCases.flatMap { lang in
+                [filing.category.label(lang), Titles.title(for: filing, language: lang)]
+            } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]
+            return Entry(filing: filing, form: SearchText.normalized(filing.form),
+                         titles: titles.map { SearchText.words($0).joined() })
+        }
+    }
+}
+
 extension BundleStore {
     /// Filings and terms that match `query` in either language. An empty query matches
     /// nothing.
     public func directoryMatches(_ query: String, language: Language) -> DirectoryMatches {
         let needle = SearchText.normalized(query)
         guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
-        func matchesReceipt(_ id: String) -> Bool {
-            let receipt = id.split(separator: ":").last.map(String.init) ?? id
-            return SearchText.normalized(receipt) == needle || SearchText.normalized(id) == needle
+        let index = indexes.directory.withLock { cached in
+            if let cached { return cached }
+            let built = DirectoryIndex(store: self)
+            cached = built
+            return built
         }
         if needle.first?.isNumber == true || needle.hasPrefix("dart:") || needle.hasPrefix("sec:") {
-            if let filing = filings.first(where: { matchesReceipt($0.id) }) {
-                return DirectoryMatches(filings: [filing], filingCount: 1, notice: nil, terms: [])
+            if let i = index.filingReceipts[needle] {
+                return DirectoryMatches(filings: [filings[i]], filingCount: 1, notice: nil, terms: [])
             }
-            if let notice = notices.first(where: { matchesReceipt($0.id) }) {
-                return DirectoryMatches(filings: [], filingCount: 0, notice: notice, terms: [])
+            if let i = index.noticeReceipts[needle] {
+                return DirectoryMatches(filings: [], filingCount: 0, notice: notices[i], terms: [])
             }
         }
         let tokens = SearchText.words(query)
         let terms = Array(sortedGlossary(language: language, matching: query).prefix(DirectoryMatches.maxTerms))
         guard !tokens.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: terms) }
-        let search = SearchText.filingQuery(tokens, filings: filings)
+        let search = SearchText.filingQuery(tokens, forms: index.forms)
         let hasForm = !search.forms.isEmpty
         let titleQueries = Set([tokens.joined(), search.words.joined()]).filter { !$0.isEmpty }
-        let topicsByCompany = Dictionary(uniqueKeysWithValues: companies.compactMap { company -> (String, [String])? in
-            let aliases = [company.nameKo, company.nameEn, Titles.name(of: company, language: .en), company.ticker]
-            let names = Set(aliases.map { SearchText.words($0).joined() })
-            return SearchText.topics(in: search.words, companyNames: names, hasForm: hasForm).map { (company.id, $0) }
+        let topicsByCompany = Dictionary(uniqueKeysWithValues: index.aliases.compactMap { id, names in
+            SearchText.topics(in: search.words, companyNames: names, hasForm: hasForm).map { (id, $0) }
         })
-        let candidates = newsFeed.allFilings + filings.filter { $0.kind != .event }
-        let matched = candidates.filter { filing in
+        let matched = index.entries.filter { entry in
             if hasForm {
-                let actual = SearchText.normalized(filing.form)
-                guard search.forms.allSatisfy({ actual == $0 || actual == $0 + "/a" }) else { return false }
+                guard search.forms.allSatisfy({ entry.form == $0 || entry.form == $0 + "/a" }) else { return false }
                 if search.words.isEmpty { return true }
             }
-            let titles = (Language.allCases.flatMap { lang in
-                [filing.category.label(lang), Titles.title(for: filing, language: lang)]
-            } + [filing.form, filing.titleOriginal, filing.periodLabel ?? ""]).map { SearchText.words($0).joined() }
+            let titles = entry.titles
             if titleQueries.contains(where: { query in titles.contains { $0.contains(query) } }) { return true }
-            guard let topics = topicsByCompany[filing.companyID] else { return false }
+            guard let topics = topicsByCompany[entry.filing.companyID] else { return false }
             return topics.allSatisfy { word in
                 titles.contains { $0.contains(word) }
             }
-        }.sorted { $0.filedOn > $1.filedOn }
+        }
         return DirectoryMatches(
-            filings: Array(matched.prefix(DirectoryMatches.maxFilings)), filingCount: matched.count, notice: nil,
+            filings: matched.prefix(DirectoryMatches.maxFilings).map(\.filing), filingCount: matched.count, notice: nil,
             terms: terms)
     }
 }

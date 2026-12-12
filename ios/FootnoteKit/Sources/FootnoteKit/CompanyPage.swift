@@ -28,6 +28,12 @@ public struct CompanyPage: Sendable {
     /// Notices filed before `noticesSince`, newest first (D138).
     public let earlierNotices: [Notice]
 
+    static func recentEvents(in store: BundleStore, companyID: String, since: CivilDate) -> [Filing] {
+        Array(store.eventFilings(forCompany: companyID).lazy
+            .filter { $0.filedOn >= since && $0.filedOn <= store.meta.dataAsOf }
+            .prefix(maxFilings))
+    }
+
     public init?(store: BundleStore, companyID: String) {
         guard let company = store.company(id: companyID) else { return nil }
         self.company = company
@@ -39,11 +45,9 @@ public struct CompanyPage: Sendable {
             .prefix(Self.maxPeriodicReports - (quarterReport == nil ? 0 : 1))
             .map { PeriodicReport(filing: $0, store: store) }
         let windowStart = Self.windowStart(endingOn: dataAsOf)
-        let inWindow = store.eventFilings(forCompany: companyID)
-            .filter { $0.filedOn >= windowStart && $0.filedOn <= dataAsOf }
-        let events = Array(inWindow.prefix(Self.maxFilings))
+        let events = Self.recentEvents(in: store, companyID: companyID, since: windowStart)
         months = FilingMonth.group(events)
-        isCapped = inWindow.count >= Self.maxFilings
+        isCapped = events.count >= Self.maxFilings
         let since = isCapped ? events.last?.filedOn ?? windowStart : windowStart
         noticesSince = since
         let companyNotices = store.notices(forCompany: companyID).filter { $0.filedOn <= dataAsOf }
