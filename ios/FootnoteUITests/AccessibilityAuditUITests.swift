@@ -395,10 +395,10 @@ final class AccessibilityAuditUITests: XCTestCase {
             } else {
                 app.swipeUp()
             }
-            if attempt > 1, pass == screen.swipes, config == "quarter-figure ko dark",
+            if pass == 1, ["quarter-figure ko", "quarter-figure ko dark"].contains(config),
                UIDevice.current.userInterfaceIdiom == .pad {
-                // Two short retry drags can stop above the disclosures. Audit the footer
-                // in its usual position after also checking the intermediate viewport.
+                // On iPad a swipe can leave the disclosure rows below the detail column.
+                // Reach the footer that the source and text-growth checks inspect.
                 let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
                 let annual = page.buttons["연간 수치 보기"]
                 app.reveal(annual, column: page)
