@@ -192,6 +192,24 @@ def _chunk_location(metadata: Mapping[str, object] | None) -> FilingChunkLocatio
     )
 
 
+async def _replace_children(
+    session: AsyncSession, table, filing_id: uuid.UUID, keys: tuple[str, ...], rows: list[dict]
+) -> None:
+    """The parent upsert holds the filing lock while we compare complete child snapshots."""
+    scope = table.c.filing_id == filing_id
+    if rows:
+        fields = [table.c[name] for name in rows[0]]
+        current = (await session.execute(select(*fields).where(scope))).mappings().all()
+        expected = {tuple(row[k] for k in keys): row for row in rows}
+        if len(current) == len(rows) and all(
+            expected.get(tuple(row[k] for k in keys)) == row for row in current
+        ):
+            return
+    await session.execute(delete(table).where(scope))
+    if rows:
+        await session.execute(insert(table).values(rows))
+
+
 async def persist_normalized_filing(
     session: AsyncSession,
     filing: NormalizedFiling,
@@ -201,15 +219,14 @@ async def persist_normalized_filing(
         company_id = await _upsert_company(session, filing)
         filing_id = await _upsert_filing(session, filing, company_id)
 
-        await session.execute(delete(Financial).where(Financial.filing_id == filing_id))
         financial_rows = _financial_rows(filing, company_id, filing_id)
-        if financial_rows:
-            await session.execute(insert(Financial).values(financial_rows))
-
-        await session.execute(delete(FilingChunkRow).where(FilingChunkRow.filing_id == filing_id))
         chunk_rows = _chunk_rows(filing, filing_id)
-        if chunk_rows:
-            await session.execute(insert(FilingChunkRow).values(chunk_rows))
+        await _replace_children(
+            session, Financial.__table__, filing_id, ("period", "metric"), financial_rows
+        )
+        await _replace_children(
+            session, FilingChunkRow.__table__, filing_id, ("chunk_index",), chunk_rows
+        )
 
     return PersistedFiling(
         company_id=company_id,

@@ -229,3 +229,29 @@ def test_two_filings_can_report_the_same_period_without_reassigning_provenance()
             assert loaded_second.financial_facts[0].value == Decimal("2000000.0000")
 
     asyncio.run(run())
+
+
+def test_identical_reingestion_keeps_children_and_detects_later_changes():
+    async def run():
+        async with _database() as factory, factory() as session:
+            snapshot = _snapshot(include_eps=True, include_second_chunk=True)
+
+            async def versions():
+                async with session.begin():
+                    return (await session.execute(text(
+                        "SELECT id, xmin::text FROM financials UNION ALL "
+                        "SELECT id, xmin::text FROM filing_chunks ORDER BY id"
+                    ))).all()
+
+            await persist_normalized_filing(session, snapshot)
+            before = await versions()
+            await persist_normalized_filing(session, snapshot)
+            assert len(before) == 4 and await versions() == before
+            first, second = snapshot.filing_chunks
+            edited = replace(snapshot, filing_chunks=(replace(first, content="Changed"), second))
+            await persist_normalized_filing(session, edited)
+            assert await versions() != before
+            loaded = await load_normalized_filing(session, snapshot.identity)
+            assert loaded.filing_chunks[0].content == "Changed"
+
+    asyncio.run(run())
