@@ -8,6 +8,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -56,25 +57,36 @@ def validate_outputs(
     out: Path, report: Path, inputs: tuple[Path, ...] = (), pinned: tuple[Path, ...] = ()
 ) -> None:
     """Check before entering any cleanup block, including on a refused release."""
+
+    def canonical(path: Path) -> Path:
+        return Path(unicodedata.normalize("NFC", str(path.resolve())).casefold())
+
     def aliases(a: Path, b: Path) -> bool:
-        if str(a.resolve()).casefold() == str(b.resolve()).casefold():
+        if canonical(a) == canonical(b):
             return True
         try:
             return a.samefile(b)
         except FileNotFoundError:
             return False
 
-    if aliases(out, report):
+    if aliases(out, report) or canonical(out) in canonical(report).parents or (
+        canonical(report) in canonical(out).parents
+    ):
         raise BuildError(["bundle and report paths collide"])
     for path in (out, report):
-        if path.is_dir() or any(aliases(path, source) for source in inputs):
-            raise BuildError([f"invalid output or input collision: {path}"])
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise BuildError([f"expected a regular output file: {path}"])
+        if any(aliases(path, source) for source in inputs):
+            raise BuildError([f"output collides with an input: {path}"])
         for root in pinned:
-            if path.resolve().is_relative_to(root.resolve()) or (
-                path.exists() and path.stat().st_nlink > 1
-                and any(aliases(path, entry) for entry in root.rglob("*") if entry.is_file())
-            ):
+            if canonical(path).is_relative_to(canonical(root)):
                 raise BuildError([f"output collides with pinned data: {path}"])
+            linked = path.exists() and path.stat().st_nlink > 1
+            for entry in root.rglob("*"):
+                if entry.is_symlink() and canonical(path).is_relative_to(canonical(entry)):
+                    raise BuildError([f"output collides with a pinned link: {path}"])
+                if linked and aliases(path, entry):
+                    raise BuildError([f"output aliases pinned data: {path}"])
 
 
 def remove_outputs(out: Path, report_path: Path) -> None:

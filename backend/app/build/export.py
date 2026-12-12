@@ -353,7 +353,8 @@ def run(
         validate_outputs(
             args.out, report_path,
             (args.approved or summaries.APPROVED_PATH, args.excluded or source.EXCLUDED_PATH,
-             args.excluded_sections or source.EXCLUDED_SECTIONS_PATH, args.faithfulness),
+             args.excluded_sections or source.EXCLUDED_SECTIONS_PATH, args.faithfulness,
+             faithfulness.ACCEPTED_PATH, *(BACKEND_DIR.parent / "contracts").glob("*.json")),
             tuple(args.pinned or [DEFAULT_PINNED_DIR]),
         )
     except (BuildError, OSError, RuntimeError) as exc:

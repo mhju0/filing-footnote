@@ -53,3 +53,30 @@ def test_invalid_paths_do_not_reach_loading(tmp_path):
                     "--pinned", str(pinned), "--out", str(output), "--report", str(report)],
                    load=lambda _: pytest.fail("loaded before path validation")) == 1
     assert protected.read_text() == "original"
+
+
+def test_protects_implicit_acceptances_before_dirty_release_cleanup(tmp_path, monkeypatch):
+    from app.build import faithfulness
+
+    accepted = tmp_path / "accepted.jsonl"
+    accepted.write_text("owner decision")
+    monkeypatch.setattr(faithfulness, "ACCEPTED_PATH", accepted)
+    assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
+                "--out", str(tmp_path / "bundle"), "--report", str(accepted)]) == 1
+    assert accepted.read_text() == "owner decision"
+
+
+def test_protects_pinned_links_in_both_directions(tmp_path):
+    pinned = tmp_path / "pins"
+    pinned.mkdir()
+    external = tmp_path / "external"
+    external.write_text("evidence")
+    link = pinned / "link"
+    link.symlink_to(external)
+    hardlink = tmp_path / "hardlink"
+    hardlink.hardlink_to(external)
+    (pinned / "original").hardlink_to(external)
+    for path in (link, external, hardlink):
+        with pytest.raises(BuildError):
+            validate_outputs(path, tmp_path / "report", pinned=(pinned,))
+    assert link.is_symlink() and link.read_text() == "evidence"
