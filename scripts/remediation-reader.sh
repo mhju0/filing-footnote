@@ -65,7 +65,15 @@ for tag in mini phone tablet; do
     suite "$tag" FootnoteUITests "$dest"
     grep -E "Test Case .*testBrowseFilingsMovesVoiceOverToTheQuarter.* passed" "$run/$tag.log"
     grep -E "Test Case .*testEarlierNoticesOpenFromTheFullList.* passed" "$run/$tag.log"
-    if grep -E 'Test Case .* skipped' "$run/$tag.log" | grep -Ev 'WalkthroughUITests|testPortrait(OpensWithCompanyList|SearchOpensTheSelectedFiling)'; then
+    allowed_skips='WalkthroughUITests'
+    if [[ $tag == phone ]]; then
+      allowed_skips+='|testPortrait(OpensWithCompanyList|SearchOpensTheSelectedFiling)'
+    else
+      for portrait in testPortraitOpensWithCompanyList testPortraitSearchOpensTheSelectedFiling; do
+        grep -E "Test Case .*$portrait.* passed" "$run/$tag.log"
+      done
+    fi
+    if grep -E 'Test Case .* skipped' "$run/$tag.log" | grep -Ev "$allowed_skips"; then
       exit 1
     fi
     grep -E 'Executed ([5-9][6-9]|[6-9][0-9]|[1-9][0-9]{2,}) tests, .*0 failures' "$run/$tag.log"
