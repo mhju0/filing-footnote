@@ -95,7 +95,7 @@ from app.build.export_periodic import ANNUAL_CATEGORY as ANNUAL_CATEGORY
 from app.build.export_periodic import QUARTER_METRICS as QUARTER_METRICS
 from app.build.export_periodic import _annual_filings, _annual_versions, _figures, _quarters
 from app.build.export_periodic import annual_summary_filings as annual_summary_filings
-from app.build.export_sqlite import remove_outputs, report_path_for, write_bundle
+from app.build.export_sqlite import remove_outputs, report_path_for, validate_outputs, write_bundle
 from app.build.export_state import BACKEND_DIR, CURRENCY, BuildOptions, Bundle, _Build
 from app.build.export_state import (
     DEFAULT_EVENT_PROMPT_VERSION as DEFAULT_EVENT_PROMPT_VERSION,
@@ -345,8 +345,20 @@ def run(
     argv: Sequence[str] | None = None,
     load: Callable[[argparse.Namespace], BuildInput] = _load_from_database,
 ) -> int:
+    from app.build import source, summaries
+
     args = _parser().parse_args(argv)
     report_path = args.report or report_path_for(args.out)
+    try:
+        validate_outputs(
+            args.out, report_path,
+            (args.approved or summaries.APPROVED_PATH, args.excluded or source.EXCLUDED_PATH,
+             args.excluded_sections or source.EXCLUDED_SECTIONS_PATH, args.faithfulness),
+            tuple(args.pinned or [DEFAULT_PINNED_DIR]),
+        )
+    except (BuildError, OSError, RuntimeError) as exc:
+        print(f"FAIL unsafe export paths: {exc}", file=sys.stderr)
+        return 1
     try:
         try:
             revision = args.source_revision or _git_revision()

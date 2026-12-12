@@ -22,7 +22,7 @@ from app.build.export_state import Bundle
 from app.build.model import (
     DECIMAL_VALUE_KINDS,
     BuildError,
-    require_canonical,
+    require_reader_decimal,
 )
 
 
@@ -37,7 +37,7 @@ def _check_decimals(rows: dict[str, list[tuple]]) -> None:
         value = TABLES[table][0].index("value")
         for row in rows[table]:
             try:
-                require_canonical(row[value])
+                require_reader_decimal(row[value])
             except ValueError as exc:
                 problems.append(f"{row[0]}: {exc}")
     columns = TABLES["filing_facts"][0]
@@ -45,11 +45,36 @@ def _check_decimals(rows: dict[str, list[tuple]]) -> None:
     for row in rows["filing_facts"]:
         if row[kind] in DECIMAL_VALUE_KINDS:
             try:
-                require_canonical(row[text])
+                require_reader_decimal(row[text])
             except ValueError as exc:
                 problems.append(f"{row[0]}#{row[1]}: {exc}")
     if problems:
         raise BuildError(problems)
+
+
+def validate_outputs(
+    out: Path, report: Path, inputs: tuple[Path, ...] = (), pinned: tuple[Path, ...] = ()
+) -> None:
+    """Check before entering any cleanup block, including on a refused release."""
+    def aliases(a: Path, b: Path) -> bool:
+        if str(a.resolve()).casefold() == str(b.resolve()).casefold():
+            return True
+        try:
+            return a.samefile(b)
+        except FileNotFoundError:
+            return False
+
+    if aliases(out, report):
+        raise BuildError(["bundle and report paths collide"])
+    for path in (out, report):
+        if path.is_dir() or any(aliases(path, source) for source in inputs):
+            raise BuildError([f"invalid output or input collision: {path}"])
+        for root in pinned:
+            if path.resolve().is_relative_to(root.resolve()) or (
+                path.exists() and path.stat().st_nlink > 1
+                and any(aliases(path, entry) for entry in root.rglob("*") if entry.is_file())
+            ):
+                raise BuildError([f"output collides with pinned data: {path}"])
 
 
 def remove_outputs(out: Path, report_path: Path) -> None:
@@ -92,6 +117,7 @@ def write_bundle(bundle: Bundle, out: Path, report_path: Path | None = None) -> 
     old report goes first, so no moment pairs a new bundle with an old report.
     """
     report_path = report_path or report_path_for(out)
+    validate_outputs(out, report_path)
     try:
         _check_decimals(bundle.rows)
         out.parent.mkdir(parents=True, exist_ok=True)

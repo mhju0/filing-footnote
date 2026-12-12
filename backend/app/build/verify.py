@@ -79,7 +79,7 @@ from app.build.model import (
     canonical_decimal,
     is_reviewed_event_approval,
     is_reviewed_event_edition,
-    require_canonical,
+    require_reader_decimal,
     required_summaries,
     reviewed_event_prompt,
     section_prompt_version,
@@ -535,7 +535,7 @@ def check_figure(pinned: PinnedResponses, ref: FigureRef) -> FigureCheck:
     if regulator != filing_regulator:
         raise VerifyError(f"company {ref.company_id} and filing {ref.filing_id} differ")
     try:
-        expected = Decimal(require_canonical(ref.value))
+        expected = Decimal(require_reader_decimal(ref.value))
     except ValueError as exc:
         raise VerifyError(str(exc)) from exc
     if ref.fiscal_year not in (ref.filing_year, ref.filing_year - 1):
@@ -577,7 +577,7 @@ def check_quarter_figure(pinned: PinnedResponses, ref: QuarterRef) -> FigureChec
     if regulator != filing_regulator:
         raise VerifyError(f"company {ref.company_id} and filing {ref.filing_id} differ")
     try:
-        expected = Decimal(require_canonical(ref.value))
+        expected = Decimal(require_reader_decimal(ref.value))
     except ValueError as exc:
         raise VerifyError(str(exc)) from exc
     if ref.fiscal_quarter not in DART_QUARTER_REPORT_CODES:
@@ -1029,7 +1029,7 @@ def _fact_problems(
         label = f"{fact['filing_id']}#{fact['position']} {fact['fact_key']}"
         if fact["value_kind"] in DECIMAL_VALUE_KINDS:
             try:
-                require_canonical(fact["value_text"])
+                require_reader_decimal(fact["value_text"])
             except ValueError as exc:
                 problems.append(f"{label}: {exc}")
                 continue

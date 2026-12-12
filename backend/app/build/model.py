@@ -134,6 +134,14 @@ def require_canonical(text: str) -> str:
     return text
 
 
+def require_reader_decimal(text: str) -> str:
+    require_canonical(text)
+    integer, _, fraction = text.lstrip("-").partition(".")
+    if len((integer + fraction).lstrip("0")) > 38 or len(fraction) > 128:
+        raise ValueError(f"decimal outside reader precision or scale {text!r}")
+    return text
+
+
 # -- scope ---------------------------------------------------------------------------------------
 
 ANNUAL_SCOPE = """Annual scope (PRODUCT.md: latest annual results, with earlier years per figure).
