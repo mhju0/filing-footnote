@@ -39,8 +39,12 @@ def check(path: Path) -> None:
         for n, text in enumerate(faithfulness.row_lines(row), 1):
             ref = (*key[:3], n)
             record = index.current(ref, text, key[-1])
-            if record and record["verdict"] == faithfulness.NO_SOURCE:
+            if record is None:
+                sys.exit(f"Missing or stale alignment for {ref}")
+            if record["verdict"] == faithfulness.NO_SOURCE:
                 historical[key[0]] += 1
+    if len(historical) != 22 or set(historical.values()) != {6}:
+        sys.exit("Expected six missing-source lines each for 22 historical filings")
     if matched != set(selected) or len(matched) != 464 or historical.keys() & filings:
         sys.exit("Approval or historical source reconciliation failed")
     print(len(matched), "approved rows,", sum(historical.values()), "out-of-edition lines in",
