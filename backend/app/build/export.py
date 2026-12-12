@@ -358,7 +358,7 @@ def run(
              summaries.APPROVED_PATH, source.EXCLUDED_PATH, source.EXCLUDED_SECTIONS_PATH,
              summaries.STAGED_PATH, summaries.CALLS_PATH, faithfulness.REPORT_PATH,
              *(BACKEND_DIR.parent / "contracts").glob("*.json")),
-            tuple(args.pinned or [DEFAULT_PINNED_DIR]),
+            (DEFAULT_PINNED_DIR, *(args.pinned or ())),
         )
     except (BuildError, OSError, RuntimeError) as exc:
         print(f"FAIL unsafe export paths: {exc}", file=sys.stderr)

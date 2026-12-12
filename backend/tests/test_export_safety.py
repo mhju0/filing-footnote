@@ -127,3 +127,16 @@ def test_refused_export_preserves_reviewed_event_receipts(tmp_path, monkeypatch,
     assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
                 "--out", str(output), "--report", str(report)]) == 1
     assert receipt.read_text() == "owner decision"
+
+
+def test_custom_pins_do_not_expose_default_snapshot_to_cleanup(tmp_path, monkeypatch):
+    from app.build import export
+
+    default = tmp_path / "default"
+    default.mkdir()
+    response = default / "response"
+    response.write_text("evidence")
+    monkeypatch.setattr(export, "DEFAULT_PINNED_DIR", default)
+    assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
+                "--pinned", str(tmp_path / "custom"), "--out", str(response)]) == 1
+    assert response.read_text() == "evidence"
