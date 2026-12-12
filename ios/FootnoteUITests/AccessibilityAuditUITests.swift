@@ -395,10 +395,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             } else {
                 app.swipeUp()
             }
-            if pass == 1, ["quarter-figure ko", "quarter-figure ko dark"].contains(config),
-               UIDevice.current.userInterfaceIdiom == .pad {
-                // On iPad a swipe can leave the disclosure rows below the detail column.
-                // Reach the footer that the source and text-growth checks inspect.
+            let checkFooter = pass == screen.swipes && UIDevice.current.userInterfaceIdiom == .pad
+                && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+            if checkFooter {
+                // Keep the intermediate audit. Two swipes can still leave the last
+                // disclosure below the iPad detail column.
                 let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
                 let annual = page.buttons["연간 수치 보기"]
                 app.reveal(annual, column: page)
@@ -407,6 +408,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Auditing while a list glides measures blurred text.
             sleep(2)
             try auditPass(pass)
+            if checkFooter {
+                let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                let readable = try labelsAreVisible(Self.koreanQuarterFooter, language: "ko", in: app, frame: page.frame)
+                XCTAssertTrue(readable, "Expected the complete quarter source and disclosures in \(config)")
+            }
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
@@ -423,6 +429,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25))
         start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
+
+    private static let koreanQuarterSource = ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기"]
+    private static let koreanQuarterFooter = koreanQuarterSource
+        + ["공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
 
     /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
@@ -658,10 +668,19 @@ final class AccessibilityAuditUITests: XCTestCase {
                             && issue.compactDescription == "Dynamic Type font sizes are unsupported"
                         if clipping || growth {
                             let labels = korean
-                                ? ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기", "공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
+                                ? Self.koreanQuarterFooter
                                 : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
                                    "Exact figures and calculation", "What it means", "See annual figures"]
                             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                            // A short first swipe can show the source before the disclosures.
+                            // The final pass requires every footer label, even without an issue.
+                            if growth, korean, pass == 1, UIDevice.current.userInterfaceIdiom == .pad,
+                               page.exists, !page.buttons["연간 수치 보기"].isHittable,
+                               (try? self.labelsAreVisible(Self.koreanQuarterSource, language: "ko",
+                                                          in: app, frame: page.frame)) == true {
+                                print("AUDIT-OCR|\(config) #1 quarter source visible before the footer")
+                                return true
+                            }
                             let caption = page.buttons["open-original"].staticTexts["dart.fss.or.kr, Needs an internet connection"]
                             let captionVisible = !clipping || (caption.exists &&
                                 (try? self.textIsVisible(caption.label, language: "en", in: app,
