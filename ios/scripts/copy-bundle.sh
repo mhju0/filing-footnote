@@ -48,3 +48,9 @@ fi
 destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/footnote.sqlite"
 mkdir -p "$(dirname "$destination")"
 cp "$source" "$destination"
+
+if [[ "$CONFIGURATION" == Debug ]]; then
+  metadata="$(/usr/bin/sqlite3 -readonly "$destination" \
+    'SELECT schema_version, data_as_of, (SELECT count(*) FROM companies), (SELECT count(*) FROM filings) FROM build_meta')"
+  echo "note: Footnote Debug bundle (schema|edition|companies|filings) $metadata"
+fi
