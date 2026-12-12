@@ -2968,3 +2968,12 @@ In the December 5 release that meant Costco's FY2025 annual report and 101 notic
   adds what they left out. D106 is not edited.
 - Also decided the same day: the growth-rate calculation stays reachable only from company
   compare (removed elsewhere in #130).
+
+## D139 — Export snapshots, exact reader limits and verification · 2026-12-12
+
+- Validate export destinations before cleanup and read one PostgreSQL snapshot.
+  Keep historical correction metadata even when an event body is outside the edition.
+- Use the shared decimal vectors for bundle writing, verification and Swift reading.
+- Preserve owner acceptance records and the versioned release policy. Extra evaluation
+  signals explain possible misses without changing stored records.
+- [ADR 0015](adr/0015-export-and-reader-integrity.md) records the constraints.
