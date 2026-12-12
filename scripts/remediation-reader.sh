@@ -54,6 +54,7 @@ for tag in mini phone tablet; do
     tablet) device=iPad-Pro-11-inch-M5-12GB ;;
   esac
   id=$(xcrun simctl create "FootnoteCheck-$tag-$$" "com.apple.CoreSimulator.SimDeviceType.$device" com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+  xcrun simctl bootstatus "$id" -b
   dest="platform=iOS Simulator,id=$id"
   core=FootnoteUITests/CoreFlowUITests
   if [[ $tag == mini ]]; then
