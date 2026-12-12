@@ -1690,3 +1690,26 @@ def test_the_seed_exports_its_notices_and_verify_checks_them(data, tmp_path) -> 
     problems = check_bundle(out, release=False, pinned_dirs=PINNED_DIRS)
     assert f"{first}: 'buyback' is not a notice category" in problems
     assert f"{event}: notice category 'ir_event' as an event" in problems
+
+
+def test_pinned_annual_rows_are_parsed_once_but_each_value_is_checked(monkeypatch):
+    from app.build import verify
+
+    pins = PinnedResponses(PINNED_DIRS)
+    raw = pins.load("sec/companyfacts/CIK0000320193.json")
+    parse = verify.parse_companyfacts_payload
+    items = parse(raw, with_prior=True)
+    calls = []
+
+    def counted(payload, *, with_prior):
+        calls.append(with_prior)
+        return parse(payload, with_prior=with_prior)
+
+    monkeypatch.setattr(verify, "parse_companyfacts_payload", counted)
+    for item in items:
+        args = dict(cik10="0000320193", accession=item.accession_number, metric=item.metric,
+                    period_start=item.period_start, period_end=item.period_end)
+        pins.sec_annual(**args, expected=Decimal(item.value))
+        with pytest.raises(VerifyError):
+            pins.sec_annual(**args, expected=Decimal(item.value) + 1)
+    assert len(items) > 1 and calls == [True]

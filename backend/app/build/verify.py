@@ -248,6 +248,13 @@ class PinnedResponses:
     def __init__(self, directories: Sequence[Path]) -> None:
         self.directories = [Path(d) for d in directories]
         self._cache: dict[str, Any] = {}
+        self._financials: dict[tuple[str, str], Any] = {}
+
+    def _dart_items(self, relative: str):
+        key = (relative, "dart")
+        if key not in self._financials:
+            self._financials[key] = DartClient._parse_financials_payload(self.load(relative))
+        return self._financials[key]
 
     def load(self, relative: str) -> Any:
         if relative not in self._cache:
@@ -285,7 +292,7 @@ class PinnedResponses:
             f"{DART_ANNUAL_REPORT_CODE}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -328,7 +335,7 @@ class PinnedResponses:
             f"dart/fnlttSinglAcntAll/{corp_code}_{bsns_year}_{reprt_code}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -363,7 +370,10 @@ class PinnedResponses:
     ) -> FigureCheck:
         relative = f"sec/companyfacts/CIK{cik10}.json"
         try:
-            items = parse_quarter_facts(self.load(relative), accession)
+            key = (relative, accession)
+            if key not in self._financials:
+                self._financials[key] = parse_quarter_facts(self.load(relative), accession)
+            items = self._financials[key]
         except SecApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         item = next(
@@ -390,7 +400,7 @@ class PinnedResponses:
             f"{DART_ANNUAL_REPORT_CODE}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -422,7 +432,12 @@ class PinnedResponses:
         relative = f"sec/companyfacts/CIK{cik10}.json"
         try:
             # The ingest's own selection: the 10-K's own year and its prior-year comparative.
-            items = parse_companyfacts_payload(self.load(relative), with_prior=True)
+            key = (relative, "annual")
+            if key not in self._financials:
+                self._financials[key] = parse_companyfacts_payload(
+                    self.load(relative), with_prior=True
+                )
+            items = self._financials[key]
         except SecApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         found = [i for i in items if i.accession_number == accession and i.metric == metric]
