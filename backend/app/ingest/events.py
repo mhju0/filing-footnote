@@ -358,7 +358,8 @@ async def collect_dart_events(
             try:
                 payload = await client.fetch_document(rcept_no)
                 documents[rcept_no] = read_event_document(payload.content)
-                raw_documents[rcept_no] = payload.content
+                if pinned is not None and documents[rcept_no].format == "xforms":
+                    raw_documents[rcept_no] = payload.content
             except _DOCUMENT_ERRORS as exc:
                 message = f"document fetch failed: {exc}"
                 documents[rcept_no] = message
@@ -381,6 +382,8 @@ async def collect_dart_events(
                     summary.problems.append(
                         f"classification {item.rcept_no}: still needs_body after reading it"
                     )
+        if table_for(record.classification.category, base_key) is None:
+            raw_documents.pop(item.rcept_no, None)
         records.append(record)
 
     # Every filing in an event category keeps its text for the summaries step; excluded ones
@@ -389,6 +392,8 @@ async def collect_dart_events(
         if not is_event_category(record.classification.category):
             continue
         body = await document(record.item.rcept_no)
+        if table_for(record.classification.category, record.base_key) is None:
+            raw_documents.pop(record.item.rcept_no, None)
         if isinstance(body, str):
             if body not in record.errors:
                 record.errors.append(body)
@@ -405,11 +410,13 @@ async def collect_dart_events(
         rcept_no = record.item.rcept_no
         table = table_for(record.classification.category, record.base_key)
         body = documents.get(rcept_no)
+        raw = raw_documents.pop(rcept_no, None)
         if table is None or not isinstance(body, EventDocument) or body.format != "xforms":
             continue
         record.facts = parse_table_facts(table, body.rows)
         if record.facts and pinned is not None:
-            pinned.sink(dart_document_path(rcept_no), summary.problems)(raw_documents[rcept_no])
+            assert raw is not None
+            pinned.sink(dart_document_path(rcept_no), summary.problems)(raw)
 
     entries: list[ChainInput] = []
     for record in records:
