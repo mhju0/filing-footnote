@@ -123,16 +123,7 @@ public struct DirectoryMatches: Sendable {
     public var isEmpty: Bool { filings.isEmpty && notice == nil && terms.isEmpty }
 }
 
-struct DirectoryIndex: Sendable {
-    struct Entry: Sendable {
-        let filing: Filing
-        let form: String
-        let titles: [String]
-    }
-
-    let entries: [Entry]
-    let forms: [String]
-    let aliases: [(String, Set<String>)]
+struct ReceiptIndex: Sendable {
     let filingReceipts: [String: Int]
     let noticeReceipts: [String: Int]
 
@@ -150,6 +141,21 @@ struct DirectoryIndex: Sendable {
         }
         filingReceipts = receipts(store.filings.map(\.id))
         noticeReceipts = receipts(store.notices.map(\.id))
+    }
+}
+
+struct DirectoryIndex: Sendable {
+    struct Entry: Sendable {
+        let filing: Filing
+        let form: String
+        let titles: [String]
+    }
+
+    let entries: [Entry]
+    let forms: [String]
+    let aliases: [(String, Set<String>)]
+
+    init(store: BundleStore) {
         forms = Set(store.filings.map(\.form)).flatMap { raw -> [String] in
             let form = SearchText.normalized(raw)
             return [form, String(form.prefix { $0 != "/" })]
@@ -183,19 +189,25 @@ extension BundleStore {
     public func directoryMatches(_ query: String, language: Language) -> DirectoryMatches {
         let needle = SearchText.normalized(query)
         guard !needle.isEmpty else { return DirectoryMatches(filings: [], filingCount: 0, notice: nil, terms: []) }
+        if needle.first?.isNumber == true || needle.hasPrefix("dart:") || needle.hasPrefix("sec:") {
+            let receipts = indexes.receipts.withLock { cached in
+                if let cached { return cached }
+                let built = ReceiptIndex(store: self)
+                cached = built
+                return built
+            }
+            if let i = receipts.filingReceipts[needle] {
+                return DirectoryMatches(filings: [filings[i]], filingCount: 1, notice: nil, terms: [])
+            }
+            if let i = receipts.noticeReceipts[needle] {
+                return DirectoryMatches(filings: [], filingCount: 0, notice: notices[i], terms: [])
+            }
+        }
         let index = indexes.directory.withLock { cached in
             if let cached { return cached }
             let built = DirectoryIndex(store: self)
             cached = built
             return built
-        }
-        if needle.first?.isNumber == true || needle.hasPrefix("dart:") || needle.hasPrefix("sec:") {
-            if let i = index.filingReceipts[needle] {
-                return DirectoryMatches(filings: [filings[i]], filingCount: 1, notice: nil, terms: [])
-            }
-            if let i = index.noticeReceipts[needle] {
-                return DirectoryMatches(filings: [], filingCount: 0, notice: notices[i], terms: [])
-            }
         }
         let tokens = SearchText.words(query)
         let terms = Array(sortedGlossary(language: language, matching: query).prefix(DirectoryMatches.maxTerms))

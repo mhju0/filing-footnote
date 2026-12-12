@@ -53,6 +53,7 @@ public struct BundleStore: Sendable {
     private let byCompany: [String: [Filing]]
     private let companyNotices: [String: [Notice]]
     final class Indexes: Sendable {
+        let receipts = Mutex<ReceiptIndex?>(nil)
         let directory = Mutex<DirectoryIndex?>(nil)
         let orderedFeed = Mutex<[Filing]?>(nil)
     }
