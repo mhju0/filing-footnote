@@ -336,7 +336,7 @@ def _load_from_database(args: argparse.Namespace) -> BuildInput:
     return asyncio.run(
         load_build_input(
             args.database_url or get_settings().database_url, args.approved, args.excluded,
-            args.excluded_sections,
+            args.excluded_sections, as_of=args.as_of,
         )
     )
 
