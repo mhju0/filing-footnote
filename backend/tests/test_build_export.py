@@ -1713,3 +1713,14 @@ def test_pinned_annual_rows_are_parsed_once_but_each_value_is_checked(monkeypatc
         with pytest.raises(VerifyError):
             pins.sec_annual(**args, expected=Decimal(item.value) + 1)
     assert len(items) > 1 and calls == [True]
+
+
+@pytest.mark.parametrize("table", ["figures", "quarter_figures"])
+def test_unreadable_decimal_never_reaches_sqlite(data, tmp_path, table):
+    bundle = build_bundle(data, _options(), PINNED_DIRS)
+    index = TABLES[table][0].index("value")
+    row = bundle.rows[table][0]
+    bundle.rows[table][0] = (*row[:index], "9" * 39, *row[index + 1:])
+    with pytest.raises(BuildError, match="reader precision"):
+        write_bundle(bundle, tmp_path / "footnote.sqlite")
+    assert _no_outputs(tmp_path)

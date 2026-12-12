@@ -80,3 +80,18 @@ def test_protects_pinned_links_in_both_directions(tmp_path):
         with pytest.raises(BuildError):
             validate_outputs(path, tmp_path / "report", pinned=(pinned,))
     assert link.is_symlink() and link.read_text() == "evidence"
+
+
+def test_implicit_report_cannot_replace_an_input(tmp_path):
+    approved = tmp_path / "edition.report.json"
+    approved.write_text("original")
+    assert run(["--as-of", "2026-12-05", "--source-revision", "refused-dirty",
+                "--approved", str(approved), "--out", str(tmp_path / "edition.sqlite")]) == 1
+    assert approved.read_text() == "original"
+
+
+def test_symlinked_parent_and_missing_outputs_collide(tmp_path):
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(BuildError):
+        validate_outputs(tmp_path / "new", alias / "new")
