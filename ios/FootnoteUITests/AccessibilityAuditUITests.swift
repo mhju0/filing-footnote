@@ -1119,9 +1119,8 @@ extension XCUIApplication {
 
 /// Launching the app on an edited copy of the FootnoteKit fixture.
 enum AuditFixture {
-    /// Sets the appearance (put back to light after the test) and turns an iPad to landscape,
-    /// where the split view shows all three columns.
-    @MainActor static func prepareDevice(dark: Bool = false, for test: XCTestCase) {
+    /// Set the final orientation once. Most iPad tests need all three landscape columns.
+    @MainActor static func prepareDevice(dark: Bool = false, portrait: Bool = false, for test: XCTestCase) {
         // Switched while the previous test's app was still running, the next launch kept the
         // old appearance. On iOS 27.2 both devices also need the debug launch override.
         // Quit the previous app before setting the new appearance and verifying its screenshot.
@@ -1129,7 +1128,9 @@ enum AuditFixture {
         if app.state != .notRunning { app.terminate() }
         XCUIDevice.shared.appearance = dark ? .dark : .light
         if dark { test.addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light } }
-        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = portrait ? .portrait : .landscapeLeft
+        }
     }
 
     /// Whether the screen looks dark (mean luminance under half), or nil when unreadable.
