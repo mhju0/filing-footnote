@@ -278,7 +278,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                     if attempt == 2 { XCTFail("\(config): audit timed out twice") }
                 }
             }
-            if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || (language == "ko" && dark) {
+            if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || language == "ko" {
                 try checkQuarterSourceGrowth(screen, language: language, dark: dark, bundle: bundle)
             }
         }
@@ -624,8 +624,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         // Dynamic Type changes the detail column's scroll offset while testing fonts.
         // Read the settled pixels before it moves the source and disclosures offscreen.
         let quarterVisible: Bool
-        if (1...2).contains(pass), UIDevice.current.userInterfaceIdiom == .pad,
-           ["quarter-figure ko", "quarter-figure ko dark"].contains(config) {
+        let phoneSource = pass == 1 && config == "quarter-figure ko" && UIDevice.current.userInterfaceIdiom == .phone
+        let tabletSource = (1...2).contains(pass) && UIDevice.current.userInterfaceIdiom == .pad
+            && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+        if phoneSource || tabletSource {
             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
             let expected = pass == 1 ? Self.koreanQuarterSource : Self.koreanQuarterFooter
             quarterVisible = try labelsAreVisible(expected, language: "ko", in: app, frame: page.frame)
@@ -732,7 +734,8 @@ final class AccessibilityAuditUITests: XCTestCase {
                         let korean = config.contains(" ko")
                         let clipping = !korean && issue.auditType == .textClipped && issue.compactDescription == "Text clipped"
 
-                        let growth = (window.width > 700 || (config == "quarter-figure ko dark" && pass == 2))
+                        let growth = (window.width > 700 || (phoneSource && quarterVisible)
+                                      || (config == "quarter-figure ko dark" && pass == 2))
                             && issue.auditType == .dynamicType
                             && issue.compactDescription == "Dynamic Type font sizes are unsupported"
                         if clipping || growth {
