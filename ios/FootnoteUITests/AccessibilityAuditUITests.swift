@@ -379,11 +379,16 @@ final class AccessibilityAuditUITests: XCTestCase {
             dragUp(in: page, by: 0.12)
             XCTAssertTrue(screen.waitUntilReady(in: app), config)
         }
+        let largeWelcome = screen.showsWelcome && size != nil && UIDevice.current.userInterfaceIdiom == .pad
         try auditPass(0)
         for pass in 1..<(screen.swipes + 1) {
             if isAboutTop && unseenRefusals.isEmpty { break }
             let x = screen.scrollX(in: app)
-            if isAboutTop {
+            if largeWelcome {
+                // A flick can stop halfway through a company row under the pinned button.
+                // Use a short drag for the welcome text, then check both picker rows.
+                dragUp(in: app.windows.firstMatch, by: 0.12)
+            } else if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
             } else if let drag = screen.drag ?? (attempt > 1 ? 0.12 : nil) {
                 // A retry after a timeout scrolls in short drags, so it audits a different
@@ -408,6 +413,15 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Auditing while a list glides measures blurred text.
             sleep(2)
             try auditPass(pass)
+        }
+        if largeWelcome {
+            let sheet = app.descendants(matching: .any)["welcome"].firstMatch
+            for id in [Self.samsung, Self.apple] {
+                let row = app.buttons["welcome-pick-\(id)"]
+                app.reveal(row, column: sheet)
+                XCTAssertTrue(row.isHittable, "\(config) picker \(id)")
+            }
+            try auditPass(screen.swipes + 1)
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
