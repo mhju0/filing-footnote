@@ -32,10 +32,12 @@ struct WelcomeView: View {
                 .padding(.vertical, 12)
                 .background(.bar)
         }
-        .overlay(alignment: .topTrailing) {
+        .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
             LanguageButton()
                 .accessibilityIdentifier("welcome-language")
                 .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .background(Theme.background)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("welcome")
@@ -46,7 +48,6 @@ struct WelcomeView: View {
             Text(verbatim: "Footnote")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(Theme.companyInk)
-                .padding(.top, 44)
             Text(words: WelcomeCopy.title(language))
                 .font(.largeTitle.bold())
                 .foregroundStyle(Theme.ink)

@@ -415,10 +415,14 @@ final class AccessibilityAuditUITests: XCTestCase {
             try auditPass(pass)
         }
         if largeWelcome {
+            let footer = app.buttons["welcome-start"].frame.minY
             let sheet = app.descendants(matching: .any)["welcome"].firstMatch
             for id in [Self.samsung, Self.apple] {
                 let row = app.buttons["welcome-pick-\(id)"]
                 app.reveal(row, column: sheet)
+                // XCTest can report a hittable row entirely behind the pinned button.
+                if row.frame.maxY > footer { dragUp(in: app.windows.firstMatch, by: 0.32) }
+                XCTAssertLessThanOrEqual(row.frame.maxY, footer, row.label)
                 XCTAssertTrue(row.isHittable, "\(config) picker \(id)")
             }
             try auditPass(screen.swipes + 1)
