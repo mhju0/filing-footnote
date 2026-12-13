@@ -194,7 +194,7 @@ def _chunk_location(metadata: Mapping[str, object] | None) -> FilingChunkLocatio
 
 async def _replace_children(
     session: AsyncSession, table, filing_id: uuid.UUID, keys: tuple[str, ...], rows: list[dict]
-) -> None:
+) -> int:
     """The parent upsert holds the filing lock while we compare complete child snapshots."""
     scope = table.c.filing_id == filing_id
     if rows:
@@ -204,10 +204,11 @@ async def _replace_children(
         if len(current) == len(rows) and all(
             expected.get(tuple(row[k] for k in keys)) == row for row in current
         ):
-            return
+            return 0
     await session.execute(delete(table).where(scope))
     if rows:
         await session.execute(insert(table).values(rows))
+    return len(rows)
 
 
 async def persist_normalized_filing(
@@ -221,18 +222,18 @@ async def persist_normalized_filing(
 
         financial_rows = _financial_rows(filing, company_id, filing_id)
         chunk_rows = _chunk_rows(filing, filing_id)
-        await _replace_children(
+        facts_written = await _replace_children(
             session, Financial.__table__, filing_id, ("period", "metric"), financial_rows
         )
-        await _replace_children(
+        chunks_written = await _replace_children(
             session, FilingChunkRow.__table__, filing_id, ("chunk_index",), chunk_rows
         )
 
     return PersistedFiling(
         company_id=company_id,
         filing_id=filing_id,
-        financial_facts_written=len(financial_rows),
-        filing_chunks_written=len(chunk_rows),
+        financial_facts_written=facts_written,
+        filing_chunks_written=chunks_written,
     )
 
 

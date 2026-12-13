@@ -243,13 +243,16 @@ def test_identical_reingestion_keeps_children_and_detects_later_changes():
                         "SELECT id, xmin::text FROM filing_chunks ORDER BY id"
                     ))).all()
 
-            await persist_normalized_filing(session, snapshot)
+            initial = await persist_normalized_filing(session, snapshot)
+            assert (initial.financial_facts_written, initial.filing_chunks_written) == (2, 2)
             before = await versions()
-            await persist_normalized_filing(session, snapshot)
+            repeated = await persist_normalized_filing(session, snapshot)
+            assert (repeated.financial_facts_written, repeated.filing_chunks_written) == (0, 0)
             assert len(before) == 4 and await versions() == before
             first, second = snapshot.filing_chunks
             edited = replace(snapshot, filing_chunks=(replace(first, content="Changed"), second))
-            await persist_normalized_filing(session, edited)
+            changed = await persist_normalized_filing(session, edited)
+            assert (changed.financial_facts_written, changed.filing_chunks_written) == (0, 2)
             assert await versions() != before
             loaded = await load_normalized_filing(session, snapshot.identity)
             assert loaded.filing_chunks[0].content == "Changed"
