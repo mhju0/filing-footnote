@@ -1,0 +1,213 @@
+import unittest
+from workflow import SCREENS, AUDITS, remaining, fingerprint, tests
+from run import plan
+
+
+class Workflow(unittest.TestCase):
+    def test_selection(self):
+        self.assertFalse(plan("changes", ["backend/app/ingest.py"]))
+        for path in [
+            "ios/Footnote/Components/Theme.swift",
+            "ios/Footnote/Screens/AboutView.swift",
+            "ios/Footnote/Screens/FigureScreens.swift",
+            "unknown",
+            "contracts/a.json",
+        ]:
+            self.assertEqual(plan("changes", [path]), plan("full", []))
+        focused = plan("changes", ["ios/Footnote/Screens/CompanyPageView.swift"])
+        self.assertEqual({j.device for j in focused}, {"phone", "pad"})
+        self.assertIn("find", focused[0].screens)
+        self.assertIn("notices", focused[0].screens)
+        self.assertNotIn("about", focused[0].screens)
+        self.assertTrue(any("testCoreFlowKorean" in t for t in focused[0].cases))
+
+    def test_coverage(self):
+        self.assertGreaterEqual(len(SCREENS), 33)
+        self.assertEqual(len(AUDITS), 6)
+        for device in ("phone", "pad"):
+            jobs = [j for j in plan("full", []) if j.device == device]
+            cases = [t for j in jobs for t in j.cases]
+            self.assertCountEqual(cases, tests())
+            self.assertTrue(all(set(j.screens) == set(SCREENS) for j in jobs))
+            regression = [j for j in plan("regression", []) if j.device == device]
+            self.assertTrue(set().union(*(j.cases for j in regression)) <= set(cases))
+
+    def test_resume(self):
+        job = plan("full", [])[0]
+        key = fingerprint(job, "source", "runtime")
+        self.assertNotEqual(key, fingerprint(job, "changed", "runtime"))
+        self.assertNotEqual(key, fingerprint(job, "source", "changed"))
+        self.assertNotEqual(key, fingerprint(plan("full", [])[-1], "source", "runtime"))
+        self.assertEqual(
+            remaining(job, {job.cases[0]: "failed", job.cases[1]: "passed"}),
+            [t for t in job.cases if t != job.cases[1]],
+        )
+
+    def test_cases_are_real(self):
+        from workflow import CORE, ROUTES
+
+        inventory = tests()
+        self.assertFalse(set(CORE) - {case.split("/")[1] for case in inventory})
+        self.assertEqual(len(inventory), len(set(inventory)))
+        for name in ROUTES:
+            for job in plan("changes", ["ios/Footnote/Screens/" + name + ".swift"]):
+                self.assertTrue(set(job.cases) <= set(inventory))
+                self.assertTrue(set(job.screens) <= set(SCREENS))
+
+    def test_missing_evidence(self):
+        import tempfile
+        from pathlib import Path
+        from evidence import checkpoints, expected_screens
+
+        job = plan("full", [])[0]
+        self.assertEqual(len(expected_screens(job)), len(SCREENS) * 6)
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            (folder / "screens").mkdir()
+            (folder / "shots").mkdir()
+            (folder / "screens/company ko").write_text("12.5")
+            self.assertFalse(checkpoints(job, folder))
+            (folder / "shots/company-ko-0.png").write_bytes(b"data")
+            for suffix in ("png", "txt"):
+                (folder / f"shots/company-ko-1.{suffix}").write_bytes(b"data")
+            self.assertEqual(checkpoints(job, folder), {"company ko": 12.5})
+            for suffix in ("png", "txt"):
+                (folder / f"shots/company-ko-1.{suffix}").unlink()
+            self.assertFalse(checkpoints(job, folder))
+
+    def test_unexpected_skip(self):
+        from run import read_results
+
+        def result(case, device):
+            node = dict(
+                nodeType="Test Case", nodeIdentifier=case + "()", result="Skipped"
+            )
+            return list(read_results([node], device))[0][1]
+
+        case = "CoreFlowUITests/testPortraitOpensWithCompanyList"
+        self.assertEqual(result(case, "phone"), "expected skip")
+        self.assertEqual(result(case, "pad"), "skipped")
+        self.assertEqual(result(AUDITS[0], "phone"), "skipped")
+
+    def test_schedule(self):
+        from nightly import config
+
+        self.assertEqual(config()["StartCalendarInterval"], {"Hour": 0, "Minute": 30})
+        self.assertEqual(config()["ProgramArguments"][-1], "run")
+
+    def test_visual_diff(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from evidence import compare
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "baseline"
+            current = root / "current"
+            for directory in [baseline, current]:
+                shots = directory / "phone/shots"
+                shots.mkdir(parents=True)
+                shutil.copy("docs/design/logos/mark_light.png", shots / "same.png")
+                shutil.copy(shots / "same.png", shots / "changed.png")
+            shutil.copy("docs/design/logos/mark_dark.png", shots / "changed.png")
+            shutil.copy(shots / "same.png", shots / "new.png")
+            shutil.copy(shots / "same.png", baseline / "phone/shots/removed.png")
+            binary = root / "compare"
+            subprocess.run(
+                ["swiftc", "-O", "scripts/verification/compare.swift", "-o", binary],
+                check=True,
+            )
+            rows, links = compare(current, "phone", baseline, binary, True)
+            self.assertEqual(rows["same.png"], "unchanged")
+            self.assertEqual(rows["new.png"], "new")
+            self.assertEqual(rows["removed.png"], "missing")
+            self.assertTrue(rows["changed.png"].endswith("changed pixels"))
+            self.assertTrue((current / "phone/differences/changed.png").exists())
+            self.assertEqual(len(links), 3)
+
+    def test_interruption_preserves_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from run import execute
+
+        job = plan("regression", [])[0]
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("run.invoke", side_effect=TimeoutError("timeout")),
+        ):
+            folder = Path(tmp)
+            with self.assertRaises(TimeoutError):
+                execute(job, folder, dict(results={}, attempts=[]), job.cases, "test")
+            state = json.loads((folder / "state.json").read_text())
+            self.assertEqual(state["attempts"][0]["status"], "interrupted")
+            self.assertFalse(state["results"])
+
+    def test_superseded_retry(self):
+        import tempfile
+        from pathlib import Path
+        from evidence import archive_stale, image_key
+
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            shots = folder / "shots"
+            shots.mkdir()
+            stale = shots / "company-ko-2-retry.txt"
+            current = shots / "company-ko-dark-2.png"
+            stale.touch()
+            current.touch()
+            archive_stale(folder, "company ko")
+            self.assertFalse(stale.exists())
+            self.assertTrue(current.exists())
+            self.assertEqual(image_key(current), "company ko dark")
+            self.assertEqual(
+                image_key(Path("quarter-source-en-dark-AX.png")),
+                "quarter-figure en dark",
+            )
+
+    def test_nightly_requires_clean_main(self):
+        from unittest.mock import patch
+        from nightly import candidate
+
+        for calls, expected in [
+            (["feature"], None),
+            (["main", " M edit"], None),
+            (["main", "", "abc"], "abc"),
+        ]:
+            with patch("nightly.sp.check_output", side_effect=calls):
+                self.assertEqual(candidate(), expected)
+
+    def test_changed_build_inputs_isolate_evidence(self):
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from run import validate_inputs
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("run.source", return_value="changed"),
+        ):
+            folder = Path(tmp) / "pad"
+            folder.mkdir()
+            (folder / "state.json").write_text("{}")
+            with self.assertRaises(SystemExit):
+                validate_inputs(folder, "original", None)
+            self.assertFalse(folder.exists())
+            self.assertTrue(next(Path(tmp).glob("invalid-pad-*/state.json")).exists())
+
+    def test_manual_findings(self):
+        from evidence import manual_findings
+        from pathlib import Path
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "phone/123"
+            folder.mkdir(parents=True)
+            (folder / "run.log").write_text("start\nAUDIT-MANUAL|about en AX #9\n")
+            self.assertEqual(
+                manual_findings(folder.parent),
+                [{"log": "phone/123/run.log", "line": 2, "issue": "about en AX #9"}],
+            )
