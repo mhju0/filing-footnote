@@ -46,3 +46,19 @@ faithfulness:
 # Scores the check on the labelled lines in backend/tests/fixtures/faithfulness (offline).
 faithfulness-eval:
 	cd backend && "$(PYTHON)" -m app.build.faithfulness eval
+
+VERIFY = $(PYTHON) scripts/verification/run.py
+.PHONY: verify-workflow verify-quick verify-changes verify-focused verify-regression verify-full verify-plan
+verify-workflow:
+	$(RUFF) check scripts/verification
+	~/.agents/bin/heavy xcode -- $(PYTHON) -m unittest discover -s scripts/verification -v
+verify-quick verify-changes verify-focused verify-regression verify-full:
+	~/.agents/bin/heavy xcode -- $(VERIFY) $(@:verify-%=%)
+verify-plan:
+	$(VERIFY) changes --plan
+
+.PHONY: verify-nightly-install verify-nightly-remove verify-nightly
+verify-nightly-install verify-nightly-remove:
+	$(PYTHON) scripts/verification/nightly.py $(@:verify-nightly-%=%)
+verify-nightly:
+	$(PYTHON) scripts/verification/nightly.py run

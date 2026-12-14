@@ -2977,3 +2977,11 @@ In the December 5 release that meant Costco's FY2025 annual report and 101 notic
 - Preserve owner acceptance records and the versioned release policy. Extra evaluation
   signals explain possible misses without changing stored records.
 - [ADR 0015](adr/0015-export-and-reader-integrity.md) records the constraints.
+
+## D140 — Local verification by change scope · 2026-12-14
+
+- Run quick host checks during editing, focused checks for affected screens and
+  regression checks on both devices before a UI merge.
+- Preserve the full release suite and owner review. Run changed main candidates
+  overnight on the Mac. No cloud runners or parallel simulators.
+- [ADR 0016](adr/0016-local-verification.md) and [runbook](verification.md).

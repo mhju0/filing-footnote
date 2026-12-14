@@ -265,6 +265,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
         for screen in Self.selectedScreens() {
             let config = "\(screen.name) \(language)\(size == nil ? "" : " AX")\(dark ? " dark" : "")"
+            let checkpoint = ProcessInfo.processInfo.environment["FOOTNOTE_CHECKPOINTS"].map {
+                URL(fileURLWithPath: $0).appendingPathComponent(config)
+            }
+            if let checkpoint, FileManager.default.fileExists(atPath: checkpoint.path) { continue }
+            let failures = testRun?.totalFailureCount
+            let started = Date()
             // Under load an audit can run past XCTest's time limit ("Audit failed to complete
             // in time"). Once one has, every further audit of that launch timed out too (lane A
             // runs, 2026-11-26), so the screen is audited again from a fresh launch; a second
@@ -280,6 +286,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             }
             if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || language == "ko" {
                 try checkQuarterSourceGrowth(screen, language: language, dark: dark, bundle: bundle)
+            }
+            if let checkpoint, let failures, failures == testRun?.totalFailureCount {
+                try String(Date().timeIntervalSince(started)).write(to: checkpoint, atomically: true, encoding: .utf8)
             }
         }
     }
@@ -405,7 +414,6 @@ final class AccessibilityAuditUITests: XCTestCase {
             try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
                       usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none", pickerGrew: pickerGrew)
         }
-        sleep(1)
         if isAboutBottom, config == "about-bottom ko AX", UIDevice.current.userInterfaceIdiom == .pad, attempt > 1 {
             // scrollTo(.bottom) aligns the link with the sheet edge. On iPadOS 27.2
             // the contrast audit at that exact offset timed out twice in 15 s. Finish

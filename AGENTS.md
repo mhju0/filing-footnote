@@ -16,7 +16,14 @@ Execution: LOCAL
 - iOS build/test and xcodegen details: `docs/agent-notes.md`
 
 ## Verify
-`scripts/check.sh` (full) and `scripts/check.sh --fast` (no xcodegen check, no simulator, no e2e); ends with `GATE: PASS`.
+Read [docs/verification.md](docs/verification.md). Run `make verify-quick` during edits.
+Use `make verify-plan` then `make verify-changes` for the branch and working tree.
+For a local UI iteration use `make verify-focused VERIFY_FILES=ios/Footnote/Screens/WelcomeView.swift` with the actual paths.
+Run `make verify-regression` before a UI merge. Keep `make verify-full` for release candidates,
+shared changes, redesigns, toolchain upgrades and overnight verification. Report scope,
+timings, skips, failures and visual review separately. Never promote a baseline automatically.
+Rerun the same command to resume. Never substitute focused results for a full pass.
+`scripts/check.sh` (host gate including the XcodeGen check) and `scripts/check.sh --fast` (host gate without XcodeGen); ends with `GATE: PASS`.
 Xcode builds/tests and simulator boots via `~/.agents/bin/heavy xcode -- <cmd>`; one simulator at a time; never the user's own simulators.
 
 ## Gotchas

@@ -46,6 +46,10 @@ fi
 # and compare. On drift, or when generation itself fails, restore the checked-in copy and
 # fail. Another XcodeGen version writes a different file, so the version is pinned.
 XCODEGEN_VERSION="2.49.0"
+local_bin="$ROOT/.local/tooling/xcodegen-$XCODEGEN_VERSION/bin"
+if [ -x "$local_bin/xcodegen" ]; then
+  export PATH="$local_bin:$PATH"
+fi
 xcodeproj_current() {
   found="$(xcodegen --version 2>/dev/null | sed -n 's/^Version: //p')"
   if [ "$found" != "$XCODEGEN_VERSION" ]; then
@@ -76,6 +80,9 @@ if [ -n "$FAST" ]; then
   echo "== Xcode project check skipped: --fast"
 elif command -v xcodegen >/dev/null 2>&1; then
   run "Xcode project matches project.yml" xcodeproj_current
+elif [ "${REQUIRE_XCODEGEN:-0}" = 1 ]; then
+  STEP="XcodeGen $XCODEGEN_VERSION is required"
+  exit 1
 else
   echo "== Xcode project check skipped: xcodegen is not installed"
 fi
