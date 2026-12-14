@@ -179,3 +179,35 @@ class Workflow(unittest.TestCase):
         ]:
             with patch("nightly.sp.check_output", side_effect=calls):
                 self.assertEqual(candidate(), expected)
+
+    def test_changed_build_inputs_isolate_evidence(self):
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from run import validate_inputs
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("run.source", return_value="changed"),
+        ):
+            folder = Path(tmp) / "pad"
+            folder.mkdir()
+            (folder / "state.json").write_text("{}")
+            with self.assertRaises(SystemExit):
+                validate_inputs(folder, "original", None)
+            self.assertFalse(folder.exists())
+            self.assertTrue(next(Path(tmp).glob("invalid-pad-*/state.json")).exists())
+
+    def test_manual_findings(self):
+        from evidence import manual_findings
+        from pathlib import Path
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "phone/123"
+            folder.mkdir(parents=True)
+            (folder / "run.log").write_text("start\nAUDIT-MANUAL|about en AX #9\n")
+            self.assertEqual(
+                manual_findings(folder.parent),
+                [{"log": "phone/123/run.log", "line": 2, "issue": "about en AX #9"}],
+            )

@@ -128,6 +128,19 @@ def compare(run, device, baseline, binary, full, selected=()):
     return rows, lines
 
 
+def manual_findings(directory):
+    return [
+        {
+            "log": str(log.relative_to(directory.parent)),
+            "line": number,
+            "issue": line.split("AUDIT-MANUAL|", 1)[1],
+        }
+        for log in sorted(directory.glob("*/run.log"))
+        for number, line in enumerate(log.read_text(errors="replace").splitlines(), 1)
+        if "AUDIT-MANUAL|" in line
+    ]
+
+
 def review(run, report, full):
     root = run.parent.parent
     baseline = root / "approved"
@@ -147,12 +160,24 @@ def review(run, report, full):
         sp.run(["swiftc", "-O", source, "-o", binary], check=True)
     lines = ["# Visual review", "", "Owner approval pending.", ""]
     report["visual"] = {}
+    report["manual"] = {}
     for device in ("phone", "pad"):
         job = next(Job(**item) for item in report["jobs"] if item["device"] == device)
         rows, entries = compare(
             run, device, baseline, binary, full, expected_screens(job)
         )
         report["visual"][device] = rows
+        findings = manual_findings(run / device)
+        report["manual"][device] = findings
+        if findings:
+            lines.extend(
+                [f"## {device} · Accessibility findings for manual review", ""]
+            )
+            for item in findings:
+                lines.append(
+                    f"- {item['issue']} · [Attempt {Path(item['log']).parent.name}, line {item['line']}](<{item['log']}>)"
+                )
+            lines.append("")
         lines.extend(
             [
                 f"## {device} · {len(entries)} of {len(rows)} require inspection",

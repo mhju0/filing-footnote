@@ -296,6 +296,21 @@ def run_job(job, directory):
     return not missing and count == expected
 
 
+def validate_inputs(directory, digest, pinned):
+    valid = False
+    try:
+        valid = source() == digest and (not pinned or candidate() == pinned)
+    finally:
+        if not valid and directory.exists():
+            directory.rename(
+                directory.with_name(f"invalid-{directory.name}-{time.time_ns()}")
+            )
+    if not valid:
+        raise SystemExit(
+            "Inputs changed during device verification. Evidence isolated."
+        )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -390,6 +405,7 @@ def main():
         try:
             passed &= run_job(job, run / job.device)
         finally:
+            validate_inputs(run / job.device, digest, pinned)
             state = run / job.device / "state.json"
             if state.exists():
                 report[job.device] = json.loads(state.read_text())

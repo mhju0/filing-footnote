@@ -67,13 +67,25 @@ if __name__ == "__main__":
     elif action == "install":
         AGENT.parent.mkdir(exist_ok=True)
         with AGENT.open("xb") as stream:
-            shutil.copyfile(Path(__file__), OUT / "launcher.py")
-            plistlib.dump(config(), stream)
-        sp.run(["launchctl", "bootstrap", DOMAIN, AGENT], check=True)
+            try:
+                shutil.copyfile(Path(__file__), OUT / "launcher.py")
+                plistlib.dump(config(), stream)
+                stream.close()
+                sp.run(["launchctl", "bootstrap", DOMAIN, AGENT], check=True)
+            except BaseException:
+                AGENT.unlink(missing_ok=True)
+                raise
     elif action == "remove":
         if plistlib.loads(AGENT.read_bytes()) != config():
             raise SystemExit("Launch agent differs from this checkout")
-        sp.run(["launchctl", "bootout", DOMAIN + "/" + LABEL], check=True)
+        service = DOMAIN + "/" + LABEL
+        if (
+            sp.call(
+                ["launchctl", "print", service], stdout=sp.DEVNULL, stderr=sp.DEVNULL
+            )
+            == 0
+        ):
+            sp.run(["launchctl", "bootout", service], check=True)
         AGENT.unlink()
     else:
         raise SystemExit("Expected install, remove or run")
