@@ -472,6 +472,7 @@ def test_sec_adapter_prior_skips_a_10k_that_is_not_the_year_before(monkeypatch) 
     with pytest.raises(SecPriorYearSkipped, match="covers FY2021, not FY2022"):
         asyncio.run(pipeline.ingest_filing(SecFilingAdapter(client, _CIK, prior=True), factory))
     assert persistence_calls == [] and factory.call_count == 0
+    assert client.document_request is None
 
 
 def test_shared_ingestion_preserves_identity_across_reruns(monkeypatch) -> None:
@@ -514,3 +515,15 @@ def test_adapter_failure_opens_no_persistence_session(monkeypatch) -> None:
     assert factory.call_count == 0
     assert persistence_calls == []
     assert client.facts_calls == 0
+
+
+def test_same_day_selection_is_independent_of_submission_order():
+    from dataclasses import replace
+
+    for form in ("10-K", "10-Q"):
+        first = replace(_FILING_2023, form=form)
+        second = replace(first, accession_number="0000320193-23-000107")
+        for rows in ([first, second], [second, first]):
+            assert select_target_filing(rows, None) == second
+            assert select_prior_filing(rows) == first
+            assert select_target_filing(rows, first.accession_number) == first

@@ -59,6 +59,7 @@ COPIED_CONTRACTS = (
     "financial-vocabulary.json",
     "filing-categories.json",
     "company-questions.json",
+    "decimal-text.json",
 )
 
 

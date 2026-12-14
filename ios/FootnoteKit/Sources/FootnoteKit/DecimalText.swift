@@ -97,7 +97,7 @@ public enum DecimalText {
     private static func make(_ text: String, _ parts: Parts) -> Decimal? {
         let all = parts.integer + (parts.fraction ?? "")
         let significant = all.drop(while: { $0 == "0" })
-        guard significant.count <= maxSignificantDigits else { return nil }
+        guard significant.count <= maxSignificantDigits, (parts.fraction?.count ?? 0) <= 128 else { return nil }
         let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
         guard let value, !value.isNaN else { return nil }
         return value

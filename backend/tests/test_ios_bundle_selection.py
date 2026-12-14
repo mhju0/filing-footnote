@@ -81,3 +81,6 @@ def run_selection(tmp_path, configuration, explicit, schema, flags, channel, exp
     else:
         assert result.returncode == 0, result.stdout + result.stderr
         assert output.read_bytes() == (source if expected == "source" else fixture).read_bytes()
+        if configuration == "Debug":
+            assert "Footnote Debug bundle" in result.stdout
+            assert ("using the FootnoteKit development fixture" in result.stdout) == (expected == "fixture")

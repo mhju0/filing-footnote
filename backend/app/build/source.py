@@ -34,6 +34,7 @@ from app.build.model import (
 from app.clients.dart_events import load_facts_contract
 from app.clients.sec import format_cik
 from app.filings.categories import normalise_dart_name
+from app.ingest.events import window_bounds
 from app.ingest.sec_events import item_set
 
 _REGULATOR = {"dart": "DART", "sec": "SEC"}
@@ -259,7 +260,9 @@ def event_rows(
     return events
 
 
-async def read_event_rows(connection: AsyncConnection) -> list[EventRow]:
+async def read_event_rows(
+    connection: AsyncConnection, *, as_of: datetime.date | None = None
+) -> list[EventRow]:
     """The one adapter over ``event_filings`` and ``filing_facts`` (DART and SEC rows).
 
     Ingest's ``is_latest`` is not read: the exporter picks the version shown as of --as-of from
@@ -287,12 +290,17 @@ async def read_event_rows(connection: AsyncConnection) -> list[EventRow]:
                 error=row.error,
             )
         )
+    # Keep all correction metadata and SEC facts. Only in-window bodies can be exported.
+    start, end = window_bounds(as_of) if as_of else (datetime.date.min, datetime.date.max)
     result = await connection.execute(
         text(
             "SELECT source, rcept_no, corp_code, stock_code, report_nm, filed_at, rm, url,"
             " category, excluded_reason, subsidiary, is_correction, correction_link,"
-            " original_rcept_no, correction_first_filed_at, body_text FROM event_filings"
-        )
+            " original_rcept_no, correction_first_filed_at,"
+            " CASE WHEN :full OR filed_at BETWEEN :start AND :end THEN body_text END AS body_text"
+            " FROM event_filings"
+        ),
+        {"full": as_of is None, "start": start, "end": end},
     )
     return event_rows([dict(row._mapping) for row in result], facts)
 
@@ -375,16 +383,19 @@ async def load_build_input(
     summaries_path: Path | None = None,
     excluded_path: Path | None = None,
     excluded_sections_path: Path | None = None,
+    *, as_of: datetime.date | None = None,
 ) -> BuildInput:
     engine = create_async_engine(database_url)
     try:
         async with engine.connect() as connection:
-            await connection.execute(text("SET TRANSACTION READ ONLY"))
+            await connection.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            )
             return BuildInput(
                 companies=tuple(await read_companies(connection)),
                 annual_filings=tuple(await read_annual_filings(connection)),
                 financials=tuple(await read_financials(connection)),
-                events=tuple(await read_event_rows(connection)),
+                events=tuple(await read_event_rows(connection, as_of=as_of)),
                 summaries=tuple(read_summaries(summaries_path)),
                 excluded=tuple(read_excluded(excluded_path)),
                 excluded_sections=tuple(read_excluded_sections(excluded_sections_path)),

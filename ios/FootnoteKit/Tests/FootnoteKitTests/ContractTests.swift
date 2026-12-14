@@ -7,7 +7,7 @@ struct ContractTests {
     /// The test bundle carries copies (`scripts/sync-contracts.sh`); they must equal the
     /// originals in `contracts/`, so a contract edit cannot pass here on a stale copy.
     @Test(arguments: [
-        "comparison-cases.json", "financial-vocabulary.json", "filing-categories.json", "company-questions.json",
+        "comparison-cases.json", "financial-vocabulary.json", "filing-categories.json", "company-questions.json", "decimal-text.json",
     ])
     func copyMatchesTheRepositoryContract(_ name: String) throws {
         let copy = try Data(contentsOf: Support.resource("Contracts", name))

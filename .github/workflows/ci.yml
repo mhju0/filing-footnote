@@ -22,22 +22,8 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
-        env:
-          POSTGRES_USER: filing_footnote
-          POSTGRES_PASSWORD: filing_footnote_dev
-          POSTGRES_DB: filing_footnote
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U filing_footnote -d filing_footnote"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://filing_footnote:filing_footnote_dev@localhost:5432/filing_footnote
+      DATABASE_URL: postgresql+psycopg://filing_footnote:filing_footnote_dev@127.0.0.1:5433/filing_footnote
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,4 +63,7 @@ jobs:
         run: make check PYTHON=python RUFF=ruff
       - name: PostgreSQL smoke and persistence tests
         if: steps.scope.outputs.run == 'true'
-        run: make test-db PYTHON=python
+        run: |
+          trap 'docker compose -p footnote_ci down -v' EXIT
+          docker compose -p footnote_ci up -d --wait db
+          make test-db PYTHON=python

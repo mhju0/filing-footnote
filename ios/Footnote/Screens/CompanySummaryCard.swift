@@ -101,8 +101,7 @@ struct CompanySummaryCard: View {
 /// A note in place of a change, or one part of a source line, in the first of these that
 /// fits: one line; two halves of about equal length (`작년 숫자가 0 이하라` / `증가율을 계산하지
 /// 않아요`, `2026년` / `3분기 보고서 ·`); wrapped with its last words held together, when those
-/// fit on a line; the two halves made smaller to fit, as `UnbrokenWords` does for a word
-/// wider than the line. No layout leaves one or two words alone on the last line, and a
+/// fit on a line; the two halves made smaller to fit. No layout leaves one or two words alone on the last line, and a
 /// hyphenated word (`10-K`) never breaks at its hyphen. VoiceOver reads it as one text.
 struct BalancedText: View {
     let text: String

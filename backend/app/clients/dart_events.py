@@ -265,24 +265,6 @@ def parse_structured_payload(endpoint: str, payload: Any) -> StructuredResult:
     return StructuredResult(events, errors)
 
 
-async def fetch_buyback_acquisitions(
-    client: DartClient, corp_code: str, bgn_de: str, end_de: str
-) -> StructuredResult:
-    return await fetch_structured_events(client, "tsstkAqDecsn", corp_code, bgn_de, end_de)
-
-
-async def fetch_buyback_disposals(
-    client: DartClient, corp_code: str, bgn_de: str, end_de: str
-) -> StructuredResult:
-    return await fetch_structured_events(client, "tsstkDpDecsn", corp_code, bgn_de, end_de)
-
-
-async def fetch_rights_issues(
-    client: DartClient, corp_code: str, bgn_de: str, end_de: str
-) -> StructuredResult:
-    return await fetch_structured_events(client, "piicDecsn", corp_code, bgn_de, end_de)
-
-
 # -- document text -------------------------------------------------------------------------------
 
 

@@ -278,7 +278,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                     if attempt == 2 { XCTFail("\(config): audit timed out twice") }
                 }
             }
-            if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || (language == "ko" && dark) {
+            if screen.name == "quarter-figure", size == nil, UIDevice.current.userInterfaceIdiom == .pad || language == "ko" {
                 try checkQuarterSourceGrowth(screen, language: language, dark: dark, bundle: bundle)
             }
         }
@@ -335,8 +335,43 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
     }
 
+    // The iPad audit scrolls back to the title when it changes the font size.
+    // Compare the same picker labels after revealing both rows at each size.
+    @MainActor private func welcomePickerHeights(_ app: XCUIApplication) throws -> [String: CGFloat] {
+        let footer = app.buttons["welcome-start"].frame.minY
+        let sheet = app.descendants(matching: .any)["welcome"].firstMatch
+        for id in [Self.samsung, Self.apple] {
+            let row = app.buttons["welcome-pick-\(id)"]
+            app.reveal(row, column: sheet)
+            // XCTest can report a hittable row entirely behind the pinned button.
+            if row.frame.maxY > footer { dragUp(in: app.windows.firstMatch, by: 0.32) }
+            XCTAssertLessThanOrEqual(row.frame.maxY, footer, row.label)
+            XCTAssertTrue(row.isHittable, "Welcome picker \(id)")
+        }
+        var heights = [String: CGFloat]()
+        var nodes: [any XCUIElementSnapshot] = [try sheet.snapshot()]
+        while let node = nodes.popLast() {
+            nodes.append(contentsOf: node.children)
+            if node.elementType == .staticText {
+                heights[node.label] = node.frame.height
+            } else if ["welcome-start", "welcome-language"].contains(node.identifier) {
+                heights[node.identifier] = node.frame.height
+            }
+        }
+        return heights
+    }
+
+    @MainActor private func normalWelcomeHeights(_ screen: Screen, bundle: String) throws -> [String: CGFloat] {
+        let app = screen.launch(language: "ko", bundle: bundle)
+        defer { app.terminate() }
+        XCTAssertTrue(screen.waitUntilReady(in: app))
+        return try welcomePickerHeights(app)
+    }
+
     @MainActor private func auditScreen(_ screen: Screen, _ config: String, language: String, size: String?,
                                         bundle: String, attempt: Int) throws {
+        let largeWelcome = screen.showsWelcome && size != nil && UIDevice.current.userInterfaceIdiom == .pad
+        let normal = largeWelcome && config == "welcome ko AX" ? try normalWelcomeHeights(screen, bundle: bundle) : nil
         let dark = config.hasSuffix(" dark")
         let app = screen.launch(language: language, size: size, bundle: bundle, dark: dark)
         defer { app.terminate() }
@@ -353,7 +388,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
         let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
 
-        func auditPass(_ pass: Int) throws {
+        func auditPass(_ pass: Int, pickerGrew: Bool = false) throws {
             waitForStillScreen(app)
             unseenRefusals = unseenRefusals.filter { key in
                 let row = app.descendants(matching: .any)["about-\(key)"].firstMatch
@@ -368,7 +403,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                 return false
             }
             try audit(app, config, pass: pass, attempt: attempt, usesLegacyFilters: usesLegacyFilters,
-                      usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none")
+                      usesTypedQuestionTopEdgeFilter: screen.name == "company-typed-none", pickerGrew: pickerGrew)
         }
         sleep(1)
         if isAboutBottom, config == "about-bottom ko AX", UIDevice.current.userInterfaceIdiom == .pad, attempt > 1 {
@@ -383,7 +418,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         for pass in 1..<(screen.swipes + 1) {
             if isAboutTop && unseenRefusals.isEmpty { break }
             let x = screen.scrollX(in: app)
-            if isAboutTop {
+            if largeWelcome {
+                // A flick can stop halfway through a company row under the pinned button.
+                // Use a short drag for the welcome text, then check both picker rows.
+                dragUp(in: app.windows.firstMatch, by: 0.12)
+            } else if isAboutTop {
                 dragUp(in: app.windows.firstMatch)
             } else if let drag = screen.drag ?? (attempt > 1 ? 0.12 : nil) {
                 // A retry after a timeout scrolls in short drags, so it audits a different
@@ -395,10 +434,11 @@ final class AccessibilityAuditUITests: XCTestCase {
             } else {
                 app.swipeUp()
             }
-            if attempt > 1, pass == screen.swipes, config == "quarter-figure ko dark",
-               UIDevice.current.userInterfaceIdiom == .pad {
-                // Two short retry drags can stop above the disclosures. Audit the footer
-                // in its usual position after also checking the intermediate viewport.
+            let checkFooter = pass == screen.swipes && UIDevice.current.userInterfaceIdiom == .pad
+                && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+            if checkFooter {
+                // Keep the intermediate audit. Two swipes can still leave the last
+                // disclosure below the iPad detail column.
                 let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
                 let annual = page.buttons["연간 수치 보기"]
                 app.reveal(annual, column: page)
@@ -407,6 +447,23 @@ final class AccessibilityAuditUITests: XCTestCase {
             // Auditing while a list glides measures blurred text.
             sleep(2)
             try auditPass(pass)
+        }
+        if largeWelcome {
+            let enlarged = try welcomePickerHeights(app)
+            var grew = false
+            if let normal {
+                let labels = ["어떤 회사가 궁금하세요?", "나중에 언제든 바꿀 수 있어요.", "한국", "미국",
+                              "삼성전자", "한국 · DART", "005930", "애플", "미국 · SEC", "AAPL",
+                              "welcome-start", "welcome-language"]
+                let unchanged = labels.filter { label in
+                    guard let before = normal[label], let after = enlarged[label] else { return true }
+                    print("AUDIT-GROWTH|welcome \(label): \(before) → \(after)")
+                    return before <= 0 || after <= before
+                }
+                grew = unchanged.isEmpty
+                XCTAssertTrue(grew, "Missing or unchanged picker labels: \(unchanged)")
+            }
+            try auditPass(screen.swipes + 1, pickerGrew: grew)
         }
         XCTAssertTrue(unseenRefusals.isEmpty, "\(config): did not reach \(unseenRefusals.sorted())")
     }
@@ -423,6 +480,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         let end = viewport.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25))
         start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
+
+    private static let koreanQuarterSource = ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기"]
+    private static let koreanQuarterFooter = koreanQuarterSource
+        + ["공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
 
     /// The accessibility frames stay at their initial positions as a list scrolls.
     @MainActor private func textIsVisible(_ tail: String, language: String, in app: XCUIApplication,
@@ -535,7 +596,7 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     @MainActor private func audit(_ app: XCUIApplication, _ config: String, pass: Int, attempt: Int,
                                   usesLegacyFilters: Bool,
-                                  usesTypedQuestionTopEdgeFilter: Bool) throws {
+                                  usesTypedQuestionTopEdgeFilter: Bool, pickerGrew: Bool) throws {
         if let folder = ProcessInfo.processInfo.environment["FOOTNOTE_AUDIT_SHOTS"] {
             let suffix = attempt == 1 ? "" : "-retry"
             let file = "\(folder)/\(config.replacingOccurrences(of: " ", with: "-"))-\(pass)\(suffix).png"
@@ -560,6 +621,20 @@ final class AccessibilityAuditUITests: XCTestCase {
         let investorRow = app.descendants(matching: .any)["investor-event"].firstMatch
         let investorEvent = investorRow.exists ? investorRow.frame : nil
         if recording { print("BARS|\(config) #\(pass): \(bars.map(\.integral)) window=\(window.integral)") }
+        // Dynamic Type changes the detail column's scroll offset while testing fonts.
+        // Read the settled pixels before it moves the source and disclosures offscreen.
+        let quarterVisible: Bool
+        let phoneSource = pass == 1 && config == "quarter-figure ko" && UIDevice.current.userInterfaceIdiom == .phone
+        let tabletSource = (1...2).contains(pass) && UIDevice.current.userInterfaceIdiom == .pad
+            && ["quarter-figure ko", "quarter-figure ko dark"].contains(config)
+        if phoneSource || tabletSource {
+            let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+            let expected = pass == 1 ? Self.koreanQuarterSource : Self.koreanQuarterFooter
+            quarterVisible = try labelsAreVisible(expected, language: "ko", in: app, frame: page.frame)
+            if pass == 2 { XCTAssertTrue(quarterVisible, "Expected the complete source and disclosures in \(config)") }
+        } else {
+            quarterVisible = false
+        }
         for type in Self.auditTypes {
             let start = Date()
             defer { print("AUDIT-TIME|\(config) #\(pass) \(type.name): \(Date().timeIntervalSince(start))") }
@@ -591,6 +666,12 @@ final class AccessibilityAuditUITests: XCTestCase {
                             print("AUDIT-OCR|\(config) full company heading: \(name)")
                             return true
                         }
+                    }
+                    if pickerGrew, config == "welcome ko AX", pass == 2, element == nil,
+                       issue.auditType == .dynamicType,
+                       issue.compactDescription == "Dynamic Type font sizes are unsupported" {
+                        print("AUDIT-GROWTH|verified the Korean picker before the audit reset its scroll position")
+                        return true
                     }
                     // The welcome sheet on the iPad at Accessibility XL: rows scrolled below the
                     // pinned Just look around button are below the sheet's bottom edge and not
@@ -653,15 +734,20 @@ final class AccessibilityAuditUITests: XCTestCase {
                         let korean = config.contains(" ko")
                         let clipping = !korean && issue.auditType == .textClipped && issue.compactDescription == "Text clipped"
 
-                        let growth = (window.width > 700 || (config == "quarter-figure ko dark" && pass == 2))
+                        let growth = (window.width > 700 || (phoneSource && quarterVisible)
+                                      || (config == "quarter-figure ko dark" && pass == 2))
                             && issue.auditType == .dynamicType
                             && issue.compactDescription == "Dynamic Type font sizes are unsupported"
                         if clipping || growth {
                             let labels = korean
-                                ? ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기", "공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
+                                ? Self.koreanQuarterFooter
                                 : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
                                    "Exact figures and calculation", "What it means", "See annual figures"]
                             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
+                            if growth, quarterVisible {
+                                print("AUDIT-OCR|\(config) #\(pass) quarter text verified before resizing")
+                                return true
+                            }
                             let caption = page.buttons["open-original"].staticTexts["dart.fss.or.kr, Needs an internet connection"]
                             let captionVisible = !clipping || (caption.exists &&
                                 (try? self.textIsVisible(caption.label, language: "en", in: app,
@@ -1119,9 +1205,8 @@ extension XCUIApplication {
 
 /// Launching the app on an edited copy of the FootnoteKit fixture.
 enum AuditFixture {
-    /// Sets the appearance (put back to light after the test) and turns an iPad to landscape,
-    /// where the split view shows all three columns.
-    @MainActor static func prepareDevice(dark: Bool = false, for test: XCTestCase) {
+    /// Set the final orientation once. Most iPad tests need all three landscape columns.
+    @MainActor static func prepareDevice(dark: Bool = false, portrait: Bool = false, for test: XCTestCase) {
         // Switched while the previous test's app was still running, the next launch kept the
         // old appearance. On iOS 27.2 both devices also need the debug launch override.
         // Quit the previous app before setting the new appearance and verifying its screenshot.
@@ -1129,7 +1214,9 @@ enum AuditFixture {
         if app.state != .notRunning { app.terminate() }
         XCUIDevice.shared.appearance = dark ? .dark : .light
         if dark { test.addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light } }
-        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = portrait ? .portrait : .landscapeLeft
+        }
     }
 
     /// Whether the screen looks dark (mean luminance under half), or nil when unreadable.

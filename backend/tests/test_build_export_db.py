@@ -84,3 +84,60 @@ def test_database_release_build_is_refused_without_summaries(tmp_path) -> None:
     assert result.returncode == 1
     assert "release build refused" in result.stderr
     assert not any(tmp_path.iterdir())
+
+
+def test_loader_keeps_one_snapshot_during_ingestion(monkeypatch, tmp_path):
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app.build import source
+
+    async def exercise():
+        await seed(TEST_DATABASE_URL)
+        original = source.read_companies
+        writer = create_async_engine(TEST_DATABASE_URL)
+        missing = tmp_path / "missing"
+        args = TEST_DATABASE_URL, missing, missing, missing
+        before = await source.load_build_input(*args)
+
+        async def commit_after_first_read(connection):
+            companies = await original(connection)
+            assert await connection.scalar(text("SHOW transaction_read_only")) == "on"
+            async with writer.begin() as other:
+                await other.execute(text("UPDATE event_filings SET body_text = 'concurrent'"))
+            return companies
+
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(source, "read_companies", commit_after_first_read)
+                during = await source.load_build_input(*args)
+            after = await source.load_build_input(*args)
+            assert before.events and before.events == during.events
+            assert after.events != before.events
+            assert all(row.body_text == "concurrent" for row in after.events)
+        finally:
+            await writer.dispose()
+
+    asyncio.run(exercise())
+
+
+def test_as_of_limits_bodies_without_removing_correction_history(tmp_path):
+    import datetime
+
+    from app.build.source import load_build_input
+
+    async def exercise():
+        await seed(TEST_DATABASE_URL)
+        missing = tmp_path / "missing"
+        args = TEST_DATABASE_URL, missing, missing, missing
+        full = await load_build_input(*args)
+        early = await load_build_input(*args, as_of=datetime.date(2000, 1, 1))
+        assert any(event.body_text for event in full.events)
+        assert all(event.body_text is None for event in early.events)
+        from dataclasses import replace
+
+        assert {r.filing_key: replace(r, body_text=None) for r in full.events} == {
+            r.filing_key: r for r in early.events
+        }
+
+    asyncio.run(exercise())

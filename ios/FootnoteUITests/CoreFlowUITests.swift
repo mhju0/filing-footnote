@@ -16,11 +16,10 @@ final class CoreFlowUITests: XCTestCase {
 
     @MainActor func testBrowseFilingsMovesVoiceOverToTheQuarter() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("Requires the VoiceOver testing service.") }
-        AuditFixture.prepareDevice(for: self)
+        AuditFixture.prepareDevice(portrait: true, for: self)
         let voiceOver = XCUIDevice.shared.voiceOverService
         let wasEnabled = voiceOver.isEnabled
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        if isPad { XCUIDevice.shared.orientation = .portrait }
         if !wasEnabled { try voiceOver.enable() }
         defer { if !wasEnabled && voiceOver.isEnabled { try? voiceOver.disable() } }
         let app = AuditFixture.launch("company=\(Self.samsung)", language: "en",
@@ -28,26 +27,33 @@ final class CoreFlowUITests: XCTestCase {
                                       arguments: isPad ? ["-FootnoteScroll", "filings"] : [])
         let link = app.buttons["browse-filings"]
         if isPad {
-            // Start in the company column. With VoiceOver already on, a swipe from the
-            // window's resize handle moves focus instead of scrolling the list.
+            // A fresh iPad can report VoiceOver enabled before its speech service is ready.
+            // A single tap would then activate the link instead of focusing it.
             guard link.wait(for: \.isHittable, toEqual: true, timeout: 10) else {
                 return XCTFail("The company's All filings link did not come on screen")
             }
+            let initial = try voiceOver.currentSpeech().utterance
+            guard !initial.isEmpty else { return XCTFail("VoiceOver returned empty speech") }
+            XCTContext.runActivity(named: "Before tap: \(initial), enabled=\(voiceOver.isEnabled)") { _ in }
             link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        var speechTrail = [(try? voiceOver.currentSpeech().utterance) ?? ""]
+        var speechTrail = [try voiceOver.currentSpeech().utterance]
         // VoiceOver can restore its previous position partway down this company.
         for forward in [false, true] {
             for _ in 0..<70 {
                 if speechTrail.last?.contains("All ") == true { break }
-                let next = try? (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
-                guard let next else { break }
-                speechTrail.append(next)
+                do {
+                    let next = try (forward ? voiceOver.moveForward() : voiceOver.moveBackward()).utterance
+                    speechTrail.append(next)
+                } catch {
+                    XCTContext.runActivity(named: "VoiceOver forward=\(forward) error=\(error)") { _ in }
+                    break
+                }
             }
             if speechTrail.last?.contains("All ") == true { break }
         }
         guard speechTrail.last?.contains("All ") == true else {
-            return XCTFail("VoiceOver did not reach All filings link: \(speechTrail)")
+            return XCTFail("VoiceOver did not reach All filings link: \(speechTrail), enabled=\(voiceOver.isEnabled), \(link.debugDescription)")
         }
         link.doubleTap()
         let list = identified("company-filings-page", in: app)
@@ -271,7 +277,14 @@ final class CoreFlowUITests: XCTestCase {
         let list = identified("company-filings-page", in: app)
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         let earlier = app.buttons["earlier-notices"]
-        tapRevealed(earlier, in: app, column: list)
+        reveal(earlier, in: app, column: list)
+        let bar = app.tabBars.firstMatch
+        if bar.exists && earlier.frame.maxY > bar.frame.minY {
+            app.scroll(up: true, toward: earlier, column: list)
+        }
+        XCTAssertTrue(earlier.isHittable, earlier.debugDescription)
+        if bar.exists { XCTAssertLessThanOrEqual(earlier.frame.maxY, bar.frame.minY) }
+        earlier.tap()
         let intro = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*7.before.*")).firstMatch
         XCTAssertTrue(intro.waitForExistence(timeout: 5), app.debugDescription)
     }

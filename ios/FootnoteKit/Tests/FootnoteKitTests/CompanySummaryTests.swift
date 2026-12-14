@@ -154,6 +154,13 @@ struct CompanySummaryTests {
         }
     }
 
+    @Test func exactReceiptDoesNotBuildTheTitleIndex() {
+        let match = store.directoryMatches("20261029800101", language: .ko)
+        #expect(match.filings.map(\.id) == ["dart:20261029800101"])
+        let titlesUnbuilt = store.indexes.directory.withLock { $0 == nil }
+        #expect(titlesUnbuilt)
+    }
+
     @Test func searchCombinesCompanyWithFilingAndFindsReceiptsAcrossLanguages() {
         let dividend = "dart:20261029800101"
         for query in ["Samsung dividend", "삼성 배당", "배당 삼성", "전자 배당", "배당 005930", "20261029800101", dividend] {

@@ -79,7 +79,7 @@ from app.build.model import (
     canonical_decimal,
     is_reviewed_event_approval,
     is_reviewed_event_edition,
-    require_canonical,
+    require_reader_decimal,
     required_summaries,
     reviewed_event_prompt,
     section_prompt_version,
@@ -248,6 +248,13 @@ class PinnedResponses:
     def __init__(self, directories: Sequence[Path]) -> None:
         self.directories = [Path(d) for d in directories]
         self._cache: dict[str, Any] = {}
+        self._financials: dict[tuple[str, str], Any] = {}
+
+    def _dart_items(self, relative: str):
+        key = (relative, "dart")
+        if key not in self._financials:
+            self._financials[key] = DartClient._parse_financials_payload(self.load(relative))
+        return self._financials[key]
 
     def load(self, relative: str) -> Any:
         if relative not in self._cache:
@@ -285,7 +292,7 @@ class PinnedResponses:
             f"{DART_ANNUAL_REPORT_CODE}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -328,7 +335,7 @@ class PinnedResponses:
             f"dart/fnlttSinglAcntAll/{corp_code}_{bsns_year}_{reprt_code}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -363,7 +370,10 @@ class PinnedResponses:
     ) -> FigureCheck:
         relative = f"sec/companyfacts/CIK{cik10}.json"
         try:
-            items = parse_quarter_facts(self.load(relative), accession)
+            key = (relative, accession)
+            if key not in self._financials:
+                self._financials[key] = parse_quarter_facts(self.load(relative), accession)
+            items = self._financials[key]
         except SecApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         item = next(
@@ -390,7 +400,7 @@ class PinnedResponses:
             f"{DART_ANNUAL_REPORT_CODE}_{DART_CONSOLIDATED}.json"
         )
         try:
-            items = DartClient._parse_financials_payload(self.load(relative))
+            items = self._dart_items(relative)
         except DartApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         others = sorted({i.rcept_no for i in items if i.rcept_no != rcept_no})
@@ -422,7 +432,12 @@ class PinnedResponses:
         relative = f"sec/companyfacts/CIK{cik10}.json"
         try:
             # The ingest's own selection: the 10-K's own year and its prior-year comparative.
-            items = parse_companyfacts_payload(self.load(relative), with_prior=True)
+            key = (relative, "annual")
+            if key not in self._financials:
+                self._financials[key] = parse_companyfacts_payload(
+                    self.load(relative), with_prior=True
+                )
+            items = self._financials[key]
         except SecApiError as exc:
             raise VerifyError(f"{relative}: {exc}") from exc
         found = [i for i in items if i.accession_number == accession and i.metric == metric]
@@ -535,7 +550,7 @@ def check_figure(pinned: PinnedResponses, ref: FigureRef) -> FigureCheck:
     if regulator != filing_regulator:
         raise VerifyError(f"company {ref.company_id} and filing {ref.filing_id} differ")
     try:
-        expected = Decimal(require_canonical(ref.value))
+        expected = Decimal(require_reader_decimal(ref.value))
     except ValueError as exc:
         raise VerifyError(str(exc)) from exc
     if ref.fiscal_year not in (ref.filing_year, ref.filing_year - 1):
@@ -577,7 +592,7 @@ def check_quarter_figure(pinned: PinnedResponses, ref: QuarterRef) -> FigureChec
     if regulator != filing_regulator:
         raise VerifyError(f"company {ref.company_id} and filing {ref.filing_id} differ")
     try:
-        expected = Decimal(require_canonical(ref.value))
+        expected = Decimal(require_reader_decimal(ref.value))
     except ValueError as exc:
         raise VerifyError(str(exc)) from exc
     if ref.fiscal_quarter not in DART_QUARTER_REPORT_CODES:
@@ -1029,7 +1044,7 @@ def _fact_problems(
         label = f"{fact['filing_id']}#{fact['position']} {fact['fact_key']}"
         if fact["value_kind"] in DECIMAL_VALUE_KINDS:
             try:
-                require_canonical(fact["value_text"])
+                require_reader_decimal(fact["value_text"])
             except ValueError as exc:
                 problems.append(f"{label}: {exc}")
                 continue

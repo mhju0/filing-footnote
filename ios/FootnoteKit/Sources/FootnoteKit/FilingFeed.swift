@@ -57,14 +57,20 @@ public struct FilingFeed: Sendable {
     /// Every filing of the scoped companies, newest first; on one day, companies in list
     /// order, then the filing id.
     public static func pool(store: BundleStore, scope: FilingScope, followed: Set<String>) -> [Filing] {
-        let order = Dictionary(uniqueKeysWithValues: store.companies.map { ($0.id, $0.sortOrder) })
-        return store.filings
-            .filter { order[$0.companyID] != nil && (scope == .all || followed.contains($0.companyID)) }
-            .sorted {
-                if $0.filedOn != $1.filedOn { return $0.filedOn > $1.filedOn }
-                let left = order[$0.companyID] ?? .max, right = order[$1.companyID] ?? .max
-                if left != right { return left < right }
-                return $0.id > $1.id
-            }
+        let all = store.indexes.orderedFeed.withLock { cached in
+            if let cached { return cached }
+            let order = Dictionary(uniqueKeysWithValues: store.companies.map { ($0.id, $0.sortOrder) })
+            let sorted = store.filings
+                .filter { order[$0.companyID] != nil }
+                .sorted {
+                    if $0.filedOn != $1.filedOn { return $0.filedOn > $1.filedOn }
+                    let left = order[$0.companyID] ?? .max, right = order[$1.companyID] ?? .max
+                    if left != right { return left < right }
+                    return $0.id > $1.id
+                }
+            cached = sorted
+            return sorted
+        }
+        return scope == .all ? all : all.filter { followed.contains($0.companyID) }
     }
 }
