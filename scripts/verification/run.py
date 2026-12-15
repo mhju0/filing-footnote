@@ -41,9 +41,29 @@ def files(*args):
 
 
 def changes():
-    base = os.getenv("VERIFY_BASE") or output(
-        "git", "merge-base", "HEAD", "origin/main"
+    name = os.getenv("VERIFY_BASE")
+    # --end-of-options keeps a value that starts with a dash from being read as an option.
+    resolved = sp.run(
+        [
+            "git",
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            (name or "origin/main") + "^{commit}",
+        ],
+        capture_output=True,
+        text=True,
     )
+    if resolved.returncode:
+        raise SystemExit(
+            f"{name or 'origin/main'} is not a commit in this checkout."
+            " Set VERIFY_BASE to a branch, tag or commit, or fetch origin."
+        )
+    # The resolved commit id is passed on, never the name, so it cannot be read as an option.
+    base = resolved.stdout.strip()
+    if not name:
+        base = output("git", "merge-base", "HEAD", base)
     return sorted(
         set(
             files("diff", "--name-only", "--no-renames", base)

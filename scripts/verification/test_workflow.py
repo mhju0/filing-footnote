@@ -393,3 +393,40 @@ class Workflow(unittest.TestCase):
         for name in paths[3:]:
             self.assertIn(name, printed.getvalue())
         self.assertNotIn("WelcomeView", printed.getvalue())
+
+    def test_base_must_be_a_commit(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from run import changes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            written = Path(tmp) / "diff.txt"
+            for value in ["--output=" + str(written), "no-such-branch", "HEAD:Makefile"]:
+                with (
+                    patch.dict("os.environ", {"VERIFY_BASE": value}),
+                    self.assertRaises(SystemExit) as stopped,
+                ):
+                    changes()
+                self.assertIn("is not a commit", stopped.exception.code)
+            self.assertFalse(written.exists())
+
+    def test_base_diff_lists_the_changed_paths(self):
+        import contextlib
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from run import changes
+
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            subprocess.run(["git", "init", "-q"], check=True)
+            Path("kept.txt").write_text("one")
+            Path("edited.txt").write_text("one")
+            subprocess.run([*git, "add", "kept.txt", "edited.txt"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "first"], check=True)
+            Path("edited.txt").write_text("two")
+            Path("new.txt").write_text("one")
+            with patch.dict("os.environ", {"VERIFY_BASE": "HEAD"}):
+                self.assertEqual(changes(), ["edited.txt", "new.txt"])
