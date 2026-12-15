@@ -488,3 +488,42 @@ class Workflow(unittest.TestCase):
         self.assertEqual(
             [call.args[0][0] for call in run.call_args_list], ["osascript"]
         )
+
+    def test_simulator_scripts_restore_the_status_bar_on_failure(self):
+        import shutil
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("walkthrough.sh", "screenshots.sh", "clean-env.sh"):
+                (root / "ios/scripts").mkdir(parents=True, exist_ok=True)
+                shutil.copy("ios/scripts/" + name, root / "ios/scripts" / name)
+            (root / "ios/Footnote/Resources").mkdir(parents=True)
+            (root / "ios/Footnote/Resources/footnote.sqlite").touch()
+            tools = root / "tools"
+            tools.mkdir()
+            # simctl succeeds and is logged; xcodebuild fails after the override.
+            (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\n')
+            (tools / "xcodebuild").write_text("#!/bin/bash\nexit 70\n")
+            for tool in tools.iterdir():
+                tool.chmod(0o755)
+            for command in (
+                ["ios/scripts/walkthrough.sh", "UDID", str(root / "out.mp4")],
+                ["ios/scripts/screenshots.sh", "UDID", "missing.app", str(root / "shots")],
+            ):
+                calls = root / "calls.log"
+                calls.write_text("")
+                done = subprocess.run(
+                    ["/bin/bash", *command],
+                    cwd=root,
+                    env={"PATH": f"{tools}:/usr/bin:/bin", "CALLS": str(calls)},
+                    capture_output=True,
+                    text=True,
+                )
+                logged = calls.read_text().splitlines()
+                self.assertNotEqual(done.returncode, 0, command[0])
+                self.assertTrue(
+                    any(c.startswith("simctl status_bar UDID override") for c in logged)
+                )
+                self.assertEqual(logged[-1], "simctl status_bar UDID clear", command[0])

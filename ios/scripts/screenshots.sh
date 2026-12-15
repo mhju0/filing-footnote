@@ -25,6 +25,16 @@ mkdir -p "$out"
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$app"
+# The status bar, appearance and text size outlive the script, so they are restored on
+# every exit, not only after the last shot.
+separate_dir=""
+restore() {
+  [ -z "$separate_dir" ] || rm -rf "$separate_dir"
+  xcrun simctl ui "$udid" content_size large >/dev/null 2>&1 || true
+  xcrun simctl ui "$udid" appearance light >/dev/null 2>&1 || true
+  xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+}
+trap restore EXIT
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
   --cellularBars 4 --wifiBars 3
 
@@ -51,7 +61,6 @@ sdi_quarter="dart:20261116002248"
 apple_quarter="sec:0000320193-26-000020"
 
 separate_dir="$(mktemp -d)"
-trap 'rm -rf "$separate_dir"' EXIT
 separate="$separate_dir/footnote.sqlite"
 cp "$app/footnote.sqlite" "$separate"
 sqlite3 "$separate" "UPDATE figures SET basis = 'separate' WHERE company_id = '$samsung'"
@@ -189,7 +198,3 @@ for shot in "${shots[@]}"; do
   xcrun simctl io "$udid" screenshot --type=png "$out/$name.png" >/dev/null 2>&1
   echo "$out/$name.png"
 done
-
-xcrun simctl ui "$udid" content_size large
-xcrun simctl ui "$udid" appearance light
-xcrun simctl status_bar "$udid" clear
