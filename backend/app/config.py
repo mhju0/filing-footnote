@@ -5,8 +5,9 @@ the fields on :class:`Settings`.
 """
 
 from functools import lru_cache
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,6 +45,24 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://filing_footnote:filing_footnote_dev@localhost:5433/filing_footnote"
     )
+
+    @field_validator("dart_base_url", "llm_base_url", "sec_base_url")
+    @classmethod
+    def _base_url_is_https(cls, value: str) -> str:
+        """Refuse a base URL that would send a key or a request in cleartext.
+
+        The DART key travels in the query string and the LLM key in a header, so the
+        scheme must be https. Plain http is allowed for a loopback host only (a local
+        stub). A URL with a user name or password is refused.
+        """
+        parts = urlsplit(value)
+        host = parts.hostname or ""
+        loopback = host in ("localhost", "127.0.0.1", "::1")
+        if parts.scheme != "https" and not (parts.scheme == "http" and loopback):
+            raise ValueError("base URL must use https (http is allowed for localhost only)")
+        if not host or parts.username or parts.password:
+            raise ValueError("base URL must name a host and carry no credentials")
+        return value
 
 
 @lru_cache
