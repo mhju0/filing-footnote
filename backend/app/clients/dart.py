@@ -195,6 +195,28 @@ def parse_corpcode_xml(xml_bytes: bytes) -> list[dict[str, str]]:
     return records
 
 
+# The largest ZIP member DART is expected to send is a few tens of MiB. A member that
+# declares more than this is refused before it is expanded into memory.
+_MAX_MEMBER_BYTES = 256 * 1024 * 1024
+
+
+def _read_member(zf: zipfile.ZipFile, member: str) -> bytes:
+    """Read one ZIP member, refusing one that expands past ``_MAX_MEMBER_BYTES``."""
+    declared = zf.getinfo(member).file_size
+    if declared > _MAX_MEMBER_BYTES:
+        raise DartApiError(
+            f"ZIP member {member!r} declares {declared} bytes, over the "
+            f"{_MAX_MEMBER_BYTES}-byte limit"
+        )
+    with zf.open(member) as stream:
+        data = stream.read(_MAX_MEMBER_BYTES + 1)
+    if len(data) > _MAX_MEMBER_BYTES:
+        raise DartApiError(
+            f"ZIP member {member!r} expands past the {_MAX_MEMBER_BYTES}-byte limit"
+        )
+    return data
+
+
 def _extract_corpcode_member(zip_bytes: bytes) -> bytes:
     """Return the ``CORPCODE.xml`` member bytes from the corpCode ZIP."""
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
@@ -205,7 +227,7 @@ def _extract_corpcode_member(zip_bytes: bytes) -> bytes:
         )
         if member is None:
             raise DartApiError("corpCode ZIP contained no members")
-        return zf.read(member)
+        return _read_member(zf, member)
 
 
 def _error_status_from_xml(xml_bytes: bytes) -> str:
@@ -848,7 +870,7 @@ def _extract_document_member(
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         names = zf.namelist()
         member = _select_document_member(names, rcept_no)
-        return member, zf.read(member), tuple(names)
+        return member, _read_member(zf, member), tuple(names)
 
 
 class DartClient:
