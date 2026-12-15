@@ -62,6 +62,15 @@ else
   skip "FootnoteKit tests (swift test needs macOS)"
 fi
 
+# The verification workflow has its own unit tests. One of them compiles the screenshot
+# comparison with swiftc, so they run on macOS only.
+run "verification workflow lint" "$RUFF" check scripts/verification
+if [ "$(uname -s)" = "Darwin" ]; then
+  run "verification workflow tests" "$PYTHON" -m unittest discover -s scripts/verification
+else
+  skip "verification workflow tests (swiftc needs macOS)"
+fi
+
 # Regenerate the Xcode project and compare. On drift, or when generation itself fails,
 # restore the checked-in copy and fail.
 xcodeproj_current() {

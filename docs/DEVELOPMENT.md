@@ -17,9 +17,11 @@ The gate passes only when the last line is `GATE: PASS`. It runs, in order:
 2. `make test`: the offline pytest suite, with `DART_API_KEY` and `TEST_DATABASE_URL` unset,
    so no network or key is used.
 3. `swift test --package-path ios/FootnoteKit` (macOS only).
-4. Regenerates `ios/Footnote.xcodeproj` with XcodeGen 2.49.0 and fails if it differs from the
+4. Ruff and the unit tests for the verification workflow in `scripts/verification` (tests on
+   macOS only).
+5. Regenerates `ios/Footnote.xcodeproj` with XcodeGen 2.49.0 and fails if it differs from the
    committed copy (fails when XcodeGen is missing or another version; `scripts/check.sh --fast` skips it).
-5. A grep that fails if app code names an exchange rate or a currency conversion (D84).
+6. A grep that fails if app code names an exchange rate or a currency conversion (D84).
 
 Other targets:
 
