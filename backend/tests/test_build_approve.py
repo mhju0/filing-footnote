@@ -180,7 +180,23 @@ def test_nothing_approves_without_the_owner(tmp_path, capsys) -> None:
     assert staged.read_bytes() == before and not approved.exists()
 
 
-def test_the_command_line_lists_what_it_approved(tmp_path, capsys) -> None:
+def test_one_filing_is_not_approved_while_summaries_are_generated(
+    tmp_path, capsys, monkeypatch
+) -> None:
+    staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
+    before = staged.read_bytes()
+    monkeypatch.setattr(approve, "generator_running", lambda: True)
+    args = ["--filing", FID, "--staged", str(staged), "--approved", str(approved)]
+    assert approve.run(args) == 1
+    assert "a summaries generate run is active" in capsys.readouterr().err
+    assert staged.read_bytes() == before and not approved.exists()
+    monkeypatch.setattr(approve, "generator_running", lambda: False)
+    assert approve.run(args) == 0
+    assert approved.exists()
+
+
+def test_the_command_line_lists_what_it_approved(tmp_path, capsys, monkeypatch) -> None:
+    monkeypatch.setattr(approve, "generator_running", lambda: False)
     staged, approved = _setup(tmp_path, [_row(lang="ko"), _row(lang="en")])
     code = approve.run(["--filing", FID, "--staged", str(staged), "--approved", str(approved)])
     assert code == 0

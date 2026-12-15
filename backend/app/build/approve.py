@@ -564,6 +564,9 @@ def run(argv: Sequence[str] | None = None) -> int:
     try:
         edit = None if args.edit_line is None else (args.edit_line, args.text)
         names, sources = _database_guard(args.database_url) if edit else (None, None)
+        # A generate run rewrites staged.jsonl; approving during one can lose rows.
+        if generator_running():
+            raise ApproveError("a summaries generate run is active; wait for it to finish")
         result = approve_filing(
             args.staged, args.approved, args.filing, args.section, args.lang, edit, names,
             sources,
