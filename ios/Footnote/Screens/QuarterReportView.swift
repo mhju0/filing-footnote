@@ -66,7 +66,7 @@ struct QuarterReportView: View {
                     RelatedLinkRow(
                         title: Titles.title(for: notice, language: language),
                         detail: PageCopy.investorEventDetail(notice.filedOn, page.company.regulator, language),
-                        url: URL(string: notice.sourceURL))
+                        url: Links.source(notice.sourceURL))
                 }
             } header: {
                 SectionTitle(PageCopy.related(language))

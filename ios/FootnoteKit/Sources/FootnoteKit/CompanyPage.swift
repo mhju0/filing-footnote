@@ -222,6 +222,29 @@ extension BundleStore {
 }
 
 public enum Links {
+    /// The hosts a bundle may link to: DART's viewer and SEC EDGAR. The exporter refuses any
+    /// other link (`link_problems` in backend/app/build/verify.py). The app checks again,
+    /// because it opens whatever the bundle it was given holds.
+    static let sourceHosts: Set<String> = ["dart.fss.or.kr", "www.sec.gov"]
+
+    /// A filing's original page, or nil when `text` is not a link `allows` accepts.
+    public static func source(_ text: String) -> URL? {
+        // A browser reads a backslash as a slash and drops tabs and line breaks, so a link
+        // holding one could name a different host there than the one checked here.
+        guard !text.unicodeScalars.contains(where: { $0 == "\\" || $0.value <= 0x20 || $0.value == 0x7F }),
+              let url = URL(string: text), allows(url)
+        else { return nil }
+        return url
+    }
+
+    /// Whether `url` is an https link to DART or SEC EDGAR with no port, user name or password.
+    public static func allows(_ url: URL) -> Bool {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", let host = parts.host
+        else { return false }
+        return sourceHosts.contains(host) && parts.port == nil && parts.user == nil && parts.password == nil
+    }
+
     /// DART's filing search for one company, or SEC EDGAR's company page.
     public static func allFilings(of company: Company) -> URL? {
         switch company.regulator {

@@ -483,7 +483,7 @@ public struct SourceDetails: Sendable, Hashable {
         filedOn = filing.filedOn
         let prefix = regulator == .dart ? "dart:" : "sec:"
         receiptNumber = filing.id.hasPrefix(prefix) ? String(filing.id.dropFirst(prefix.count)) : filing.id
-        url = URL(string: filing.sourceURL)
+        url = Links.source(filing.sourceURL)
     }
 }
 

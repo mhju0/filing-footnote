@@ -21,7 +21,7 @@ struct FigureView: View {
         ScrollViewReader { proxy in
             List {
                 header
-                if let figure = page.current, let filing = page.source(of: figure), let url = URL(string: filing.sourceURL) {
+                if let figure = page.current, let filing = page.source(of: figure), let url = Links.source(filing.sourceURL) {
                     SourceActions(regulator: page.company.regulator, url: url) {
                         CopyFigureButton(citation: Copy.figureCitation(
                             figure, company: page.company, filing: filing, restated: figure.isRestated, language))
