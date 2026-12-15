@@ -35,22 +35,32 @@ import re
 # renders it. httpcore is included defensively (it can log connection URLs too).
 _SECRET_LEAKING_LOGGERS = ("httpx", "httpcore")
 
-# Match ``crtfc_key=<value>`` and capture only the value. The value is URL-safe
-# and ends at the next ``&`` (further param), ``#`` (fragment), whitespace, or a
-# surrounding quote. Case-insensitive so an oddly-cased key name is still caught.
-_CRTFC_KEY_RE = re.compile(r"(crtfc_key=)([^&\s#\"']+)", re.IGNORECASE)
+# Match the key name, its separator and the value, and capture only the value.
+# Three spellings reach logs: a query string (``crtfc_key=<value>``, ending at
+# ``&``, ``#``, whitespace or a quote), a percent-encoded query string inside
+# another URL (``crtfc_key%3D<value>``, also ending at ``%26``), and a params
+# dict or JSON object (``'crtfc_key': '<value>'``). Case-insensitive so an
+# oddly-cased key name is still caught.
+_CRTFC_KEY_RE = re.compile(
+    r"(crtfc_key=)[^&\s#\"']+"
+    r"|(crtfc_key%3D)(?:(?!%26)[^&\s#\"'])+"
+    r"|(crtfc_key[\"']\s*:\s*[\"']?)[^\"',}\s]+",
+    re.IGNORECASE,
+)
 
 _LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s - %(message)s"
+_TRACEBACK_FORMATTER = logging.Formatter()
 
 
 def mask_crtfc_key(text: str) -> str:
-    """Replace every ``crtfc_key=<value>`` in ``text`` with ``crtfc_key=***``.
+    """Replace every ``crtfc_key`` value in ``text`` with ``***``.
 
-    Other query parameters are left untouched. Idempotent -- re-masking an
+    Covers the query-string, percent-encoded and dict spellings. Other
+    parameters are left untouched. Idempotent -- re-masking an
     already-masked string is a no-op. Pure (no logging state) so it is unit
     tested directly with a fake key.
     """
-    return _CRTFC_KEY_RE.sub(r"\1***", text)
+    return _CRTFC_KEY_RE.sub(lambda m: (m[1] or m[2] or m[3]) + "***", text)
 
 
 class CrtfcKeyMaskingFilter(logging.Filter):
@@ -74,6 +84,18 @@ class CrtfcKeyMaskingFilter(logging.Filter):
             # the handler's formatter does not try to re-interpolate.
             record.msg = masked
             record.args = None
+        # A traceback is rendered by the formatter, after every filter has run, and
+        # an exception message can carry the request URL. Render it here, masked;
+        # formatters reuse ``exc_text`` when it is already set.
+        try:
+            if record.exc_info and not record.exc_text:
+                record.exc_text = _TRACEBACK_FORMATTER.formatException(record.exc_info)
+            if record.exc_text:
+                record.exc_text = mask_crtfc_key(record.exc_text)
+            if record.stack_info:
+                record.stack_info = mask_crtfc_key(record.stack_info)
+        except Exception:  # noqa: BLE001 -- never let masking break logging
+            pass
         return True
 
 

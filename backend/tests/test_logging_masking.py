@@ -177,3 +177,38 @@ def test_install_source_logger_filter_is_idempotent() -> None:
         src = logging.getLogger(name)
         count = sum(isinstance(f, CrtfcKeyMaskingFilter) for f in src.filters)
         assert count == 1
+
+
+def test_mask_covers_encoded_and_dict_spellings() -> None:
+    for text, kept in [
+        (f"redirect=https%3A%2F%2Fx%3Fcrtfc_key%3D{_FAKE_KEY}%26corp_code%3Dx", "%26corp_code%3Dx"),
+        (f"params={{'crtfc_key': '{_FAKE_KEY}', 'corp_code': 'x'}}", "'corp_code': 'x'"),
+        (f'{{"crtfc_key": "{_FAKE_KEY}", "corp_code": "x"}}', '"corp_code": "x"'),
+        (f'{{"crtfc_key":"{_FAKE_KEY}"}}', "}"),
+    ]:
+        masked = mask_crtfc_key(text)
+        assert _FAKE_KEY not in masked, text
+        assert "***" in masked and kept in masked, text
+        assert mask_crtfc_key(masked) == masked
+
+
+def test_filter_masks_key_in_traceback() -> None:
+    """logger.exception renders the traceback in the formatter, after the filters."""
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger = logging.getLogger("test_logging_masking.traceback")
+    logger.propagate = False
+    logger.addHandler(handler)
+    logger.addFilter(CrtfcKeyMaskingFilter())
+    try:
+        try:
+            raise RuntimeError(f"request failed: {_SAMPLE_URL}")
+        except RuntimeError:
+            logger.exception("fetch failed")
+    finally:
+        logger.removeHandler(handler)
+    output = stream.getvalue()
+    assert "RuntimeError: request failed" in output
+    assert "crtfc_key=***" in output
+    assert _FAKE_KEY not in output
