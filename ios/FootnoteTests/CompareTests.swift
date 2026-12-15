@@ -264,3 +264,38 @@ struct PhraseBreakTests {
             == ["▼\u{00A0}14.33%", "down from last year"])
     }
 }
+
+/// Where the refusal actions lead, and the two rules the figure screen's period text uses.
+@Suite("Figure routes and periods")
+struct FigureRouteTests {
+    private let store = try! BundleStore(contentsOf: fixture)
+
+    @Test func figureRouteOpensTheNewestYearOfTheMetric() {
+        #expect(Routes.figure(store, companyID: samsung, metric: .revenue) == .figure(samsung, "revenue", 2025))
+        #expect(Routes.figure(store, companyID: apple, metric: .revenue) == .figure(apple, "revenue", 2025))
+        #expect(Routes.figure(store, companyID: apple, metric: .netIncome) == nil)
+        #expect(Routes.figure(store, companyID: samsung, metric: nil) == nil)
+        #expect(Routes.figure(store, companyID: "dart:missing", metric: .revenue) == nil)
+    }
+
+    @Test func coveredFiguresOpenTheNewestAnnualPageOrTheCompany() {
+        #expect(Routes.coveredFigures(store, companyID: samsung) == .filing("dart:20260310000123"))
+        #expect(Routes.coveredFigures(store, companyID: apple) == .filing("sec:0000320193-25-000079"))
+        #expect(Routes.coveredFigures(store, companyID: "dart:missing") == .company("dart:missing"))
+    }
+
+    @Test func onlyJanuaryToDecemberIsACalendarYear() throws {
+        let calendar = try #require(store.figures(forCompany: samsung, metric: .revenue).first)
+        #expect(FiscalPeriod.isCalendarYear(calendar))
+        let fiftyTwoWeeks = try #require(store.figures(forCompany: apple, metric: .revenue).first)
+        #expect(!FiscalPeriod.isCalendarYear(fiftyTwoWeeks))
+    }
+
+    @Test(arguments: [
+        (365, 365, true), (365, 366, true), (366, 365, true), (364, 364, true), (371, 371, true),
+        (364, 371, false), (364, 365, false), (366, 371, false), (90, 365, false),
+    ])
+    func yearsOfThreeHundredSixtyFiveOrSixDaysAreTheSameLength(_ prior: Int, _ current: Int, _ same: Bool) {
+        #expect(PageCopy.sameLength(prior, current) == same)
+    }
+}
