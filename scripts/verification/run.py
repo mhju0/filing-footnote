@@ -135,20 +135,37 @@ def simulator(device):
         sp.run([*SIM, "delete", udid], check=True)
 
 
+# The only skips a run may contain: the devices they apply to and the reason XCTest
+# records. A skip of the same test for another reason counts as skipped.
+EXPECTED_SKIPS = {
+    "WalkthroughUITests/testWalkthrough": (
+        ("phone", "pad"),
+        "set TEST_RUNNER_FOOTNOTE_WALKTHROUGH=1",
+    ),
+    "CoreFlowUITests/testPortraitOpensWithCompanyList": (
+        ("phone",),
+        "The split view is iPad only.",
+    ),
+    "CoreFlowUITests/testPortraitSearchOpensTheSelectedFiling": (
+        ("phone",),
+        "The split view is iPad only.",
+    ),
+}
+
+
 def read_results(nodes, device):
     for node in nodes:
         if node["nodeType"] == "Test Case":
             case = node["nodeIdentifier"].removesuffix("()")
             status = node["result"].lower()
-            if status == "skipped" and (
-                case == "WalkthroughUITests/testWalkthrough"
-                or (
-                    device == "phone"
-                    and case
-                    in (
-                        "CoreFlowUITests/testPortraitOpensWithCompanyList",
-                        "CoreFlowUITests/testPortraitSearchOpensTheSelectedFiling",
-                    )
+            devices, reason = EXPECTED_SKIPS.get(case, ((), ""))
+            if (
+                status == "skipped"
+                and device in devices
+                and any(
+                    child.get("nodeType") == "Skip Message"
+                    and reason in child.get("name", "")
+                    for child in node.get("children", [])
                 )
             ):
                 status = "expected skip"

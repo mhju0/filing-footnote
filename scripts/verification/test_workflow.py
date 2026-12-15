@@ -1,3 +1,4 @@
+from pathlib import Path
 import unittest
 from workflow import SCREENS, AUDITS, remaining, fingerprint, tests
 from run import plan
@@ -76,18 +77,32 @@ class Workflow(unittest.TestCase):
             self.assertFalse(checkpoints(job, folder))
 
     def test_unexpected_skip(self):
-        from run import read_results
+        from run import EXPECTED_SKIPS, read_results
 
-        def result(case, device):
+        def result(case, device, reason):
             node = dict(
-                nodeType="Test Case", nodeIdentifier=case + "()", result="Skipped"
+                nodeType="Test Case",
+                nodeIdentifier=case + "()",
+                result="Skipped",
+                children=[dict(nodeType="Skip Message", name="Test skipped - " + reason)]
+                if reason
+                else [],
             )
             return list(read_results([node], device))[0][1]
 
         case = "CoreFlowUITests/testPortraitOpensWithCompanyList"
-        self.assertEqual(result(case, "phone"), "expected skip")
-        self.assertEqual(result(case, "pad"), "skipped")
-        self.assertEqual(result(AUDITS[0], "phone"), "skipped")
+        reason = "The split view is iPad only."
+        self.assertEqual(result(case, "phone", reason), "expected skip")
+        self.assertEqual(result(case, "pad", reason), "skipped")
+        self.assertEqual(result(case, "phone", "The fixture is missing."), "skipped")
+        self.assertEqual(result(case, "phone", ""), "skipped")
+        self.assertEqual(result(AUDITS[0], "phone", reason), "skipped")
+        sources = "".join(
+            path.read_text() for path in Path("ios/FootnoteUITests").glob("*.swift")
+        )
+        for name, (_, expected) in EXPECTED_SKIPS.items():
+            self.assertIn(name, tests())
+            self.assertIn(expected, sources)
 
     def test_schedule(self):
         from nightly import config
