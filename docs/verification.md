@@ -61,8 +61,10 @@ runs the same job immediately. The Mac must be logged in and awake for an
 on-time start. The installer copies the launcher to `build/verification/launcher.py`.
 Reinstall after removing the build folder or changing the launcher.
 
-The job starts only on clean local main. It never switches branches or
-creates a worktree. It checks the commit again after obtaining the Xcode
+The job starts only on clean local main; an untracked file counts as a change.
+When it does not start, or the run fails, it writes the branch and the changed
+paths to the log, shows a macOS notification and exits non-zero. It never
+switches branches or creates a worktree. It checks the commit again after obtaining the Xcode
 slot, before each device and at completion. Builds and results live under
 `build/verification/`. Matching evidence is reused after the host checks.
 See `build/verification/nightly.log` and `build/verification/full/`.

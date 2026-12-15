@@ -173,9 +173,9 @@ class Workflow(unittest.TestCase):
         from nightly import candidate
 
         for calls, expected in [
-            (["feature"], None),
-            (["main", " M edit"], None),
-            (["main", "", "abc"], "abc"),
+            (["feature\n"], None),
+            (["main\n", " M edit\n"], None),
+            (["main\n", "", "abc\n"], "abc"),
         ]:
             with patch("nightly.sp.check_output", side_effect=calls):
                 self.assertEqual(candidate(), expected)
@@ -311,3 +311,54 @@ class Workflow(unittest.TestCase):
                 self.assertNotEqual(source(), original, name)
                 Path(name).write_text("original")
             self.assertEqual(source(), original)
+
+    def test_nightly_says_why_it_did_not_run(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        import nightly
+
+        with patch(
+            "nightly.sp.check_output",
+            side_effect=["feature\n", " M scripts/check.sh\n?? notes.md\n"],
+        ):
+            self.assertEqual(
+                nightly.reasons(),
+                [
+                    "the branch is feature",
+                    "2 changed or untracked: scripts/check.sh, notes.md",
+                ],
+            )
+        with (
+            patch("nightly.candidate", return_value=None),
+            patch("nightly.reasons", return_value=["the branch is feature"]),
+            patch("nightly.sp.run") as run,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            nightly.nightly()
+        self.assertEqual(
+            stopped.exception.code, "Not verified tonight: the branch is feature"
+        )
+        self.assertEqual(run.call_args.args[0][0], "osascript")
+        self.assertEqual(run.call_args.args[0][-1], stopped.exception.code)
+
+    def test_nightly_reports_a_failed_run(self):
+        import contextlib
+        import io
+        import subprocess
+        from unittest.mock import patch
+        import nightly
+
+        failed = subprocess.CompletedProcess([], 2)
+        with (
+            patch("nightly.candidate", return_value="abc"),
+            patch("nightly.shutil.disk_usage") as disk,
+            patch("nightly.sp.run", return_value=failed) as run,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            disk.return_value.free = 13 * 1024**3
+            nightly.nightly()
+        self.assertIn("Verification failed (exit 2)", stopped.exception.code)
+        self.assertEqual(run.call_args.args[0][0], "osascript")
