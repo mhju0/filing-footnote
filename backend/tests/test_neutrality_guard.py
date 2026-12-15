@@ -83,7 +83,8 @@ def test_n1_korean_numbers(line: str) -> None:
 @pytest.mark.parametrize(
     "line",
     ["The company said it bought 3 shares.", "The company said it bought ３ shares.",
-     "The company said revenue was two billion dollars."],
+     "The company said revenue was two billion dollars.",
+     "The company said revenue was five trillion won."],
 )
 def test_n1_english_numbers(line: str) -> None:
     assert {v.rule_id for v in check_line(line, "en")} == {"N1"}

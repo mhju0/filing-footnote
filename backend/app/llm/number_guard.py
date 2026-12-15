@@ -64,15 +64,17 @@ class NumberInNarrativeError(RuntimeError):
 #    whitespace (``$5B``). The leading ``$`` is mandatory, so a bare ``5B`` or
 #    ``Item 7`` never matches -- there is no ``$`` to anchor on.
 # B5 currency (word/code) -- a digit run followed by whitespace, an optional
-#    magnitude word, then a currency word (dollar/dollars) or ISO code
-#    (USD/KRW/EUR). The currency term is mandatory, so bare years/ordinals
-#    (``2024``, ``Item 7``, ``10-K``, ``Q4``) never match -- nothing after the
-#    digit run satisfies the required suffix.
+#    magnitude word, then a currency word (dollars, euros, pounds, yen, yuan,
+#    won) or ISO code (USD/KRW/EUR/GBP/JPY/CNY). The currency term is mandatory,
+#    so bare years/ordinals (``2024``, ``Item 7``, ``10-K``, ``Q4``) never match --
+#    nothing after the digit run satisfies the required suffix.
 # B6 multiple (x) -- a digit-led run, optional space, then ``x``/``X``
 #    (``2x``, ``2.5x``).
 # B7 multiple (times) -- a digit-led run, whitespace, then the word ``times``.
 #    A literal digit is mandatory before ``times``, so the idiom "one time"
 #    (spelled-out, no digit) never matches.
+_CURRENCY_CODES = r"USD|KRW|EUR|GBP|JPY|CNY"
+_CURRENCY_WORDS = rf"dollars?|euros?|pounds?|yen|yuan|won|{_CURRENCY_CODES}"
 _CURRENCY_RE = re.compile(r"\d[\d,.\s조억만천백]*(?<!\s)원")
 _PERCENT_RE = re.compile(r"\d[\d,.]*\s*%")
 _MULTIPLE_RE = re.compile(r"\d[\d,.]*\s*배")
@@ -82,7 +84,7 @@ _CURRENCY_USD_RE = re.compile(
 )
 _CURRENCY_WORD_RE = re.compile(
     r"\d[\d,]*(?:\.\d+)?\s+(?:(?:thousand|million|billion|trillion)\s+)?"
-    r"(?:dollars?|USD|KRW|EUR)\b",
+    rf"(?:{_CURRENCY_WORDS})\b",
     re.IGNORECASE,
 )
 _MULTIPLE_X_RE = re.compile(r"\d[\d.]*\s?x\b", re.IGNORECASE)
@@ -93,7 +95,7 @@ _PERCENT_WORD_RE = re.compile(
     re.IGNORECASE,
 )
 _CURRENCY_PREFIX_RE = re.compile(
-    r"(?:\b(?:USD|KRW|EUR|GBP)\s+|[€£₩]\s*)[+-]?\d[\d,]*(?:\.\d+)?"
+    rf"(?:\b(?:{_CURRENCY_CODES})\s+|[€£₩¥]\s*)[+-]?\d[\d,]*(?:\.\d+)?"
     r"(?:\s+(?:thousand|million|billion|trillion)\b)?",
     re.IGNORECASE,
 )
@@ -103,12 +105,14 @@ _NUMBER_WORD = (
     r"thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion)"
 )
 _SPELLED_NUMBER = rf"\b{_NUMBER_WORD}(?:[\s-]+(?:(?:and|point)\s+)?{_NUMBER_WORD})*"
+# "one won" is left alone: it reads as the verb ("which one won the contract").
 _SPELLED_FINANCIAL_RE = re.compile(
-    _SPELLED_NUMBER + r"\s+(?:dollars?|USD|KRW|EUR|GBP|percent|per\s+cent|times|basis\s+points?)\b",
+    r"(?!\bone\s+won\b)" + _SPELLED_NUMBER
+    + rf"\s+(?:{_CURRENCY_WORDS}|percent|per\s+cent|times|basis\s+points?)\b",
     re.IGNORECASE,
 )
 _SPELLED_PREFIX_RE = re.compile(
-    r"\b(?:USD|KRW|EUR|GBP)\s+" + _SPELLED_NUMBER, re.IGNORECASE,
+    rf"\b(?:{_CURRENCY_CODES})\s+" + _SPELLED_NUMBER, re.IGNORECASE,
 )
 _KOREAN_SPELLED_RE = re.compile(
     r"(?<![가-힣\d])(?:[일이삼사오육칠팔구]?[십백천만억조][영공일이삼사오육칠팔구십백천만억조]*원|"

@@ -200,6 +200,21 @@ def test_financial_word_forms_are_blocked(text):
     assert find_number_violations([text])
 
 
+@pytest.mark.parametrize("text", [
+    "Revenue was five trillion won.", "Revenue was 5 trillion won.",
+    "The dividend was five hundred won per share.", "Sales were two billion yen.",
+    "Sales were three million euros.", "Sales were four million pounds.",
+    "Sales were six billion yuan.", "Sales were seven billion JPY.",
+    "Sales were CNY eight billion.", "Sales were 9 billion GBP.", "Sales were ¥5 billion.",
+])
+def test_amounts_in_other_currencies_are_blocked(text):
+    assert find_number_violations([text])
+
+
+def test_the_verb_won_is_not_a_currency_amount():
+    assert find_number_violations(["Of the two bidders, the second one won the contract."]) == []
+
+
 def test_company_membership_is_not_a_spelled_currency_amount():
     assert find_number_violations(["회사는 그룹의 일원입니다."]) == []
 
