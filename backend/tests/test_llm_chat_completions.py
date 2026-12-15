@@ -150,6 +150,20 @@ def test_non_2xx_raises_llm_api_error_without_key_leak() -> None:
     assert _FAKE_KEY not in msg  # the key value is never surfaced
 
 
+def test_key_echoed_in_an_error_body_is_masked() -> None:
+    """Some providers repeat the rejected key in the error message."""
+    padding = "x" * 490  # the key straddles the truncation point
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text=f"{padding}key {_FAKE_KEY} rejected {_FAKE_KEY}")
+
+    with pytest.raises(LLMApiError) as exc:
+        _run_complete(handler)
+    assert _FAKE_KEY not in str(exc.value)
+    assert _FAKE_KEY[:4] not in str(exc.value)
+    assert "key ***" in str(exc.value)
+
+
 @pytest.mark.parametrize("body", [b"<html>upstream problem</html>", b'{"choices":', b"\xff"])
 def test_non_json_success_is_an_llm_api_error(body) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
