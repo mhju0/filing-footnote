@@ -148,7 +148,18 @@ struct BalancedText: View {
     /// A WORD JOINER after each hyphen, so `(10-K)` wraps whole, not as `(10-` / `K)`. A
     /// hyphen already joined keeps its one joiner.
     nonisolated static func joiningHyphens(_ text: String) -> String {
-        text.replacingOccurrences(of: "-(?!\u{2060})", with: "-\u{2060}", options: .regularExpression)
+        guard text.utf8.contains(UInt8(ascii: "-")) else { return text }
+        // One pass over the scalars. Layout calls this for every line it measures, and a
+        // regular expression was compiled on each call.
+        var joined = String.UnicodeScalarView()
+        var previous: Unicode.Scalar?
+        for scalar in text.unicodeScalars {
+            if previous == "-", scalar != "\u{2060}" { joined.append("\u{2060}") }
+            joined.append(scalar)
+            previous = scalar
+        }
+        if previous == "-" { joined.append("\u{2060}") }
+        return String(joined)
     }
 }
 

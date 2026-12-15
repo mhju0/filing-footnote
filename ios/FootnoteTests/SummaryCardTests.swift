@@ -113,6 +113,26 @@ struct SummaryCardTests {
         #expect(BalancedText.joiningHyphens(BalancedText.joiningHyphens("(10-K)")) == "(10-\(joiner)K)")
     }
 
+    /// `joiningHyphens` gives what the regular expression it replaced gave.
+    @Test func joiningHyphensMatchesThePatternItReplaced() {
+        let joiner = "\u{2060}"
+        let pieces = ["", "-", "--", joiner, "10", "K", "(", ")", " ", "보고서", "é", "\u{301}", "/", "–"]
+        var texts = Set(pieces)
+        for first in pieces {
+            for second in pieces {
+                for third in pieces { texts.insert(first + second + third) }
+            }
+        }
+        for text in texts {
+            let expected = text.replacingOccurrences(
+                of: "-(?!\u{2060})", with: "-\u{2060}", options: .regularExpression)
+            #expect(BalancedText.joiningHyphens(text).unicodeScalars.elementsEqual(expected.unicodeScalars),
+                    "\(text.debugDescription)")
+        }
+        #expect(BalancedText.joiningHyphens("Half-year 10-K-") == "Half-\(joiner)year 10-\(joiner)K-\(joiner)")
+        #expect(BalancedText.joiningHyphens("no hyphen") == "no hyphen")
+    }
+
     /// Design direction 7 B: one symbol per category, none shared.
     @Test func everyCategoryHasItsOwnSymbol() {
         let symbols = FilingCategory.allCases.map(\.symbol)
