@@ -18,7 +18,7 @@ scan.
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 
@@ -75,7 +75,18 @@ class NumberInNarrativeError(RuntimeError):
 #    (spelled-out, no digit) never matches.
 _CURRENCY_CODES = r"USD|KRW|EUR|GBP|JPY|CNY"
 _CURRENCY_WORDS = rf"dollars?|euros?|pounds?|yen|yuan|won|{_CURRENCY_CODES}"
-_CURRENCY_RE = re.compile(r"\d[\d,.\s조억만천백]*(?<!\s)원")
+# B1 is matched in two steps to stay linear. The run is taken whole (possessive, so it
+# is never re-scanned from a later digit) and ``원`` is optional; only a run that ends
+# in ``원`` is a violation. A single pattern that requires ``원`` backtracks through
+# every digit of a long run that has none, which is quadratic in the run's length.
+_CURRENCY_RUN_RE = re.compile(r"\d[\d,.\s조억만천백]*+(?:(?<!\s)(원))?")
+
+
+def _currency_matches(text: str) -> Iterator[re.Match[str]]:
+    return (match for match in _CURRENCY_RUN_RE.finditer(text) if match.group(1))
+
+
+
 _PERCENT_RE = re.compile(r"\d[\d,.]*\s*%")
 _MULTIPLE_RE = re.compile(r"\d[\d,.]*\s*배")
 _CURRENCY_USD_RE = re.compile(
@@ -119,7 +130,6 @@ _KOREAN_SPELLED_RE = re.compile(
     r"[영공일이삼사오육칠팔구십백천만억조]+(?:퍼센트|배))"
 )
 _NUMBER_RES = (
-    _CURRENCY_RE,
     _PERCENT_RE,
     _MULTIPLE_RE,
     _CURRENCY_USD_RE,
@@ -146,8 +156,8 @@ def find_number_violations(texts: Sequence[str]) -> list[Violation]:
         text = "".join(char for char in unicodedata.normalize("NFKC", raw)
                        if unicodedata.category(char) != "Cf")
         matches: list[Violation] = []
-        for pattern in _NUMBER_RES:
-            for match in pattern.finditer(text):
+        for find in (_currency_matches, *(pattern.finditer for pattern in _NUMBER_RES)):
+            for match in find(text):
                 matches.append(Violation(index, match.group(), match.span()))
         matches.sort(key=lambda violation: (violation.span[0], -violation.span[1]))
         retained: list[Violation] = []
