@@ -368,11 +368,7 @@ def main():
     started = time.monotonic()
     ROOT.mkdir(parents=True, exist_ok=True)
     exhaustive = args.level == "full" or (bool(jobs) and jobs == plan("full", []))
-    sp.run(
-        ["scripts/check.sh", *([] if exhaustive else ["--fast"])],
-        check=True,
-        env={**os.environ, "REQUIRE_XCODEGEN": "1" if exhaustive else "0"},
-    )
+    sp.run(["scripts/check.sh", *([] if exhaustive else ["--fast"])], check=True)
     if not jobs:
         print(f"Quick checks passed in {time.monotonic() - started:.1f}s")
         return

@@ -18,7 +18,7 @@ The gate passes only when the last line is `GATE: PASS`. It runs, in order:
    so no network or key is used.
 3. `swift test --package-path ios/FootnoteKit` (macOS only).
 4. Regenerates `ios/Footnote.xcodeproj` with XcodeGen 2.49.0 and fails if it differs from the
-   committed copy (skipped when XcodeGen is not installed; fails on another version).
+   committed copy (fails when XcodeGen is missing or another version; `scripts/check.sh --fast` skips it).
 5. A grep that fails if app code names an exchange rate or a currency conversion (D84).
 
 Other targets:

@@ -246,7 +246,7 @@ class Workflow(unittest.TestCase):
         seen = {}
 
         def record(command, **options):
-            seen.update(options.get("env") or os.environ)
+            seen.update(os.environ)
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -430,3 +430,23 @@ class Workflow(unittest.TestCase):
             Path("new.txt").write_text("one")
             with patch.dict("os.environ", {"VERIFY_BASE": "HEAD"}):
                 self.assertEqual(changes(), ["edited.txt", "new.txt"])
+
+    def test_full_gate_fails_without_xcodegen(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "scripts").mkdir()
+            shutil.copy("scripts/check.sh", Path(tmp) / "scripts/check.sh")
+            gate = subprocess.run(
+                ["/bin/bash", str(Path(tmp) / "scripts/check.sh")],
+                env={"PATH": "/usr/bin:/bin"},
+                capture_output=True,
+                text=True,
+            )
+        self.assertNotEqual(gate.returncode, 0)
+        self.assertEqual(gate.stdout.splitlines()[-1], "GATE: FAIL")
+        self.assertIn("XcodeGen 2.49.0 is required", gate.stderr)
+        self.assertNotIn("== lint", gate.stdout)
