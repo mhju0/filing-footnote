@@ -38,8 +38,9 @@ public enum QuestionIntent: String, CaseIterable, Sendable, Hashable, Identifiab
     }
 
     /// A question that asks for advice or a prediction. Its answer says what the app does
-    /// instead and points to questions the filings can answer.
-    public var isDeflected: Bool { self == .shouldBuy || self == .nextQuarterRevenue }
+    /// instead and points to questions the filings can answer. The app reads the answer's
+    /// parts, not this; it stays for the tests that hold the intents to the contract.
+    var isDeflected: Bool { self == .shouldBuy || self == .nextQuarterRevenue }
 }
 
 /// The fixed sentences answers are made of. None holds a digit or a judgement word; the

@@ -107,16 +107,6 @@ public enum Formatting {
         }
     }
 
-    /// The rate alone with its direction glyph: `▲ 16.20%`, `▼ 19.47%`, `0.00%`.
-    public static func percentWithGlyph(_ percent: Decimal) -> String {
-        let (sign, digits) = roundedChange(percent)
-        switch sign {
-        case 1: return "\(upGlyph)\(glyphSpace)\(digits)%"
-        case -1: return "\(downGlyph)\(glyphSpace)\(digits)%"
-        default: return "\(digits)%"
-        }
-    }
-
     /// The change from the year before as VoiceOver reads it, in words rather than the
     /// glyph, with the direction taken from the same rounded value the visible line shows:
     /// Korean `전년보다 6.29퍼센트 증가`, English `increased 6.29 percent from the year before`;

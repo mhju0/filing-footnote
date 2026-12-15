@@ -69,8 +69,8 @@ public struct FilingPage: Sendable {
         }
     }
 
-    /// How many numbers the blocks show, for the six-number budget.
-    public var numberCount: Int { blocks.map(\.count).reduce(0, +) }
+    /// How many numbers the blocks show, for the six-number budget. Read by tests only.
+    var numberCount: Int { blocks.map(\.count).reduce(0, +) }
 
     static func blocks(facts: [FilingFact], reportName: String) -> [FactBlock] {
         var blocks: [FactBlock] = []

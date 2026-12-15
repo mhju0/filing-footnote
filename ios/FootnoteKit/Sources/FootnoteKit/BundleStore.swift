@@ -246,24 +246,6 @@ public struct BundleStore: Sendable {
 
     public func filing(id: String) -> Filing? { filings.first { $0.id == id } }
 
-    /// One group per market, in the order the first company of each market appears in
-    /// `sort_order`; companies keep `sort_order` inside a group. A nil market is its own group.
-    public func companiesByMarket() -> [MarketGroup] {
-        var groups: [MarketGroup] = []
-        for company in companies {
-            if let index = groups.firstIndex(where: { $0.market == company.market }) {
-                groups[index].companies.append(company)
-            } else {
-                groups.append(MarketGroup(market: company.market, companies: [company]))
-            }
-        }
-        return groups
-    }
-
-    public func companies(inMarket market: String?) -> [Company] {
-        companies.filter { $0.market == market }
-    }
-
     /// Newest first: `filed_on` descending, then `id` descending.
     public func filings(forCompany companyID: String) -> [Filing] {
         byCompany[companyID] ?? []
@@ -340,11 +322,6 @@ public struct BundleStore: Sendable {
         figures(forCompany: companyID, metric: metric).filter { $0.basis == basis }
     }
 
-    /// The fiscal years `figures(forCompany:metric:)` covers, newest first.
-    public func figureYears(forCompany companyID: String, metric: ReportedMetric) -> [Int] {
-        figures(forCompany: companyID, metric: metric).map(\.fiscalYear)
-    }
-
     public func glossary(language: Language) -> [GlossaryEntry] {
         glossary.filter { $0.language == language }
     }
@@ -352,11 +329,6 @@ public struct BundleStore: Sendable {
     public func glossaryEntry(termKey: String, language: Language) -> GlossaryEntry? {
         glossary.first { $0.termKey == termKey && $0.language == language }
     }
-}
-
-public struct MarketGroup: Sendable, Hashable {
-    public let market: String?
-    public internal(set) var companies: [Company]
 }
 
 // MARK: - SQLite

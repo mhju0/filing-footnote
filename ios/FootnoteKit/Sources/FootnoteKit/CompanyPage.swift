@@ -179,48 +179,6 @@ public enum Freshness {
     }
 }
 
-/// A company's newest filing or notice, for the Companies list: its date and type
-/// (`11월 16일 · 분기 보고서`). The "Latest filing" sort orders companies by the same date.
-public struct LatestFiling: Sendable, Hashable {
-    public enum Kind: Sendable, Hashable {
-        case filing(FilingCategory, halfYear: Bool)
-        case notice(NoticeCategory)
-    }
-
-    public let id: String
-    public let filedOn: CivilDate
-    public let kind: Kind
-
-    /// The type in the reader's language: the category label, or 반기보고서 / Half-year report
-    /// for a DART half-year report, which shares the quarterly category.
-    public func label(_ language: Language) -> String {
-        switch kind {
-        case .filing(_, halfYear: true): language == .ko ? "반기보고서" : "Half-year report"
-        case .filing(let category, halfYear: false): category.label(language)
-        case .notice(let category): category.label(language)
-        }
-    }
-}
-
-extension BundleStore {
-    /// The newest of the company's filings and notices. On the same day a filing wins over a
-    /// notice, and the later receipt number over the earlier one.
-    public func latestFiling(companyID: String) -> LatestFiling? {
-        let filing = filings(forCompany: companyID).max {
-            ($0.filedOn, $0.id) < ($1.filedOn, $1.id)
-        }
-        let notice = notices(forCompany: companyID).max {
-            ($0.filedOn, $0.id) < ($1.filedOn, $1.id)
-        }
-        if let filing, notice.map({ $0.filedOn <= filing.filedOn }) ?? true {
-            return LatestFiling(
-                id: filing.id, filedOn: filing.filedOn,
-                kind: .filing(filing.category, halfYear: filing.form == "반기보고서"))
-        }
-        return notice.map { LatestFiling(id: $0.id, filedOn: $0.filedOn, kind: .notice($0.category)) }
-    }
-}
-
 public enum Links {
     /// The hosts a bundle may link to: DART's viewer and SEC EDGAR. The exporter refuses any
     /// other link (`link_problems` in backend/app/build/verify.py). The app checks again,

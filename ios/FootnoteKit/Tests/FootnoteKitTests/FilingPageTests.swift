@@ -398,7 +398,7 @@ struct AnnualPageTests {
         #expect(!older.rows.isEmpty)
         #expect(current.summaryInReview(.ko))
         #expect(store.annualFilings(forCompany: older.company.id).first?.id == current.filing.id)
-        #expect(store.latestFiling(companyID: older.company.id)?.id == older.filing.id)
+        #expect(store.filings(forCompany: older.company.id).first?.id == older.filing.id)
     }
 }
 
@@ -471,23 +471,5 @@ struct FilingFormattingTests {
         #expect(Formatting.period(apple.0, apple.1, language: .en) == "Sep 28, 2025–Sep 26, 2026")
         let split = (Support.date("2025-10-01"), Support.date("2026-09-30"))
         #expect(Formatting.period(split.0, split.1, language: .ko) == "2025년 10월–2026년 9월")
-    }
-}
-
-@Suite("Figure history")
-struct FigureHistoryTests {
-    @Test func newestFirstWithTheLatestChange() throws {
-        let store = try BundleStore(contentsOf: Support.fixtureURL)
-        let history = try #require(FigureHistory(store: store, companyID: "dart:00126380", metric: .revenue))
-        #expect(history.years.map(\.fiscalYear) == [2025, 2024])
-        guard case .result(let change)? = history.change(fiscalYear: 2025) else {
-            Issue.record("no change")
-            return
-        }
-        #expect(change.percentChange == Support.decimal("16.20"))
-        let apple = try #require(FigureHistory(store: store, companyID: "sec:0000320193", metric: .revenue))
-        #expect(apple.years.count == 1)
-        #expect(apple.change(fiscalYear: apple.years[0].fiscalYear) == nil)
-        #expect(history.change(fiscalYear: 2024) == nil)
     }
 }
