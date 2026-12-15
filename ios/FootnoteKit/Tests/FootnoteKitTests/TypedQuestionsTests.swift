@@ -101,3 +101,36 @@ struct TypedQuestionsTests {
         #expect(Set(set.questions.map(\.kind)) == Set(set.kinds))
     }
 }
+
+@Suite("Numbered form names")
+struct NumberedFormTests {
+    /// The regular expression `isNumberedForm` replaced. The two must agree on every word.
+    static let pattern = #"^(?:[0-9]{1,3}[a-z]{1,3}|(?:s|f|sf|n|t|u)[0-9]{1,3})(?:/a)?$"#
+
+    @Test func agreesWithThePatternItReplaced() {
+        let pieces = ["", "1", "10", "424", "1234", "k", "q", "b", "abcd", "s", "f", "sf", "n", "t", "u", "x",
+                      "K", "/a", "/", "a", "-", ".", "１", "é", "가", " "]
+        var words = Set(pieces)
+        for first in pieces {
+            for second in pieces {
+                words.insert(first + second)
+                for third in pieces { words.insert(first + second + third) }
+            }
+        }
+        #expect(words.count > 10_000)
+        for word in words {
+            let expected = word.range(of: Self.pattern, options: .regularExpression) != nil
+            #expect(SearchText.isNumberedForm(word) == expected, "\(word.debugDescription)")
+        }
+    }
+
+    @Test(arguments: ["10k", "10q", "8k", "424b", "20f", "6k", "s1", "f3", "sf1", "n2", "10k/a", "s1/a"])
+    func accepts(_ word: String) {
+        #expect(SearchText.isNumberedForm(word))
+    }
+
+    @Test(arguments: ["", "10", "k", "10-k", "1234k", "10kabc", "x1", "s", "s1234", "10K", "/a", "10k/", "10k/b"])
+    func refuses(_ word: String) {
+        #expect(!SearchText.isNumberedForm(word))
+    }
+}

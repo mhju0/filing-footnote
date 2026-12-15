@@ -52,17 +52,37 @@ public enum SearchText {
         return words.indices.compactMap { issuerWords.contains($0) ? nil : words[$0] }
     }
 
+    /// Whether `text` is a numbered SEC form in search spelling: one to three digits then one
+    /// to three letters (`10k`, `8k`, `424b`), or `s`, `f`, `sf`, `n`, `t` or `u` then one to
+    /// three digits (`s1`, `f3`), each optionally ending in `/a`. Lowercase ASCII only. It
+    /// runs for every word of every search, so it reads the bytes directly; compiling a
+    /// regular expression on each call was the slowest part of a search.
+    static func isNumberedForm(_ text: String) -> Bool {
+        var bytes = Array(text.utf8)
+        if bytes.suffix(2).elementsEqual("/a".utf8) { bytes.removeLast(2) }
+        let isDigit: (UInt8) -> Bool = { $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") }
+        let isLetter: (UInt8) -> Bool = { $0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z") }
+        let digits = bytes.prefix(while: isDigit)
+        if !digits.isEmpty {
+            let letters = bytes.dropFirst(digits.count)
+            return digits.count <= 3 && (1...3).contains(letters.count) && letters.allSatisfy(isLetter)
+        }
+        let letters = bytes.prefix(while: isLetter)
+        let rest = bytes.dropFirst(letters.count)
+        return ["s", "f", "sf", "n", "t", "u"].contains(String(decoding: letters, as: UTF8.self))
+            && (1...3).contains(rest.count) && rest.allSatisfy(isDigit)
+    }
+
     /// Numbered SEC forms stay a single term even when the edition has no filing of that type.
     private static func numberedForm(in words: [String], at start: Int) -> (end: Int, form: String)? {
         guard start < words.endIndex else { return nil }
-        let pattern = #"^(?:[0-9]{1,3}[a-z]{1,3}|(?:s|f|sf|n|t|u)[0-9]{1,3})(?:/a)?$"#
         var end = start
         var form = words[start]
-        if form.range(of: pattern, options: .regularExpression) == nil {
+        if !isNumberedForm(form) {
             end += 1
             guard end < words.endIndex else { return nil }
             form += words[end]
-            guard form.range(of: pattern, options: .regularExpression) != nil else { return nil }
+            guard isNumberedForm(form) else { return nil }
         }
         let tail = words.dropFirst(end + 1)
         if !form.hasSuffix("/a") {
