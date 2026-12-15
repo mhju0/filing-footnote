@@ -93,8 +93,10 @@ xcodeproj_current() {
     trap restore EXIT
     cp -R ios/Footnote.xcodeproj "$snapshot/"
     xcodegen generate --quiet --spec ios/project.yml
-    if ! diff -r "$snapshot/Footnote.xcodeproj" ios/Footnote.xcodeproj >/dev/null; then
+    if ! diff -r "$snapshot/Footnote.xcodeproj" ios/Footnote.xcodeproj >"$snapshot/drift.diff"; then
       echo "ios/Footnote.xcodeproj is stale: run xcodegen generate --spec ios/project.yml" >&2
+      echo "committed (<) against regenerated (>), first 60 lines:" >&2
+      head -n 60 "$snapshot/drift.diff" >&2
       exit 1
     fi
   )
