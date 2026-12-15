@@ -64,16 +64,11 @@ def source():
         "--",
         "ios",
         "contracts",
+        "scripts/verification",
+        "scripts/check.sh",
     )
-    for name in sorted(
-        set(
-            paths
-            + [
-                "ios/Footnote/Resources/footnote.sqlite",
-                "scripts/verification/workflow.py",
-            ]
-        )
-    ):
+    # The development bundle is git-ignored, so it is named here.
+    for name in sorted(set(paths + ["ios/Footnote/Resources/footnote.sqlite"])):
         path = Path(name)
         if path.is_file():
             h.update(name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())

@@ -282,3 +282,32 @@ class Workflow(unittest.TestCase):
             if any(re.match(r"(\w+=\S+ )*xcodebuild ", line) for line in lines):
                 sourced = 'source "$root/ios/scripts/clean-env.sh"' in lines
                 self.assertTrue(sourced, script.name)
+
+    def test_evidence_key_covers_the_workflow_itself(self):
+        import contextlib
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from run import source
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            subprocess.run(["git", "init", "-q"], check=True)
+            tracked = [
+                "ios/App.swift",
+                "contracts/vocabulary.json",
+                "scripts/verification/run.py",
+                "scripts/verification/evidence.py",
+                "scripts/verification/workflow.py",
+                "scripts/check.sh",
+            ]
+            for name in [*tracked, "backend/app.py"]:
+                Path(name).parent.mkdir(parents=True, exist_ok=True)
+                Path(name).write_text("original")
+            original = source()
+            Path("backend/app.py").write_text("changed")
+            self.assertEqual(source(), original)
+            for name in tracked:
+                Path(name).write_text("changed")
+                self.assertNotEqual(source(), original, name)
+                Path(name).write_text("original")
+            self.assertEqual(source(), original)
