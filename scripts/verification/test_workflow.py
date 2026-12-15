@@ -465,3 +465,26 @@ class Workflow(unittest.TestCase):
         self.assertEqual(gate.stdout.splitlines()[-1], "GATE: FAIL")
         self.assertIn("XcodeGen 2.49.0 is required", gate.stderr)
         self.assertNotIn("== lint", gate.stdout)
+
+    def test_nightly_stops_when_the_installed_launcher_is_stale(self):
+        import contextlib
+        import io
+        import tempfile
+        from unittest.mock import patch
+        import nightly
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp) / "launcher.py"
+            stale.write_text("# an older copy\n")
+            with (
+                patch("nightly.candidate", return_value="abc"),
+                patch("nightly.__file__", str(stale)),
+                patch("nightly.sp.run") as run,
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                nightly.nightly()
+        self.assertIn("installed launcher differs", stopped.exception.code)
+        self.assertEqual(
+            [call.args[0][0] for call in run.call_args_list], ["osascript"]
+        )

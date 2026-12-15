@@ -10,6 +10,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build/verification"
+# The LaunchAgent runs a copy of this file, made at install time.
+SOURCE = ROOT / "scripts/verification/nightly.py"
 LABEL = "com.filingfootnote.verify"
 AGENT = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
 DOMAIN = "gui/" + str(os.getuid())
@@ -84,6 +86,12 @@ def nightly():
     commit = candidate()
     if not commit:
         stop("Not verified tonight: " + "; ".join(reasons() or ["checkout changed"]))
+    if Path(__file__).read_bytes() != SOURCE.read_bytes():
+        stop(
+            "Not verified tonight: the installed launcher differs from"
+            " scripts/verification/nightly.py. Run make verify-nightly-remove"
+            " and make verify-nightly-install."
+        )
     if shutil.disk_usage(ROOT).free < 12 * 1024**3:
         stop("Not verified tonight: less than 12 GiB available")
     print("Overnight candidate", commit, flush=True)
@@ -107,7 +115,7 @@ if __name__ == "__main__":
         AGENT.parent.mkdir(exist_ok=True)
         with AGENT.open("xb") as stream:
             try:
-                shutil.copyfile(Path(__file__), OUT / "launcher.py")
+                shutil.copyfile(SOURCE, OUT / "launcher.py")
                 plistlib.dump(config(), stream)
                 stream.close()
                 sp.run(["launchctl", "bootstrap", DOMAIN, AGENT], check=True)
