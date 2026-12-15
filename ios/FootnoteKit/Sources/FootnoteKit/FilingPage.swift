@@ -28,8 +28,8 @@ public struct FilingPage: Sendable {
         self.filing = filing
         self.company = company
         dataAsOf = store.meta.dataAsOf
-        summaries = store.summaries.filter { $0.filingID == filing.id }
-        sources = store.sources.filter { $0.filingID == filing.id && $0.section == .summary }
+        summaries = store.summaries(forFiling: filing.id)
+        sources = store.sources(forFiling: filing.id).filter { $0.section == .summary }
         source = SourceDetails(filing: filing, regulator: company.regulator)
         let facts = store.facts(forFiling: filing.id)
         let reportName = Titles.parseDart(filing.titleOriginal).base

@@ -40,6 +40,33 @@ struct BundleStoreTests {
         #expect(store.glossary.count == 4)
     }
 
+    /// The grouped lookups return what a scan of every row returns, in the same order.
+    @Test func lookupsByFilingMatchAScanOfEveryRow() {
+        #expect(!store.facts.isEmpty && !store.summaries.isEmpty && !store.sources.isEmpty)
+        for filing in store.filings.map(\.id) + ["dart:missing"] {
+            #expect(store.facts(forFiling: filing) == store.facts.filter { $0.filingID == filing })
+            #expect(store.summaries(forFiling: filing) == store.summaries.filter { $0.filingID == filing })
+            #expect(store.sources(forFiling: filing) == store.sources.filter { $0.filingID == filing })
+            for language in Language.allCases {
+                #expect(store.summaries(forFiling: filing, language: language)
+                    == store.summaries.filter { $0.filingID == filing && $0.language == language })
+                for section in SummarySection.allCases {
+                    #expect(store.summary(forFiling: filing, language: language, section: section)
+                        == store.summaries.first {
+                            $0.filingID == filing && $0.language == language && $0.section == section
+                        })
+                    for line in 0...4 {
+                        #expect(store.sources(forFiling: filing, language: language, section: section, line: line)
+                            == store.sources.filter {
+                                $0.filingID == filing && $0.language == language && $0.section == section
+                                    && $0.lineNumber == line
+                            })
+                    }
+                }
+            }
+        }
+    }
+
     @Test func companiesByMarket() throws {
         #expect(store.companies.map(\.id) == [Self.samsung, Self.apple])
         let samsung = try #require(store.company(id: Self.samsung))

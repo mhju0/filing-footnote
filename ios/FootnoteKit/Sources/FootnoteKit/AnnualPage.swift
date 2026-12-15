@@ -29,7 +29,7 @@ public struct AnnualPage: Sendable {
         self.filing = filing
         self.company = company
         dataAsOf = store.meta.dataAsOf
-        summaries = store.summaries.filter { $0.filingID == filing.id }
+        summaries = store.summaries(forFiling: filing.id)
         expectsSummary = store.annualFilings(forCompany: company.id).first?.id == filing.id
         source = SourceDetails(filing: filing, regulator: company.regulator)
         let year = Self.fiscalYear(filing)
