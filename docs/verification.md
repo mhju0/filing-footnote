@@ -24,6 +24,8 @@ review. Set `VERIFY_BASE=HEAD` to isolate working changes. Quote multiple
 space-separated paths for `VERIFY_FILES`. This override only affects focused
 runs. Check the plan before relying on a narrow scope. A shared component,
 unknown path, fixture, navigation or contract change selects full UI coverage.
+A regression run is the exception: it keeps its fixed scope and prints the
+changed paths that only `make verify-full` covers.
 Backend-only and documentation-only changes use the host gate. For database
 or export changes run the relevant database checks separately against the
 isolated Compose test database. Existing Mac app CI remains required.

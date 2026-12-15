@@ -13,7 +13,7 @@ from dataclasses import asdict
 
 from cleanenv import scrub
 from nightly import candidate
-from scope import plan
+from scope import full_only, plan
 from workflow import AUDITS, fingerprint, remaining
 from evidence import archive_stale, checkpoints, expected_screens, profile, review
 
@@ -318,9 +318,23 @@ def main():
     if args.level == "focused" and os.getenv("VERIFY_FILES"):
         paths = os.environ["VERIFY_FILES"].split()
     jobs = plan(args.level, paths)
+    beyond = full_only(paths) if args.level == "regression" else []
     if args.plan:
-        print(json.dumps(dict(changed=paths, jobs=list(map(asdict, jobs))), indent=2))
+        print(
+            json.dumps(
+                dict(changed=paths, fullOnly=beyond, jobs=list(map(asdict, jobs))),
+                indent=2,
+            )
+        )
         return
+    if beyond:
+        print(
+            f"Regression keeps its fixed scope. {len(beyond)} changed paths are"
+            " outside the screen map and need make verify-full:",
+            *beyond,
+            sep="\n  ",
+            flush=True,
+        )
     if "xcode" not in os.getenv("HEAVY_HELD", "").split():
         raise SystemExit("Use make verify-" + args.level)
     for key in list(os.environ):

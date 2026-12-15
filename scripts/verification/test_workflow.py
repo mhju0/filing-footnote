@@ -362,3 +362,34 @@ class Workflow(unittest.TestCase):
             nightly.nightly()
         self.assertIn("Verification failed (exit 2)", stopped.exception.code)
         self.assertEqual(run.call_args.args[0][0], "osascript")
+
+    def test_regression_names_paths_it_does_not_cover(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        import run
+        from scope import full_only
+
+        paths = [
+            "backend/app/ingest.py",
+            "docs/verification.md",
+            "ios/Footnote/Screens/WelcomeView.swift",
+            "ios/Footnote/Components/Theme.swift",
+            "ios/FootnoteKit/Sources/FootnoteKit/BundleStore.swift",
+            "contracts/financial-vocabulary.json",
+        ]
+        self.assertEqual(full_only(paths), paths[3:])
+        self.assertEqual(plan("regression", paths[:3]), plan("regression", paths))
+        printed = io.StringIO()
+        with (
+            patch("run.changes", return_value=paths),
+            patch("sys.argv", ["run.py", "regression"]),
+            patch.dict("os.environ", {"HEAVY_HELD": ""}),
+            contextlib.redirect_stdout(printed),
+            self.assertRaises(SystemExit),
+        ):
+            run.main()
+        self.assertIn("3 changed paths are outside the screen map", printed.getvalue())
+        for name in paths[3:]:
+            self.assertIn(name, printed.getvalue())
+        self.assertNotIn("WelcomeView", printed.getvalue())
