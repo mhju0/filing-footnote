@@ -14,6 +14,7 @@ out="$2"
 bundle_id="com.filingfootnote.footnote"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dd="$root/build/walkthrough-dd"
+source "$root/ios/scripts/clean-env.sh"
 
 [ -f "$root/ios/Footnote/Resources/footnote.sqlite" ] || {
   echo "no development bundle at ios/Footnote/Resources/footnote.sqlite" >&2; exit 1; }

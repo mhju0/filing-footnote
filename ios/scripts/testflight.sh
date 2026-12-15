@@ -20,6 +20,7 @@ bundle="$(cd "$(dirname "$bundle")" && pwd)/$(basename "$bundle")"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$root/build/testflight"
 build_number="$(date -u +%Y%m%d%H%M)"
+source "$root/ios/scripts/clean-env.sh"
 
 rm -rf "$work"
 mkdir -p "$work"

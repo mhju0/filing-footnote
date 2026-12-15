@@ -211,3 +211,74 @@ class Workflow(unittest.TestCase):
                 manual_findings(folder.parent),
                 [{"log": "phone/123/run.log", "line": 2, "issue": "about en AX #9"}],
             )
+
+    NAMES = {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": False,
+        "OPENAI_API_KEY": False,
+        "Groq_ApiKey": False,
+        "DART_KEY": False,
+        "db_password": False,
+        "AWS_SECRET_ACCESS_KEY": False,
+        "GH_PAT": False,
+        "PATH": True,
+        "HEAVY_HELD": True,
+        "KEYCHAIN_PATH": True,
+        "PATTERN": True,
+    }
+
+    def test_credentials_are_scrubbed(self):
+        from cleanenv import scrub
+
+        env = dict.fromkeys(self.NAMES, "value")
+        removed = scrub(env)
+        self.assertEqual(set(env), {n for n, kept in self.NAMES.items() if kept})
+        self.assertEqual(set(removed), {n for n, kept in self.NAMES.items() if not kept})
+
+    def test_runner_drops_credentials_before_child_processes(self):
+        import contextlib
+        import io
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import run
+
+        seen = {}
+
+        def record(command, **options):
+            seen.update(options.get("env") or os.environ)
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(
+                os.environ,
+                {"HEAVY_HELD": "xcode", "GITHUB_PERSONAL_ACCESS_TOKEN": "value"},
+            ),
+            patch("run.ROOT", Path(tmp)),
+            patch("run.sp.run", side_effect=record),
+            patch("sys.argv", ["run.py", "quick"]),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            run.main()
+        self.assertEqual(seen["HEAVY_HELD"], "xcode")
+        self.assertNotIn("GITHUB_PERSONAL_ACCESS_TOKEN", seen)
+
+    def test_shell_scripts_drop_credentials_before_xcodebuild(self):
+        import re
+        import subprocess
+        from pathlib import Path
+
+        listed = subprocess.run(
+            ["bash", "-c", "source ios/scripts/clean-env.sh; compgen -e"],
+            env=dict.fromkeys(self.NAMES, "value") | {"PATH": "/usr/bin:/bin"},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
+        for name, kept in self.NAMES.items():
+            self.assertEqual(name in listed, kept, name)
+        for script in Path("ios/scripts").glob("*.sh"):
+            lines = script.read_text().splitlines()
+            if any(re.match(r"(\w+=\S+ )*xcodebuild ", line) for line in lines):
+                sourced = 'source "$root/ios/scripts/clean-env.sh"' in lines
+                self.assertTrue(sourced, script.name)

@@ -11,6 +11,7 @@ import subprocess as sp
 import time
 from dataclasses import asdict
 
+from cleanenv import scrub
 from nightly import candidate
 from scope import plan
 from workflow import AUDITS, fingerprint, remaining
@@ -330,6 +331,8 @@ def main():
     for key in list(os.environ):
         if key.startswith(("TEST_RUNNER_FOOTNOTE_", "FOOTNOTE_")):
             del os.environ[key]
+    # Every child process inherits this environment, and Xcode stores it in build data.
+    scrub(os.environ)
     pinned = os.getenv("VERIFY_CANDIDATE")
     if pinned and candidate() != pinned:
         raise SystemExit("Overnight candidate changed while waiting for Xcode")
