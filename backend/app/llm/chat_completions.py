@@ -105,14 +105,16 @@ class ChatCompletionsClient:
             len(messages),
             "yes" if response_format is not None else "no",
         )
+        key = self._api_key()
         resp = await client.post(
             f"{self._base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {self._api_key()}"},
+            headers={"Authorization": f"Bearer {key}"},
             json=body,
         )
         if resp.status_code // 100 != 2:
-            # Never surface the key; truncate the body so the message stays sane.
-            raise LLMApiError(resp.status_code, resp.text[:_MAX_ERROR_BODY])
+            # A provider can echo the request's key in its error body. Mask it before
+            # truncating, so a cut never leaves part of the key behind.
+            raise LLMApiError(resp.status_code, resp.text.replace(key, "***")[:_MAX_ERROR_BODY])
         try:
             payload = resp.json()
         except ValueError:

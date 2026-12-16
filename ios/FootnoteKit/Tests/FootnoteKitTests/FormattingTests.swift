@@ -87,12 +87,6 @@ struct FormattingTests {
         #expect(Formatting.percentChange(Support.decimal(value), language: .en) == english)
     }
 
-    /// Design direction 3 C: the glyph carries the direction, so no plus or minus sign is shown.
-    @Test(arguments: [("16.2", "▲\u{00A0}16.20%"), ("-19.474", "▼\u{00A0}19.47%"), ("0.004", "0.00%")])
-    func percentWithGlyph(_ value: String, _ expected: String) {
-        #expect(Formatting.percentWithGlyph(Support.decimal(value)) == expected)
-    }
-
     @Test func percentWithoutDirection() {
         #expect(Formatting.percent(Support.decimal("15")) == "15.00%")
         #expect(Formatting.percent(Support.decimal("-2.5")) == "−2.50%")

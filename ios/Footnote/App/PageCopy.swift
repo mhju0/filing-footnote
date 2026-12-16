@@ -310,7 +310,7 @@ enum PageCopy {
     // MARK: - Compare with last year (board 6)
 
     /// The rate alone with its sign, as a calculation's result: `+16.20%`, `−19.47%`,
-    /// `0.00%`. Elsewhere a change shows its glyph (`Formatting.percentWithGlyph`).
+    /// `0.00%`. Elsewhere a change shows its glyph (`Formatting.percentChange`).
     static func signedPercent(_ percent: Decimal) -> String {
         let rounded = DecimalText.roundHalfUp(percent, scale: 2)
         return (rounded > 0 ? "+" : "") + Formatting.percent(rounded)

@@ -384,7 +384,12 @@ class Sampler:
 
     # --- io
     def save_bytes(self, rel: str, data: bytes) -> None:
-        path = self.out / rel
+        # Part of ``rel`` can come from a remote index (a document name), so the
+        # resolved path must stay inside the output folder.
+        root = self.out.resolve()
+        path = (root / rel).resolve()
+        if path == root or not path.is_relative_to(root):
+            raise ValueError(f"unsafe output path {rel!r}")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         self.written.append(path)

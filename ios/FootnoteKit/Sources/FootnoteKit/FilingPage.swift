@@ -28,8 +28,8 @@ public struct FilingPage: Sendable {
         self.filing = filing
         self.company = company
         dataAsOf = store.meta.dataAsOf
-        summaries = store.summaries.filter { $0.filingID == filing.id }
-        sources = store.sources.filter { $0.filingID == filing.id && $0.section == .summary }
+        summaries = store.summaries(forFiling: filing.id)
+        sources = store.sources(forFiling: filing.id).filter { $0.section == .summary }
         source = SourceDetails(filing: filing, regulator: company.regulator)
         let facts = store.facts(forFiling: filing.id)
         let reportName = Titles.parseDart(filing.titleOriginal).base
@@ -69,8 +69,8 @@ public struct FilingPage: Sendable {
         }
     }
 
-    /// How many numbers the blocks show, for the six-number budget.
-    public var numberCount: Int { blocks.map(\.count).reduce(0, +) }
+    /// How many numbers the blocks show, for the six-number budget. Read by tests only.
+    var numberCount: Int { blocks.map(\.count).reduce(0, +) }
 
     static func blocks(facts: [FilingFact], reportName: String) -> [FactBlock] {
         var blocks: [FactBlock] = []
@@ -483,7 +483,7 @@ public struct SourceDetails: Sendable, Hashable {
         filedOn = filing.filedOn
         let prefix = regulator == .dart ? "dart:" : "sec:"
         receiptNumber = filing.id.hasPrefix(prefix) ? String(filing.id.dropFirst(prefix.count)) : filing.id
-        url = URL(string: filing.sourceURL)
+        url = Links.source(filing.sourceURL)
     }
 }
 

@@ -222,7 +222,7 @@ struct NoticeRow: View {
 
     var body: some View {
         Button {
-            if let url = URL(string: notice.sourceURL) { openURL(url) }
+            if let url = Links.source(notice.sourceURL) { openURL(url) }
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {

@@ -2985,3 +2985,34 @@ In the December 5 release that meant Costco's FY2025 annual report and 101 notic
 - Preserve the full release suite and owner review. Run changed main candidates
   overnight on the Mac. No cloud runners or parallel simulators.
 - [ADR 0016](adr/0016-local-verification.md) and [runbook](verification.md).
+
+## D141 — Choices made while fixing the December engineering audit · 2026-12-16
+
+Each choice below was open in [the audit](audits/2026-12-15-engineering-audit.md). The
+finding number is in brackets, and the alternative not taken follows the choice.
+
+- The overnight run still treats an untracked file as a change, and now says why it did
+  not start, shows a notification and exits non-zero [F05]. Not taken: ignoring untracked
+  files, because an untracked file under `ios/` changes what is built.
+- A regression run keeps its fixed scope and prints the changed paths that only a full run
+  covers [F06]. Not taken: widening regression to full coverage for those paths, which
+  turns a run of about 70 minutes into one of about 10 hours.
+- Base URLs must be https, or http to a loopback host [F09]. Not taken: a fixed host
+  allow-list, because the model provider is meant to be replaceable by setting.
+- The seven one-off remediation scripts are removed [F13]. Not taken: repairing and keeping
+  them, because they check one past change against a fixed baseline.
+- The Xcode project check still regenerates in place under a restore trap and now prints
+  the difference [F18]. Not taken: generating into a temporary copy, because XcodeGen
+  writes paths relative to the spec.
+- The capture scripts accept any simulator and restore it on every exit [F19]. Not taken:
+  a device-name allow-list, because screenshots are taken on several device sizes.
+- Merged branches are deleted on GitHub, automatically from now on [F23]. Not taken:
+  keeping them, because the pull request already records each one.
+- The app opens only https links to DART and SEC EDGAR, the rule the exporter applies
+  [F24]. Not taken: leaving the rule in the exporter alone, because the app can be given a
+  bundle the exporter did not write.
+- FootnoteKit API that only tests called is removed, except two properties that tests need
+  to hold a contract and a budget, which become internal [F28]. Not taken: keeping it
+  public, because unused public API reads as supported.
+- The audit report is committed under `docs/audits/`. Not taken: leaving it untracked as
+  first asked, because an untracked file makes every overnight run stop.

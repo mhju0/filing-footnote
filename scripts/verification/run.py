@@ -11,8 +11,9 @@ import subprocess as sp
 import time
 from dataclasses import asdict
 
+from cleanenv import scrub
 from nightly import candidate
-from scope import plan
+from scope import full_only, plan
 from workflow import AUDITS, fingerprint, remaining
 from evidence import archive_stale, checkpoints, expected_screens, profile, review
 
@@ -40,9 +41,29 @@ def files(*args):
 
 
 def changes():
-    base = os.getenv("VERIFY_BASE") or output(
-        "git", "merge-base", "HEAD", "origin/main"
+    name = os.getenv("VERIFY_BASE")
+    # --end-of-options keeps a value that starts with a dash from being read as an option.
+    resolved = sp.run(
+        [
+            "git",
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            (name or "origin/main") + "^{commit}",
+        ],
+        capture_output=True,
+        text=True,
     )
+    if resolved.returncode:
+        raise SystemExit(
+            f"{name or 'origin/main'} is not a commit in this checkout."
+            " Set VERIFY_BASE to a branch, tag or commit, or fetch origin."
+        )
+    # The resolved commit id is passed on, never the name, so it cannot be read as an option.
+    base = resolved.stdout.strip()
+    if not name:
+        base = output("git", "merge-base", "HEAD", base)
     return sorted(
         set(
             files("diff", "--name-only", "--no-renames", base)
@@ -63,16 +84,11 @@ def source():
         "--",
         "ios",
         "contracts",
+        "scripts/verification",
+        "scripts/check.sh",
     )
-    for name in sorted(
-        set(
-            paths
-            + [
-                "ios/Footnote/Resources/footnote.sqlite",
-                "scripts/verification/workflow.py",
-            ]
-        )
-    ):
+    # The development bundle is git-ignored, so it is named here.
+    for name in sorted(set(paths + ["ios/Footnote/Resources/footnote.sqlite"])):
         path = Path(name)
         if path.is_file():
             h.update(name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
@@ -119,20 +135,37 @@ def simulator(device):
         sp.run([*SIM, "delete", udid], check=True)
 
 
+# The only skips a run may contain: the devices they apply to and the reason XCTest
+# records. A skip of the same test for another reason counts as skipped.
+EXPECTED_SKIPS = {
+    "WalkthroughUITests/testWalkthrough": (
+        ("phone", "pad"),
+        "set TEST_RUNNER_FOOTNOTE_WALKTHROUGH=1",
+    ),
+    "CoreFlowUITests/testPortraitOpensWithCompanyList": (
+        ("phone",),
+        "The split view is iPad only.",
+    ),
+    "CoreFlowUITests/testPortraitSearchOpensTheSelectedFiling": (
+        ("phone",),
+        "The split view is iPad only.",
+    ),
+}
+
+
 def read_results(nodes, device):
     for node in nodes:
         if node["nodeType"] == "Test Case":
             case = node["nodeIdentifier"].removesuffix("()")
             status = node["result"].lower()
-            if status == "skipped" and (
-                case == "WalkthroughUITests/testWalkthrough"
-                or (
-                    device == "phone"
-                    and case
-                    in (
-                        "CoreFlowUITests/testPortraitOpensWithCompanyList",
-                        "CoreFlowUITests/testPortraitSearchOpensTheSelectedFiling",
-                    )
+            devices, reason = EXPECTED_SKIPS.get(case, ((), ""))
+            if (
+                status == "skipped"
+                and device in devices
+                and any(
+                    child.get("nodeType") == "Skip Message"
+                    and reason in child.get("name", "")
+                    for child in node.get("children", [])
                 )
             ):
                 status = "expected skip"
@@ -322,25 +355,37 @@ def main():
     if args.level == "focused" and os.getenv("VERIFY_FILES"):
         paths = os.environ["VERIFY_FILES"].split()
     jobs = plan(args.level, paths)
+    beyond = full_only(paths) if args.level == "regression" else []
     if args.plan:
-        print(json.dumps(dict(changed=paths, jobs=list(map(asdict, jobs))), indent=2))
+        print(
+            json.dumps(
+                dict(changed=paths, fullOnly=beyond, jobs=list(map(asdict, jobs))),
+                indent=2,
+            )
+        )
         return
+    if beyond:
+        print(
+            f"Regression keeps its fixed scope. {len(beyond)} changed paths are"
+            " outside the screen map and need make verify-full:",
+            *beyond,
+            sep="\n  ",
+            flush=True,
+        )
     if "xcode" not in os.getenv("HEAVY_HELD", "").split():
         raise SystemExit("Use make verify-" + args.level)
     for key in list(os.environ):
         if key.startswith(("TEST_RUNNER_FOOTNOTE_", "FOOTNOTE_")):
             del os.environ[key]
+    # Every child process inherits this environment, and Xcode stores it in build data.
+    scrub(os.environ)
     pinned = os.getenv("VERIFY_CANDIDATE")
     if pinned and candidate() != pinned:
         raise SystemExit("Overnight candidate changed while waiting for Xcode")
     started = time.monotonic()
     ROOT.mkdir(parents=True, exist_ok=True)
     exhaustive = args.level == "full" or (bool(jobs) and jobs == plan("full", []))
-    sp.run(
-        ["scripts/check.sh", *([] if exhaustive else ["--fast"])],
-        check=True,
-        env={**os.environ, "REQUIRE_XCODEGEN": "1" if exhaustive else "0"},
-    )
+    sp.run(["scripts/check.sh", *([] if exhaustive else ["--fast"])], check=True)
     if not jobs:
         print(f"Quick checks passed in {time.monotonic() - started:.1f}s")
         return

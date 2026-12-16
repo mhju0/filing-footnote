@@ -277,3 +277,23 @@ def test_leak_scan_runs_when_run_crashes(tmp_path: Path, monkeypatch, capsys):
         asyncio.run(ses.main_async(args))
     assert exc.value.code == 2
     assert not (tmp_path / "x.json").exists()
+
+
+@pytest.mark.parametrize(
+    "rel",
+    ["../outside.txt", "sec/documents/../../../outside.txt", "ABSOLUTE", "sec/..", ""],
+)
+def test_save_bytes_stays_inside_the_output_folder(tmp_path: Path, rel: str):
+    sampler = ses.Sampler.__new__(ses.Sampler)
+    sampler.out = tmp_path / "out"
+    sampler.out.mkdir()
+    sampler.written = []
+    if rel == "ABSOLUTE":
+        rel = str(tmp_path / "outside.txt")
+    with pytest.raises(ValueError, match="unsafe output path"):
+        sampler.save_bytes(rel, b"data")
+    assert not sampler.written
+    assert [p.name for p in tmp_path.iterdir()] == ["out"]
+    assert not list(sampler.out.iterdir())
+    sampler.save_bytes("sec/documents/0001_report.htm", b"data")
+    assert (sampler.out / "sec/documents/0001_report.htm").read_bytes() == b"data"

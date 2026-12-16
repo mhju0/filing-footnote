@@ -40,16 +40,40 @@ struct BundleStoreTests {
         #expect(store.glossary.count == 4)
     }
 
-    @Test func companiesByMarket() throws {
+    /// The grouped lookups return what a scan of every row returns, in the same order.
+    @Test func lookupsByFilingMatchAScanOfEveryRow() {
+        #expect(!store.facts.isEmpty && !store.summaries.isEmpty && !store.sources.isEmpty)
+        for filing in store.filings.map(\.id) + ["dart:missing"] {
+            #expect(store.facts(forFiling: filing) == store.facts.filter { $0.filingID == filing })
+            #expect(store.summaries(forFiling: filing) == store.summaries.filter { $0.filingID == filing })
+            #expect(store.sources(forFiling: filing) == store.sources.filter { $0.filingID == filing })
+            for language in Language.allCases {
+                #expect(store.summaries(forFiling: filing, language: language)
+                    == store.summaries.filter { $0.filingID == filing && $0.language == language })
+                for section in SummarySection.allCases {
+                    #expect(store.summary(forFiling: filing, language: language, section: section)
+                        == store.summaries.first {
+                            $0.filingID == filing && $0.language == language && $0.section == section
+                        })
+                    for line in 0...4 {
+                        #expect(store.sources(forFiling: filing, language: language, section: section, line: line)
+                            == store.sources.filter {
+                                $0.filingID == filing && $0.language == language && $0.section == section
+                                    && $0.lineNumber == line
+                            })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func companiesInSortOrder() throws {
         #expect(store.companies.map(\.id) == [Self.samsung, Self.apple])
         let samsung = try #require(store.company(id: Self.samsung))
         #expect(samsung.regulator == .dart)
         #expect(samsung.name(.ko) == "삼성전자")
         #expect(samsung.currency == "KRW")
-        let groups = store.companiesByMarket()
-        #expect(groups.map(\.market) == ["KOSPI", nil])
-        #expect(groups.map { $0.companies.map(\.id) } == [[Self.samsung], [Self.apple]])
-        #expect(store.companies(inMarket: "KOSPI").map(\.id) == [Self.samsung])
+        #expect(store.companies.map(\.market) == ["KOSPI", nil])
     }
 
     @Test func filingsNewestFirstThenIDDescending() {
@@ -109,7 +133,7 @@ struct BundleStoreTests {
 
     @Test func figuresWithYears() throws {
         let revenue = store.figures(forCompany: Self.samsung, metric: .revenue)
-        #expect(store.figureYears(forCompany: Self.samsung, metric: .revenue) == [2025, 2024])
+        #expect(revenue.map(\.fiscalYear) == [2025, 2024])
         #expect(revenue.map { DecimalText.canonical($0.value) }
             == ["300870903000000", "258935494000000"])
         #expect(revenue[0].periodStart == Support.date("2025-01-01"))
@@ -118,7 +142,7 @@ struct BundleStoreTests {
         let eps = try #require(store.figures(forCompany: Self.apple, metric: .eps).first)
         #expect(DecimalText.canonical(eps.value) == "7.49")
         #expect(eps.unit == "USD_PER_SHARE")
-        #expect(store.figureYears(forCompany: Self.apple, metric: .revenue) == [2025])
+        #expect(store.figures(forCompany: Self.apple, metric: .revenue).map(\.fiscalYear) == [2025])
     }
 
     @Test func figuresByBasis() {

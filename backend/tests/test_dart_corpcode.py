@@ -5,13 +5,16 @@ test is skipped unless DART_API_KEY is set in the environment.
 """
 
 import asyncio
+import io
 import json
 import logging
 import os
+import zipfile
 
 import pytest
 
-from app.clients.dart import DartClient, parse_corpcode_xml
+from app.clients import dart
+from app.clients.dart import DartApiError, DartClient, parse_corpcode_xml
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -93,3 +96,31 @@ def test_resolve_corp_code_live_samsung(tmp_path) -> None:
     result = asyncio.run(_run())
     assert result == "00126380"  # Samsung Electronics reference corp code
     assert cache.exists()
+
+
+def _zip(name: str, body: bytes) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, body)
+    return buffer.getvalue()
+
+
+def test_zip_member_over_the_limit_is_refused(monkeypatch) -> None:
+    """A small download must not expand without bound (a ZIP bomb)."""
+    monkeypatch.setattr(dart, "_MAX_MEMBER_BYTES", 1024)
+    corpcode = _zip("CORPCODE.xml", b"0" * 4096)
+    document = _zip("20240101000001.xml", b"0" * 4096)
+    assert len(corpcode) < 1024
+    with pytest.raises(DartApiError, match="over the 1024-byte limit"):
+        dart._extract_corpcode_member(corpcode)
+    with pytest.raises(DartApiError, match="over the 1024-byte limit"):
+        dart._extract_document_member(document, "20240101000001")
+
+
+def test_zip_member_within_the_limit_is_read(monkeypatch) -> None:
+    monkeypatch.setattr(dart, "_MAX_MEMBER_BYTES", 1024)
+    assert dart._extract_corpcode_member(_zip("CORPCODE.xml", b"0" * 1024)) == b"0" * 1024
+    member, body, names = dart._extract_document_member(
+        _zip("20240101000001.xml", b"<a/>"), "20240101000001"
+    )
+    assert (member, body, names) == ("20240101000001.xml", b"<a/>", ("20240101000001.xml",))

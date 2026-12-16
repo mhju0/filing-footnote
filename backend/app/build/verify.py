@@ -1078,7 +1078,8 @@ def _declared_types(connection: sqlite3.Connection) -> list[tuple[str, str, str]
     return [
         (table, info[1], info[2])
         for table in tables
-        for info in connection.execute(f"PRAGMA table_info({table})")
+        # The table name is bound, not pasted into the statement.
+        for info in connection.execute("SELECT * FROM pragma_table_info(?)", (table,))
     ]
 
 

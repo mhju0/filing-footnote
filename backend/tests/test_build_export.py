@@ -1724,3 +1724,22 @@ def test_unreadable_decimal_never_reaches_sqlite(data, tmp_path, table):
     with pytest.raises(BuildError, match="reader precision"):
         write_bundle(bundle, tmp_path / "footnote.sqlite")
     assert _no_outputs(tmp_path)
+
+
+def test_table_names_are_bound_when_columns_are_read() -> None:
+    # A table name that is not a bare identifier must be read as a name, not as SQL.
+    from app.build.bundle import _tables_from_schema
+    from app.build.verify import _declared_types
+
+    schema = 'CREATE TABLE "odd name); --" (id INTEGER PRIMARY KEY, label TEXT NOT NULL);'
+    assert _tables_from_schema(schema) == {"odd name); --": (("id", "label"), ("id",))}
+    assert {**_tables_from_schema(SCHEMA), **TABLES}.keys() - TABLES.keys() == {"build_meta"}
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.executescript(schema)
+        assert _declared_types(connection) == [
+            ("odd name); --", "id", "INTEGER"),
+            ("odd name); --", "label", "TEXT"),
+        ]
+    finally:
+        connection.close()

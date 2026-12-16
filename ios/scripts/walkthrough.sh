@@ -14,6 +14,7 @@ out="$2"
 bundle_id="com.filingfootnote.footnote"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dd="$root/build/walkthrough-dd"
+source "$root/ios/scripts/clean-env.sh"
 
 [ -f "$root/ios/Footnote/Resources/footnote.sqlite" ] || {
   echo "no development bundle at ios/Footnote/Resources/footnote.sqlite" >&2; exit 1; }
@@ -21,6 +22,13 @@ dd="$root/build/walkthrough-dd"
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
+# The status bar override outlives the script, so it is cleared on every exit, and a
+# recording still running is stopped.
+restore() {
+  [ -z "${recorder:-}" ] || kill -INT "$recorder" 2>/dev/null || true
+  xcrun simctl status_bar "$udid" clear >/dev/null 2>&1 || true
+}
+trap restore EXIT
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
   --cellularBars 4 --wifiBars 3
 
@@ -38,6 +46,6 @@ TEST_RUNNER_FOOTNOTE_WALKTHROUGH=1 xcodebuild test-without-building \
   -only-testing:FootnoteUITests/WalkthroughUITests CODE_SIGNING_ALLOWED=NO -quiet || status=$?
 kill -INT "$recorder"
 wait "$recorder" || true
-xcrun simctl status_bar "$udid" clear
+recorder=""
 [ "$status" -eq 0 ] || { echo "walkthrough test failed ($status); the video is incomplete" >&2; exit "$status"; }
 echo "wrote $out"

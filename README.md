@@ -112,7 +112,7 @@ It has not falsely blocked a faithful line, and it misses many unfaithful ones. 
 
 ### The gate
 
-Requires Python 3.11. On macOS it also runs the FootnoteKit tests with Xcode's `swift test`; XcodeGen&nbsp;2.49.0&nbsp;is&nbsp;optional.
+Requires Python 3.11. On macOS it also runs the FootnoteKit tests with Xcode's `swift test`. The full gate needs XcodeGen&nbsp;2.49.0, and `scripts/check.sh --fast` runs without it and skips the project check.
 
 ```bash
 python3.11 -m venv .venv

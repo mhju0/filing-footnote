@@ -180,7 +180,9 @@ def _tables_from_schema(schema: str) -> dict[str, tuple[tuple[str, ...], tuple[s
         ]
         tables = {}
         for name in names:
-            info = connection.execute(f"PRAGMA table_info({name})").fetchall()
+            info = connection.execute(
+                "SELECT * FROM pragma_table_info(?)", (name,)
+            ).fetchall()
             columns = tuple(row[1] for row in info)
             key = tuple(row[1] for row in sorted((r for r in info if r[5]), key=lambda r: r[5]))
             tables[name] = (columns, key)

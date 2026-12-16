@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from workflow import Job, SCREENS, plan as broad_plan, tests
+from workflow import Job, ROUTES, SCREENS, plan as broad_plan, tests
 
 # Files containing shared views stay on the full path.
 EDIT = {
@@ -25,6 +25,25 @@ EDIT = {
     ),
     "CompanyCompare": ("company-compare picker", "testCompareWithAnotherCompany"),
 }
+
+
+def full_only(paths):
+    """Changed paths that only a full run covers.
+
+    A regression run keeps its fixed scope and does not widen for these.
+    """
+    found = []
+    for name in paths:
+        if name.startswith(("backend/", "docs/")) or name in ("README.md", "AGENTS.md"):
+            continue
+        path = Path(name)
+        if (
+            path.parent != Path("ios/Footnote/Screens")
+            or path.suffix != ".swift"
+            or path.stem not in ROUTES
+        ):
+            found.append(name)
+    return found
 
 
 def plan(level, paths):

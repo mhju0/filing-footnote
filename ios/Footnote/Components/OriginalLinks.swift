@@ -21,6 +21,8 @@ private struct InAppLinks: ViewModifier {
         content
             .environment(\.openURL, OpenURLAction { url in
                 guard url.scheme == "https" || url.scheme == "http" else { return .systemAction }
+                // Every web link in the app is a filing's original on DART or SEC EDGAR.
+                guard Links.allows(url) else { return .discarded }
                 page = WebPage(url: url)
                 return .handled
             })

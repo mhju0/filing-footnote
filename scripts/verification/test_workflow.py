@@ -1,3 +1,4 @@
+from pathlib import Path
 import unittest
 from workflow import SCREENS, AUDITS, remaining, fingerprint, tests
 from run import plan
@@ -76,18 +77,32 @@ class Workflow(unittest.TestCase):
             self.assertFalse(checkpoints(job, folder))
 
     def test_unexpected_skip(self):
-        from run import read_results
+        from run import EXPECTED_SKIPS, read_results
 
-        def result(case, device):
+        def result(case, device, reason):
             node = dict(
-                nodeType="Test Case", nodeIdentifier=case + "()", result="Skipped"
+                nodeType="Test Case",
+                nodeIdentifier=case + "()",
+                result="Skipped",
+                children=[dict(nodeType="Skip Message", name="Test skipped - " + reason)]
+                if reason
+                else [],
             )
             return list(read_results([node], device))[0][1]
 
         case = "CoreFlowUITests/testPortraitOpensWithCompanyList"
-        self.assertEqual(result(case, "phone"), "expected skip")
-        self.assertEqual(result(case, "pad"), "skipped")
-        self.assertEqual(result(AUDITS[0], "phone"), "skipped")
+        reason = "The split view is iPad only."
+        self.assertEqual(result(case, "phone", reason), "expected skip")
+        self.assertEqual(result(case, "pad", reason), "skipped")
+        self.assertEqual(result(case, "phone", "The fixture is missing."), "skipped")
+        self.assertEqual(result(case, "phone", ""), "skipped")
+        self.assertEqual(result(AUDITS[0], "phone", reason), "skipped")
+        sources = "".join(
+            path.read_text() for path in Path("ios/FootnoteUITests").glob("*.swift")
+        )
+        for name, (_, expected) in EXPECTED_SKIPS.items():
+            self.assertIn(name, tests())
+            self.assertIn(expected, sources)
 
     def test_schedule(self):
         from nightly import config
@@ -173,9 +188,9 @@ class Workflow(unittest.TestCase):
         from nightly import candidate
 
         for calls, expected in [
-            (["feature"], None),
-            (["main", " M edit"], None),
-            (["main", "", "abc"], "abc"),
+            (["feature\n"], None),
+            (["main\n", " M edit\n"], None),
+            (["main\n", "", "abc\n"], "abc"),
         ]:
             with patch("nightly.sp.check_output", side_effect=calls):
                 self.assertEqual(candidate(), expected)
@@ -211,3 +226,304 @@ class Workflow(unittest.TestCase):
                 manual_findings(folder.parent),
                 [{"log": "phone/123/run.log", "line": 2, "issue": "about en AX #9"}],
             )
+
+    NAMES = {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": False,
+        "OPENAI_API_KEY": False,
+        "Groq_ApiKey": False,
+        "DART_KEY": False,
+        "db_password": False,
+        "AWS_SECRET_ACCESS_KEY": False,
+        "GH_PAT": False,
+        "PATH": True,
+        "HEAVY_HELD": True,
+        "KEYCHAIN_PATH": True,
+        "PATTERN": True,
+    }
+
+    def test_credentials_are_scrubbed(self):
+        from cleanenv import scrub
+
+        env = dict.fromkeys(self.NAMES, "value")
+        removed = scrub(env)
+        self.assertEqual(set(env), {n for n, kept in self.NAMES.items() if kept})
+        self.assertEqual(set(removed), {n for n, kept in self.NAMES.items() if not kept})
+
+    def test_runner_drops_credentials_before_child_processes(self):
+        import contextlib
+        import io
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import run
+
+        seen = {}
+
+        def record(command, **options):
+            seen.update(os.environ)
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(
+                os.environ,
+                {"HEAVY_HELD": "xcode", "GITHUB_PERSONAL_ACCESS_TOKEN": "value"},
+            ),
+            patch("run.ROOT", Path(tmp)),
+            patch("run.sp.run", side_effect=record),
+            patch("sys.argv", ["run.py", "quick"]),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            run.main()
+        self.assertEqual(seen["HEAVY_HELD"], "xcode")
+        self.assertNotIn("GITHUB_PERSONAL_ACCESS_TOKEN", seen)
+
+    def test_shell_scripts_drop_credentials_before_xcodebuild(self):
+        import re
+        import subprocess
+        from pathlib import Path
+
+        listed = subprocess.run(
+            ["bash", "-c", "source ios/scripts/clean-env.sh; compgen -e"],
+            env=dict.fromkeys(self.NAMES, "value") | {"PATH": "/usr/bin:/bin"},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
+        for name, kept in self.NAMES.items():
+            self.assertEqual(name in listed, kept, name)
+        for script in Path("ios/scripts").glob("*.sh"):
+            lines = script.read_text().splitlines()
+            if any(re.match(r"(\w+=\S+ )*xcodebuild ", line) for line in lines):
+                sourced = 'source "$root/ios/scripts/clean-env.sh"' in lines
+                self.assertTrue(sourced, script.name)
+
+    def test_evidence_key_covers_the_workflow_itself(self):
+        import contextlib
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from run import source
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            subprocess.run(["git", "init", "-q"], check=True)
+            tracked = [
+                "ios/App.swift",
+                "contracts/vocabulary.json",
+                "scripts/verification/run.py",
+                "scripts/verification/evidence.py",
+                "scripts/verification/workflow.py",
+                "scripts/check.sh",
+            ]
+            for name in [*tracked, "backend/app.py"]:
+                Path(name).parent.mkdir(parents=True, exist_ok=True)
+                Path(name).write_text("original")
+            original = source()
+            Path("backend/app.py").write_text("changed")
+            self.assertEqual(source(), original)
+            for name in tracked:
+                Path(name).write_text("changed")
+                self.assertNotEqual(source(), original, name)
+                Path(name).write_text("original")
+            self.assertEqual(source(), original)
+
+    def test_nightly_says_why_it_did_not_run(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        import nightly
+
+        with patch(
+            "nightly.sp.check_output",
+            side_effect=["feature\n", " M scripts/check.sh\n?? notes.md\n"],
+        ):
+            self.assertEqual(
+                nightly.reasons(),
+                [
+                    "the branch is feature",
+                    "2 changed or untracked: scripts/check.sh, notes.md",
+                ],
+            )
+        with (
+            patch("nightly.candidate", return_value=None),
+            patch("nightly.reasons", return_value=["the branch is feature"]),
+            patch("nightly.sp.run") as run,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            nightly.nightly()
+        self.assertEqual(
+            stopped.exception.code, "Not verified tonight: the branch is feature"
+        )
+        self.assertEqual(run.call_args.args[0][0], "osascript")
+        self.assertEqual(run.call_args.args[0][-1], stopped.exception.code)
+
+    def test_nightly_reports_a_failed_run(self):
+        import contextlib
+        import io
+        import subprocess
+        from unittest.mock import patch
+        import nightly
+
+        failed = subprocess.CompletedProcess([], 2)
+        with (
+            patch("nightly.candidate", return_value="abc"),
+            patch("nightly.shutil.disk_usage") as disk,
+            patch("nightly.sp.run", return_value=failed) as run,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            disk.return_value.free = 13 * 1024**3
+            nightly.nightly()
+        self.assertIn("Verification failed (exit 2)", stopped.exception.code)
+        self.assertEqual(run.call_args.args[0][0], "osascript")
+
+    def test_regression_names_paths_it_does_not_cover(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        import run
+        from scope import full_only
+
+        paths = [
+            "backend/app/ingest.py",
+            "docs/verification.md",
+            "ios/Footnote/Screens/WelcomeView.swift",
+            "ios/Footnote/Components/Theme.swift",
+            "ios/FootnoteKit/Sources/FootnoteKit/BundleStore.swift",
+            "contracts/financial-vocabulary.json",
+        ]
+        self.assertEqual(full_only(paths), paths[3:])
+        self.assertEqual(plan("regression", paths[:3]), plan("regression", paths))
+        printed = io.StringIO()
+        with (
+            patch("run.changes", return_value=paths),
+            patch("sys.argv", ["run.py", "regression"]),
+            patch.dict("os.environ", {"HEAVY_HELD": ""}),
+            contextlib.redirect_stdout(printed),
+            self.assertRaises(SystemExit),
+        ):
+            run.main()
+        self.assertIn("3 changed paths are outside the screen map", printed.getvalue())
+        for name in paths[3:]:
+            self.assertIn(name, printed.getvalue())
+        self.assertNotIn("WelcomeView", printed.getvalue())
+
+    def test_base_must_be_a_commit(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from run import changes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            written = Path(tmp) / "diff.txt"
+            for value in ["--output=" + str(written), "no-such-branch", "HEAD:Makefile"]:
+                with (
+                    patch.dict("os.environ", {"VERIFY_BASE": value}),
+                    self.assertRaises(SystemExit) as stopped,
+                ):
+                    changes()
+                self.assertIn("is not a commit", stopped.exception.code)
+            self.assertFalse(written.exists())
+
+    def test_base_diff_lists_the_changed_paths(self):
+        import contextlib
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from run import changes
+
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            subprocess.run(["git", "init", "-q"], check=True)
+            Path("kept.txt").write_text("one")
+            Path("edited.txt").write_text("one")
+            subprocess.run([*git, "add", "kept.txt", "edited.txt"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "first"], check=True)
+            Path("edited.txt").write_text("two")
+            Path("new.txt").write_text("one")
+            with patch.dict("os.environ", {"VERIFY_BASE": "HEAD"}):
+                self.assertEqual(changes(), ["edited.txt", "new.txt"])
+
+    def test_full_gate_fails_without_xcodegen(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "scripts").mkdir()
+            shutil.copy("scripts/check.sh", Path(tmp) / "scripts/check.sh")
+            gate = subprocess.run(
+                ["/bin/bash", str(Path(tmp) / "scripts/check.sh")],
+                env={"PATH": "/usr/bin:/bin"},
+                capture_output=True,
+                text=True,
+            )
+        self.assertNotEqual(gate.returncode, 0)
+        self.assertEqual(gate.stdout.splitlines()[-1], "GATE: FAIL")
+        self.assertIn("XcodeGen 2.49.0 is required", gate.stderr)
+        self.assertNotIn("== lint", gate.stdout)
+
+    def test_nightly_stops_when_the_installed_launcher_is_stale(self):
+        import contextlib
+        import io
+        import tempfile
+        from unittest.mock import patch
+        import nightly
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp) / "launcher.py"
+            stale.write_text("# an older copy\n")
+            with (
+                patch("nightly.candidate", return_value="abc"),
+                patch("nightly.__file__", str(stale)),
+                patch("nightly.sp.run") as run,
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                nightly.nightly()
+        self.assertIn("installed launcher differs", stopped.exception.code)
+        self.assertEqual(
+            [call.args[0][0] for call in run.call_args_list], ["osascript"]
+        )
+
+    def test_simulator_scripts_restore_the_status_bar_on_failure(self):
+        import shutil
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("walkthrough.sh", "screenshots.sh", "clean-env.sh"):
+                (root / "ios/scripts").mkdir(parents=True, exist_ok=True)
+                shutil.copy("ios/scripts/" + name, root / "ios/scripts" / name)
+            (root / "ios/Footnote/Resources").mkdir(parents=True)
+            (root / "ios/Footnote/Resources/footnote.sqlite").touch()
+            tools = root / "tools"
+            tools.mkdir()
+            # simctl succeeds and is logged; xcodebuild fails after the override.
+            (tools / "xcrun").write_text('#!/bin/bash\necho "$*" >> "$CALLS"\n')
+            (tools / "xcodebuild").write_text("#!/bin/bash\nexit 70\n")
+            for tool in tools.iterdir():
+                tool.chmod(0o755)
+            for command in (
+                ["ios/scripts/walkthrough.sh", "UDID", str(root / "out.mp4")],
+                ["ios/scripts/screenshots.sh", "UDID", "missing.app", str(root / "shots")],
+            ):
+                calls = root / "calls.log"
+                calls.write_text("")
+                done = subprocess.run(
+                    ["/bin/bash", *command],
+                    cwd=root,
+                    env={"PATH": f"{tools}:/usr/bin:/bin", "CALLS": str(calls)},
+                    capture_output=True,
+                    text=True,
+                )
+                logged = calls.read_text().splitlines()
+                self.assertNotEqual(done.returncode, 0, command[0])
+                self.assertTrue(
+                    any(c.startswith("simctl status_bar UDID override") for c in logged)
+                )
+                self.assertEqual(logged[-1], "simctl status_bar UDID clear", command[0])

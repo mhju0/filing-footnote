@@ -119,10 +119,9 @@ struct GlossaryTests {
     }
 }
 
-/// 2026-11-26 review, issue 2: 새 공시 marks event filings only, and Companies shows each
-/// company's newest filing date and type instead of the tag.
-@Suite("Latest filing")
-struct LatestFilingTests {
+/// 2026-11-26 review, issue 2: 새 공시 marks event filings only.
+@Suite("New filing tag")
+struct NewFilingTagTests {
     @Test func newTagSkipsPeriodicReports() throws {
         let store = try Support.editedFixture("UPDATE build_meta SET data_as_of = '2026-11-17'")
         let quarterly = try #require(store.filing(id: "dart:20261116000111"))
@@ -133,38 +132,6 @@ struct LatestFilingTests {
         let earnings = try #require(store.filing(id: "sec:0000320193-26-000024"))
         #expect(Freshness.isNew(earnings, dataAsOf: Support.date("2026-11-08")))
         #expect(!Freshness.isNew(earnings, dataAsOf: Support.date("2026-11-09")))
-    }
-
-    @Test func newestFilingOrNotice() throws {
-        let store = try Support.editedFixture("SELECT 1")
-        let samsung = try #require(store.latestFiling(companyID: "dart:00126380"))
-        #expect(samsung.filedOn == Support.date("2026-11-16"))
-        #expect(samsung.kind == .filing(.quarterly, halfYear: false))
-        #expect(samsung.label(.ko) == "분기 보고서")
-        #expect(samsung.label(.en) == "Quarterly report")
-        let apple = try #require(store.latestFiling(companyID: "sec:0000320193"))
-        #expect(apple.filedOn == Support.date("2026-11-02"))
-        #expect(apple.kind == .filing(.earnings, halfYear: false))
-        #expect(store.latestFiling(companyID: "dart:missing") == nil)
-    }
-
-    @Test func aFilingWinsOverANoticeOnTheSameDay() throws {
-        let sameDay = try Support.editedFixture(
-            "UPDATE notices SET filed_on = '2026-11-16' WHERE id = 'dart:20261113801115'")
-        #expect(sameDay.latestFiling(companyID: "dart:00126380")?.kind == .filing(.quarterly, halfYear: false))
-        let later = try Support.editedFixture(
-            "UPDATE notices SET filed_on = '2026-11-17' WHERE id = 'dart:20261113801115'")
-        let notice = try #require(later.latestFiling(companyID: "dart:00126380"))
-        #expect(notice.kind == .notice(.irEvent))
-        #expect(notice.filedOn == Support.date("2026-11-17"))
-    }
-
-    @Test func aHalfYearReportIsNamedAsOne() throws {
-        let store = try Support.editedFixture(
-            "UPDATE filings SET form = '반기보고서' WHERE id = 'dart:20261116000111'")
-        let latest = try #require(store.latestFiling(companyID: "dart:00126380"))
-        #expect(latest.label(.ko) == "반기보고서")
-        #expect(latest.label(.en) == "Half-year report")
     }
 }
 

@@ -200,6 +200,21 @@ def test_financial_word_forms_are_blocked(text):
     assert find_number_violations([text])
 
 
+@pytest.mark.parametrize("text", [
+    "Revenue was five trillion won.", "Revenue was 5 trillion won.",
+    "The dividend was five hundred won per share.", "Sales were two billion yen.",
+    "Sales were three million euros.", "Sales were four million pounds.",
+    "Sales were six billion yuan.", "Sales were seven billion JPY.",
+    "Sales were CNY eight billion.", "Sales were 9 billion GBP.", "Sales were ¥5 billion.",
+])
+def test_amounts_in_other_currencies_are_blocked(text):
+    assert find_number_violations([text])
+
+
+def test_the_verb_won_is_not_a_currency_amount():
+    assert find_number_violations(["Of the two bidders, the second one won the contract."]) == []
+
+
 def test_company_membership_is_not_a_spelled_currency_amount():
     assert find_number_violations(["회사는 그룹의 일원입니다."]) == []
 
@@ -207,3 +222,20 @@ def test_company_membership_is_not_a_spelled_currency_amount():
 @pytest.mark.parametrize("text", ["Revenue was $ 5 billion.", "Margin was 20\u200b%."])
 def test_spacing_and_invisible_format_characters_do_not_hide_amounts(text):
     assert find_number_violations([text])
+
+
+def test_a_long_digit_run_without_a_currency_word_is_scanned_in_linear_time():
+    import time
+
+    def seconds(count: int) -> float:
+        started = time.perf_counter()
+        assert find_number_violations(["1 " * count]) == []
+        return time.perf_counter() - started
+
+    # Quadratic matching took about 0.29 s for 4,000 pairs and 16 times that for 16,000.
+    assert min(seconds(16_000) for _ in range(3)) < 0.5
+
+
+def test_korean_currency_runs_keep_their_exact_span():
+    found = find_number_violations(["매출 1 2 3원, 4 5 그리고 6조 원 7억원"])
+    assert [(v.token, v.span) for v in found] == [("1 2 3원", (3, 9)), ("7억원", (24, 27))]

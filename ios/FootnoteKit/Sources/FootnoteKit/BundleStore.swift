@@ -52,6 +52,11 @@ public struct BundleStore: Sendable {
     private var builtNewsFeed: NewsFeed?
     private let byCompany: [String: [Filing]]
     private let companyNotices: [String: [Notice]]
+    /// Rows grouped by filing at load, each group in its array's order. A page asks for one
+    /// filing's rows many times, and scanning every row each time grew with the bundle.
+    private let factsByFiling: [String: [FilingFact]]
+    private let summariesByFiling: [String: [FilingSummary]]
+    private let sourcesByFiling: [String: [SummarySource]]
     final class Indexes: Sendable {
         let receipts = Mutex<ReceiptIndex?>(nil)
         let directory = Mutex<DirectoryIndex?>(nil)
@@ -217,6 +222,9 @@ public struct BundleStore: Sendable {
         }
         byCompany = Dictionary(grouping: filings, by: \.companyID)
         companyNotices = Dictionary(grouping: notices, by: \.companyID)
+        factsByFiling = Dictionary(grouping: facts, by: \.filingID)
+        summariesByFiling = Dictionary(grouping: summaries, by: \.filingID)
+        sourcesByFiling = Dictionary(grouping: sources, by: \.filingID)
         builtNewsFeed = NewsFeed(store: self)
     }
 
@@ -237,24 +245,6 @@ public struct BundleStore: Sendable {
     public func company(id: String) -> Company? { companies.first { $0.id == id } }
 
     public func filing(id: String) -> Filing? { filings.first { $0.id == id } }
-
-    /// One group per market, in the order the first company of each market appears in
-    /// `sort_order`; companies keep `sort_order` inside a group. A nil market is its own group.
-    public func companiesByMarket() -> [MarketGroup] {
-        var groups: [MarketGroup] = []
-        for company in companies {
-            if let index = groups.firstIndex(where: { $0.market == company.market }) {
-                groups[index].companies.append(company)
-            } else {
-                groups.append(MarketGroup(market: company.market, companies: [company]))
-            }
-        }
-        return groups
-    }
-
-    public func companies(inMarket market: String?) -> [Company] {
-        companies.filter { $0.market == market }
-    }
 
     /// Newest first: `filed_on` descending, then `id` descending.
     public func filings(forCompany companyID: String) -> [Filing] {
@@ -284,12 +274,22 @@ public struct BundleStore: Sendable {
 
     /// In `position` order.
     public func facts(forFiling filingID: String) -> [FilingFact] {
-        facts.filter { $0.filingID == filingID }
+        factsByFiling[filingID] ?? []
+    }
+
+    /// Both languages of one filing's summaries, in `summaries` order.
+    func summaries(forFiling filingID: String) -> [FilingSummary] {
+        summariesByFiling[filingID] ?? []
+    }
+
+    /// Every source sentence of one filing, in `sources` order.
+    func sources(forFiling filingID: String) -> [SummarySource] {
+        sourcesByFiling[filingID] ?? []
     }
 
     /// In `SummarySection` order.
     public func summaries(forFiling filingID: String, language: Language) -> [FilingSummary] {
-        summaries.filter { $0.filingID == filingID && $0.language == language }
+        (summariesByFiling[filingID] ?? []).filter { $0.language == language }
     }
 
     /// The source sentences behind one summary line (one-based), in source order; empty when
@@ -297,17 +297,16 @@ public struct BundleStore: Sendable {
     public func sources(
         forFiling filingID: String, language: Language, section: SummarySection, line: Int
     ) -> [SummarySource] {
-        sources.filter {
-            $0.filingID == filingID && $0.language == language && $0.section == section
-                && $0.lineNumber == line
+        (sourcesByFiling[filingID] ?? []).filter {
+            $0.language == language && $0.section == section && $0.lineNumber == line
         }
     }
 
     public func summary(
         forFiling filingID: String, language: Language, section: SummarySection
     ) -> FilingSummary? {
-        summaries.first {
-            $0.filingID == filingID && $0.language == language && $0.section == section
+        (summariesByFiling[filingID] ?? []).first {
+            $0.language == language && $0.section == section
         }
     }
 
@@ -323,11 +322,6 @@ public struct BundleStore: Sendable {
         figures(forCompany: companyID, metric: metric).filter { $0.basis == basis }
     }
 
-    /// The fiscal years `figures(forCompany:metric:)` covers, newest first.
-    public func figureYears(forCompany companyID: String, metric: ReportedMetric) -> [Int] {
-        figures(forCompany: companyID, metric: metric).map(\.fiscalYear)
-    }
-
     public func glossary(language: Language) -> [GlossaryEntry] {
         glossary.filter { $0.language == language }
     }
@@ -335,11 +329,6 @@ public struct BundleStore: Sendable {
     public func glossaryEntry(termKey: String, language: Language) -> GlossaryEntry? {
         glossary.first { $0.termKey == termKey && $0.language == language }
     }
-}
-
-public struct MarketGroup: Sendable, Hashable {
-    public let market: String?
-    public internal(set) var companies: [Company]
 }
 
 // MARK: - SQLite

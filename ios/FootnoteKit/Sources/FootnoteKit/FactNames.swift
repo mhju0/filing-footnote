@@ -18,10 +18,6 @@ public enum FactNames {
         }
 
         public func text(_ language: Language) -> String { language == .ko ? ko : en }
-
-        public func periodText(_ language: Language) -> String? {
-            language == .ko ? periodKo : periodEn
-        }
     }
 
     /// In row order. An origin missing here is not listed on the page (purposes, methods and
