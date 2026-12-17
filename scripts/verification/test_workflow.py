@@ -267,7 +267,11 @@ class Workflow(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmp,
             patch.dict(
                 os.environ,
-                {"HEAVY_HELD": "xcode", "GITHUB_PERSONAL_ACCESS_TOKEN": "value"},
+                {
+                    "HEAVY_HELD": "xcode",
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "value",
+                    "VERIFY_CANDIDATE": "",
+                },
             ),
             patch("run.ROOT", Path(tmp)),
             patch("run.sp.run", side_effect=record),
