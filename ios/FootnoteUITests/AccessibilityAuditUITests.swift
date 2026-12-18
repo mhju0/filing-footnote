@@ -815,8 +815,13 @@ final class AccessibilityAuditUITests: XCTestCase {
         // On iOS 27.2 a swipe can leave the quarter comparison under the iPhone status bar.
         // In quarter-figure-en-dark-1 the number at y 16–37 is blurred behind the clock
         // and Wi-Fi indicator. Before the swipe its own glyphs are #E9EEF0 on #192024 (14.10:1).
-        if config == "quarter-figure en dark", pass == 1, UIDevice.current.userInterfaceIdiom == .phone,
-           issue.auditType == .contrast, let element, element.elementType == .staticText, element.label == "₩86.06",
+        // The Korean amount usually ends above the window (y -1) and is filtered as off-screen.
+        // In the full run of 2026-12-18 the swipe ended 14 points short and left it at y 12–33
+        // in quarter-figure-ko-dark-1, blurred behind the clock.
+        let statusBarAmounts = ["quarter-figure en dark": ["₩86.06"], "quarter-figure ko dark": ["86조", "617억원"]]
+        if pass == 1, UIDevice.current.userInterfaceIdiom == .phone,
+           issue.auditType == .contrast, let element, element.elementType == .staticText,
+           statusBarAmounts[config]?.contains(element.label) == true,
            bars.contains(where: { $0.minY > 0 && $0.maxY < window.midY && element.frame.maxY <= $0.minY }) {
             if logsEvidence { print("FILTERED|status-bar-quarter|" + where_) }
             return true
