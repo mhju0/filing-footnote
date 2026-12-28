@@ -119,6 +119,10 @@ schemes:
       targets:
         - FootnoteTests
       gatherCoverageData: false
+      # Opens the app with a page in both columns of the Mac window. If the test host stops
+      # at launch, look at its Back button first (D143, MacBackButtonTests).
+      commandLineArguments:
+        "-FootnoteOpen figure=dart:00126380|revenue|2025": true
     run:
       config: Debug
     archive:

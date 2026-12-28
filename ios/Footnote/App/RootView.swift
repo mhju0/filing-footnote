@@ -312,6 +312,7 @@ struct SplitShell: View {
                         RouteDestination(store: store, labels: labels, route: route)
                             .environment(\.filingSelection, choosing($filingID))
                             .environment(\.glossarySelection, choosing($glossaryKey))
+                            .windowBackButton(shows: detailPath.isEmpty)
                     }
             }
             #if os(iOS)
@@ -356,6 +357,7 @@ struct SplitShell: View {
                     RouteDestination(store: store, labels: labels, route: $0)
                         .environment(\.showsLanguageButton, false)
                         .environment(\.navigate, pushDetail)
+                        .windowBackButton()
                 }
             }
             .id(detailID)
@@ -476,5 +478,35 @@ struct SplitShell: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+    }
+}
+
+#if os(macOS)
+/// Dismisses its page. Shortening the path instead would leave the row that opened the page
+/// selected, and a second click on that row would do nothing.
+private struct WindowBackButton: View {
+    @Environment(\.language) private var language
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button(language("뒤로", "Back"), systemImage: "chevron.backward") { dismiss() }
+    }
+}
+#endif
+
+private extension View {
+    /// The Mac's columns share one toolbar, where a second system Back button stops the app, so
+    /// each page brings its own (D143). `shows` is false while a newer page has the button.
+    func windowBackButton(shows: @autoclosure () -> Bool = true) -> some View {
+        #if os(macOS)
+        navigationBarBackButtonHidden()
+            .toolbar {
+                if shows() {
+                    ToolbarItem(placement: .navigation) { WindowBackButton() }
+                }
+            }
+        #else
+        self
+        #endif
     }
 }
