@@ -7,6 +7,8 @@ The device jobs use a temporary iPhone 17 Pro followed by an iPad Pro 11-inch
 (M5). They build the simulator test binaries once and use the same build for
 both devices. The app uses its Debug data fallback and the audits use their
 own fixtures. These runs do not verify release data or physical devices.
+Both status bars are fixed at 9:41, and the iPad date at Sun Jan 9, so pictures from
+different days can be compared.
 
 | When | Command | Coverage |
 |---|---|---|

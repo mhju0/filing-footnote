@@ -272,6 +272,7 @@ private struct DirectoryMatchSections: View {
 
 struct DirectorySearchField: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focused: Bool
     let title: String
     let prompt: String
@@ -320,6 +321,9 @@ struct DirectorySearchField: View {
                         .accessibilityLabel(title)
                         .accessibilityHint(prompt)
                         .accessibilityIdentifier(identifier)
+                        // iOS keeps a growing field's height when the text gets smaller while
+                        // the page is open, so each text size gets a field of its own.
+                        .id(typeSize)
                 }
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)

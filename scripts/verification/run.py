@@ -2,6 +2,7 @@
 
 import argparse
 import contextlib
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -101,6 +102,14 @@ def save(path, data):
     tmp.replace(path)
 
 
+def status_time():
+    # An ISO date-time also fixes the date the iPad shows; simctl rejects one without
+    # milliseconds. It ignores the year and shows the weekday of 2000, so 2000 is the year
+    # given. The offset is this Mac's, which the simulator shares, so the status bar reads
+    # 9:41 in every time zone.
+    return datetime(2000, 1, 9, 9, 41).astimezone().isoformat(timespec="milliseconds")
+
+
 @contextlib.contextmanager
 def simulator(device):
     udid = output(
@@ -121,7 +130,7 @@ def simulator(device):
                 udid,
                 "override",
                 "--time",
-                "9:41",
+                status_time(),
                 "--batteryState",
                 "charged",
                 "--batteryLevel",

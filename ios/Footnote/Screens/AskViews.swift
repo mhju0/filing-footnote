@@ -37,10 +37,8 @@ struct AskSection: View {
                 SectionNote(text: AskCopy.sectionNote(language))
                     .padding(.horizontal, 16)
             }
-            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .buttonRow()
         } header: {
             SectionTitle(AskCopy.sectionTitle(language))
                 .accessibilityAddTraits(.isHeader)

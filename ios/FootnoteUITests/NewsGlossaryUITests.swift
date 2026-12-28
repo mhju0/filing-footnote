@@ -281,6 +281,26 @@ final class NewsGlossaryUITests: XCTestCase {
         }
     }
 
+    /// The empty field is one line again after the text size changed under the open page, which
+    /// the Dynamic Type audit does. A query longer than one line still makes it grow.
+    @MainActor func testGlossarySearchIsOneLineAgainAfterATextSizeChange() throws {
+        let app = try launch("glossary", language: "en", bundle: try glossaryFixture())
+        let search = app.descendants(matching: .any)["glossary-search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let oneLine = search.frame.height
+        try app.performAccessibilityAudit(for: .dynamicType) { _ in true }
+        // XCTest waits for the page to settle after a tap, but not after an audit.
+        let deadline = Date().addingTimeInterval(5)
+        while abs(search.frame.height - oneLine) > 1, Date() < deadline { usleep(250_000) }
+        XCTAssertEqual(search.frame.height, oneLine, accuracy: 1)
+
+        search.tap()
+        search.typeText("revenue from contracts with customers excluding every assessed tax")
+        XCTAssertGreaterThan(search.frame.height, oneLine * 1.5)
+        app.buttons["glossary-search-clear"].tap()
+        XCTAssertEqual(search.frame.height, oneLine, accuracy: 1)
+    }
+
     /// The figure screen's "용어 풀이 더 보기" opens the glossary at the metric's entry.
     @MainActor func testFigureLinkOpensItsEntry() throws {
         let app = try launch("figure=\(Self.samsung)|revenue|2025", bundle: try glossaryFixture())
