@@ -111,7 +111,7 @@ struct CompanyPageView: View {
                 }
             }
             if listedCount > 0 || !page.notices.isEmpty || !page.earlierNotices.isEmpty {
-                NavigationLink(value: Route.companyFilings(page.company.id)) {
+                PageLink(route: .companyFilings(page.company.id)) {
                     Text(words: language("\(listedCount)건 모두 보기", "All \(listedCount)"))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Theme.pine)

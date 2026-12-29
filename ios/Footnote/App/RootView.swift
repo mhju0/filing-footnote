@@ -539,8 +539,6 @@ struct SplitShell: View {
 }
 
 #if os(macOS)
-/// Dismisses its page. Shortening the path instead would leave the row that opened the page
-/// selected, and a second click on that row would do nothing.
 private struct WindowBackButton: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss

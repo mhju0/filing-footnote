@@ -201,8 +201,8 @@ struct FlowLayout: Layout {
     }
 }
 
-/// The trailing chevron of a row that opens a sheet or a selection (a `NavigationLink`
-/// draws its own on iPhone).
+/// The trailing chevron of a row that is a button, whether it opens a sheet, a selection or a
+/// page. On iPhone and iPad a `PageLink` has the system's.
 struct Chevron: View {
     var body: some View {
         Image(systemName: "chevron.right")

@@ -17,7 +17,7 @@ struct FindView: View {
     var body: some View {
         List {
             CompanyDirectory(store: store, query: $query, market: $market, open: open) { company in
-                NavigationLink(value: Route.company(company.id)) {
+                PageLink(route: .company(company.id)) {
                     CompanyRow(company: company)
                 }
                 .listRowBackground(Theme.surface)
@@ -496,7 +496,7 @@ private struct HelpSection: View {
     var body: some View {
         Section {
             if !store.glossary(language: language).isEmpty {
-                NavigationLink(value: Route.glossary(nil)) {
+                PageLink(route: .glossary(nil)) {
                     row("book", language("용어 사전", "Words explained"),
                         language("매출, 영업이익 같은 말을 쉽게 풀었어요", "Revenue, operating income and more, in plain words"))
                 }

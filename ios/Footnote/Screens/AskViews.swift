@@ -353,7 +353,7 @@ struct AnswerView: View {
         case .filing(let sentence, let filing):
             Section {
                 SentenceRows(lines: [wrapped(sentence.text(language))])
-                NavigationLink(value: Route.filing(filing.id)) {
+                PageLink(route: .filing(filing.id)) {
                     FilingRow(filing: filing, dataAsOf: answer.dataAsOf)
                 }
                 .listRowBackground(Theme.surface)
@@ -418,7 +418,7 @@ private struct SourceRow: View {
     let filing: Filing
 
     var body: some View {
-        NavigationLink(value: Route.filing(filing.id)) {
+        PageLink(route: .filing(filing.id)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(words: AskCopy.source(language) + Copy.dot + Titles.title(for: filing, language: language))
                     .font(.subheadline)

@@ -35,7 +35,7 @@ struct QuarterReportView: View {
                 SentenceRows(lines: [page.revenueSentence.text(language)])
                     .accessibilityIdentifier("quarter-sentence")
                 ForEach(page.rows) { row in
-                    NavigationLink(value: Route.quarterFigure(page.filing.id, row.metric)) {
+                    PageLink(route: .quarterFigure(page.filing.id, row.metric)) {
                         QuarterFigureRowView(row: row, currency: page.currency)
                     }
                     .listRowBackground(Theme.surface)
