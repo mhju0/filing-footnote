@@ -169,8 +169,10 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertFalse(identified("news-chips", in: app).exists)
     }
 
-    /// Kind chips carry the scope's counts, narrow the list, and 전체 restores it.
+    /// Kind chips carry the scope's counts, narrow the list, and 전체 restores it. Turning the
+    /// iPad keeps the kind.
     @MainActor func testFilingsChipsFilterByKindAndRestoreAll() throws {
+        AuditFixture.prepareDevice(for: self)
         let app = try launch("news", language: "en")
         let all = identified("news-chip-all", in: app)
         let payouts = identified("news-chip-holders", in: app)
@@ -189,6 +191,15 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(dividend.waitForExistence(timeout: 5))
         XCTAssertFalse(earnings.exists)
         XCTAssertTrue(payouts.isSelected)
+
+        if isPad {
+            addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
+            XCUIDevice.shared.orientation = .portrait
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(payouts.waitForExistence(timeout: 5))
+            XCTAssertTrue(payouts.isSelected)
+            XCTAssertFalse(earnings.exists)
+        }
 
         all.tap()
         XCTAssertTrue(earnings.waitForExistence(timeout: 5))

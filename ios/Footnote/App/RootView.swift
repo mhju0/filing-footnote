@@ -130,16 +130,18 @@ struct FilingDestination: View {
 
 #if os(iOS)
 /// The split view's style: in iPad portrait the sidebar and the content column lie over the
-/// detail (HIG), since all three do not fit side by side; elsewhere the system's default.
-private struct SplitStyle: ViewModifier {
+/// detail (HIG), since all three do not fit side by side; in landscape they stand beside it.
+///
+/// One style for both, so that a turn keeps the columns. An `if` between the two system styles
+/// built them again, without the search text and the chosen filter.
+/// `AnyView`, because the two bodies are the same view only at run time (D144).
+private struct TurningStyle: NavigationSplitViewStyle {
     let overlaysDetail: Bool
 
-    func body(content: Content) -> some View {
-        if overlaysDetail {
-            content.navigationSplitViewStyle(.prominentDetail)
-        } else {
-            content.navigationSplitViewStyle(.automatic)
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        overlaysDetail
+            ? AnyView(ProminentDetailNavigationSplitViewStyle().makeBody(configuration: configuration))
+            : AnyView(BalancedNavigationSplitViewStyle().makeBody(configuration: configuration))
     }
 }
 
@@ -429,7 +431,7 @@ struct SplitShell: View {
         }
         #endif
         #if os(iOS)
-        .modifier(SplitStyle(overlaysDetail: isPortrait))
+        .navigationSplitViewStyle(TurningStyle(overlaysDetail: isPortrait))
         // Turned to landscape, every column shows again; turned to portrait, the detail shows
         // with the list a tap away.
         .onChange(of: isPortrait) {
