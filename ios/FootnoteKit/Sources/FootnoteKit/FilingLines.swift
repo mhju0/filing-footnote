@@ -23,7 +23,7 @@ extension Titles {
     }
 }
 
-/// Search text compared the way the Companies field compares it: case, accents, width,
+/// Search text compared the way the 찾기 field compares it: case, accents, width,
 /// spaces, dots and hyphens ignored.
 public enum SearchText {
     public static func normalized(_ text: String) -> String {
@@ -124,7 +124,7 @@ public enum SearchText {
     }
 }
 
-/// What the Companies search finds besides companies: recent filings whose type or title
+/// What the 찾기 search finds besides companies: recent filings whose type or title
 /// matches (`배당` finds the dividend decisions), and glossary terms.
 public struct DirectoryMatches: Sendable {
     /// At most this many of each kind, so companies stay the first thing the field finds.

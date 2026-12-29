@@ -404,7 +404,7 @@ struct SplitShell: View {
                 .navigationDestination(for: Route.self) {
                     // A pushed screen in the detail column does not inherit the stack's
                     // environment on iPad, so it gets the same values again; without
-                    // `navigate`, Compare with last year on a pushed figure did nothing.
+                    // `navigate`, a button on a pushed page did nothing.
                     RouteDestination(store: store, labels: labels, route: $0)
                         .environment(\.showsLanguageButton, false)
                         .environment(\.navigate, pushDetail)

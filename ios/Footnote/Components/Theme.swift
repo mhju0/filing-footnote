@@ -259,8 +259,9 @@ struct LanguageButton: View {
 }
 
 extension EnvironmentValues {
-    /// False in the split view's sidebar and detail columns, so the window shows one
-    /// language button (in the content column), not three.
+    /// Whether a screen puts the language button in its own toolbar. False in the iPad's detail
+    /// column, so the window shows one button, and in every column on the Mac, where the
+    /// window's toolbar holds it (`SplitShell`).
     @Entry var showsLanguageButton = true
 }
 

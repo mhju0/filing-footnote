@@ -2,7 +2,7 @@ import FootnoteKit
 import SwiftUI
 
 /// The split view's detail selection for an answer: `ask:<intent>` beside filing ids, for
-/// the company the sidebar shows.
+/// the company the content column shows.
 enum AskSelection {
     private static let prefix = "ask:"
 
@@ -41,9 +41,7 @@ struct AskSection: View {
 
     var body: some View {
         Section {
-            // The note is part of the row, not the section footer: a plain list (the iPad's
-            // content column) pins a footer to the bottom edge, over the questions at large
-            // text sizes.
+            // The note is part of the row, not the section footer, so it stays with the questions.
             VStack(alignment: .leading, spacing: 12) {
                 if let router {
                     TypedQuestionField(router: router, noteInset: noteInset, open: open)

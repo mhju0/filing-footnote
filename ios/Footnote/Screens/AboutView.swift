@@ -2,7 +2,7 @@ import FootnoteKit
 import SwiftUI
 
 /// 앱 정보 / About (D130, UX-05, UX-14, UX-19): how a summary is made, the data and its
-/// build, what the app does not do, the refusal reasons, and the guide again.
+/// build, what the app does not do, the refusal reasons, and the welcome again.
 struct AboutView: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
@@ -189,8 +189,8 @@ private struct ProcessDiagram: View {
     }
 }
 
-/// Opens the About sheet from `AboutModel`; "show the guide again" there closes the sheet,
-/// then opens the guide.
+/// Opens the About sheet from `AboutModel`; "show the welcome again" there closes the sheet,
+/// then opens the welcome.
 struct AboutPresentation: ViewModifier {
     @Bindable var about: AboutModel
     let guide: GuideModel

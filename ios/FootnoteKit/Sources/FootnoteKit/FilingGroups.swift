@@ -1,6 +1,6 @@
 import Foundation
 
-/// The six filing-kind groups of the news filter chips (D137, simple5 `TYPES`). Every
+/// The six filing-kind groups of the filter chips in 공시 (D137, simple5 `TYPES`). Every
 /// `FilingCategory` belongs to exactly one group; an unknown category falls into `.other`.
 public enum FilingGroup: String, CaseIterable, Sendable, Hashable, Identifiable {
     case results, reports, holders, people, money, other
@@ -118,7 +118,7 @@ public struct CompanyFilings: Sendable, Hashable, Identifiable {
     public var id: String { companyID }
 }
 
-/// One day of the news list: its heading and the companies that filed, in order of first
+/// One day of the list in 공시: its heading and the companies that filed, in order of first
 /// appearance, so a company name never repeats within a day.
 public struct DaySection: Sendable, Hashable, Identifiable {
     public let heading: DayHeading

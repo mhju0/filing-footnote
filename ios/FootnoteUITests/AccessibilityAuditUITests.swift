@@ -1122,7 +1122,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             // where it is drawn; the pass's screenshot shows it in full. Only the first pass of
             // each screen checks text clipping, at every text size.
             if afterSwipe, element.elementType == .staticText { return "scrolled-text" }
-            // The Companies tab's system search field (`.searchable`, D98): its placeholder
+            // The system search field in 찾기 (`.searchable`, D98): its placeholder
             // `Company name or ticker` shows in full at Accessibility XL (D106 audit screenshot
             // companies-en-AX-0, the field grown to 97 points). Placement and truncation of a
             // system search bar's placeholder are the system's.

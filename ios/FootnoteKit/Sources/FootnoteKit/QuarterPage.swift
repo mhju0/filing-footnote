@@ -148,7 +148,7 @@ public struct QuarterPage: Sendable {
     public var currency: String { rows.first?.current.currency ?? company.currency }
 }
 
-/// The company page's quarterly row (board 14): the newest quarterly report with its revenue
+/// The quarterly row of a company's full list (board 14): the newest report with its revenue
 /// against the same quarter a year earlier.
 public struct QuarterReport: Sendable, Hashable {
     public let filing: Filing

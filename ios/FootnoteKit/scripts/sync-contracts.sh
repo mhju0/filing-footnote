@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copies the shared contracts FootnoteKit's tests read into the test resources.
-# ContractCopyTests fails when a copy differs from contracts/, so run this after editing one.
+# backend/tests/test_footnotekit_fixture.py fails when a copy differs from contracts/, so run
+# this after editing one.
 set -euo pipefail
 
 PACKAGE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

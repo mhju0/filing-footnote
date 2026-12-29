@@ -2,8 +2,8 @@ import FootnoteKit
 import SwiftUI
 
 /// The split view's detail selection for the summary card: `summary:year` and
-/// `summary:quarter` beside filing ids, for the company the sidebar shows. The card's rows
-/// cannot use the reports' own filing ids: the periodic reports below list the same ones.
+/// `summary:quarter` beside filing ids, for the company the content column shows. The card's
+/// rows cannot use the reports' own filing ids: the recent filings below can list the same ones.
 enum SummarySelection: String {
     case year
     case quarter

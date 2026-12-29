@@ -1,7 +1,7 @@
 import SQLite3
 import XCTest
 
-/// Roadmap I10: the 소식 feed and the 용어 glossary on the FootnoteKit fixture. The fixture's
+/// Roadmap I10: the 공시 list and the 용어 glossary on the FootnoteKit fixture. The fixture's
 /// glossary rows predate the `metric_` keys (D81), so the glossary tests open an edited copy
 /// with the D81 keys; the text in it is test data, never shipped wording.
 final class NewsGlossaryUITests: XCTestCase {

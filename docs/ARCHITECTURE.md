@@ -51,11 +51,11 @@ v0.5.2 portfolio architecture of Filing Digest is kept in
 - `build_meta`: `schema_version` (5), `data_as_of`, `source_revision`, `llm_model`,
   `prompt_version`, `content_sha256`, `allow_unapproved` (1 for a development build),
   `preview` (1 for a preview build, D90) and `aligner_version` (D101).
-- `companies`, `filings` (annual or event, with category and source link), `notices`
-  (listed as a count, never summarised), `filing_summaries` (only rows whose
+- `companies`, `filings` (annual, quarterly or event, with category and source link),
+  `notices` (listed as a count, never summarised), `filing_summaries` (only rows whose
   `review_state` is `approved` can be written), `summary_sources` (the verbatim source
   sentence behind each summary line, from the faithfulness report, D101), `filing_facts`,
-  `figures` and `glossary`.
+  `figures`, `quarter_figures` and `glossary`.
 - Every amount is `TEXT` in canonical decimal form; there is no `REAL` column. The
   fingerprint is a SHA-256 over a canonical dump of every table except `build_meta`
   ([build-bundle.md](build-bundle.md)).
@@ -71,22 +71,26 @@ Both sides read shared files in [`contracts/`](../contracts/):
 | `neutrality-lexicon.json` | The guard's word lists |
 | `faithfulness-lexicon.json` | Places, products, currencies and terms in both languages for the faithfulness check (D97) |
 | `glossary.json` | Glossary entries, each with an owner `approved` flag |
+| `company-questions.json` | The fixed questions and answer sentences. FootnoteKit holds the same text, and a backend test runs the neutrality guard over it (D99) |
+| `decimal-text.json` | Which decimal texts the exporter may write and FootnoteKit reads |
+| `family-glossary.json` | Korean company names for the exporter |
+| `typed-questions.json` | Labelled questions that measure the typed-question router (D108) |
 
-FootnoteKit's tests keep copies of three of these files; a backend test byte-compares the
-copies with the originals, and `BundleStore` refuses any `schema_version` but the current one
-and schema 4, which it opens without source sentences.
+FootnoteKit's tests keep copies of five of these files in `Tests/FootnoteKitTests/Contracts/`;
+a backend test byte-compares the copies with the originals, and `BundleStore` refuses any
+`schema_version` but the current one and schema 4, which it opens without source sentences.
 
 ## The app (`ios/`)
 
 | Part | Holds |
 |---|---|
-| `ios/FootnoteKit` | A Swift package with no UI and no third-party code. `BundleStore` opens the bundle read-only with the system SQLite and parses figures into `Decimal`. `Calculator` ports the backend calculator. `CompanyPage`, `FilingPage`, `AnnualPage`, `FigureCompare` and `NewsFeed` decide what each screen shows; `Formatting` and `Titles` produce the text. A test fails if a source file names `Double` or `Float` |
+| `ios/FootnoteKit` | A Swift package with no UI and no third-party code. `BundleStore` opens the bundle read-only with the system SQLite and parses figures into `Decimal`. `Calculator` ports the backend calculator. `CompanyPage`, `FilingPage`, `AnnualPage`, `QuarterPage`, `FigurePage`, `CompanyComparePage`, `FilingFeed` and `NewsFeed` decide what each screen shows; `Formatting` and `Titles` produce the text. A test fails if a source file names `Double` or `Float` |
 | `ios/Footnote` | The SwiftUI target for iPhone, iPad and native Mac: `App/` (launch, copy, release check), `Screens/`, `Components/`. Views lay out FootnoteKit models and hold little logic |
 | `ios/project.yml` | The XcodeGen spec. The generated `ios/Footnote.xcodeproj` is committed |
 
 Because the screen logic lives in FootnoteKit, `swift test` covers it on the Mac with no
-simulator. iPhone uses tabs (기업 · 소식 · 용어); iPad and Mac use a three-column split view
-(ADR 0008).
+simulator. iPhone uses tabs (내 회사 · 공시 · 찾기, ADR 0013); iPad and Mac use a three-column
+split view with the same three in its sidebar (ADR 0008).
 
 ## Release gates
 
@@ -123,10 +127,10 @@ owner has approved what it contains. The gates, in order:
 
 | Suite | Where | Runs in |
 |---|---|---|
-| Backend offline tests | `backend/tests/`, pytest | `scripts/check.sh`, and CI on pushes to `main` and on every PR |
+| Backend offline tests | `backend/tests/`, pytest | `scripts/check.sh`, and CI on every pull request that changes more than documentation |
 | PostgreSQL persistence tests | `backend/tests/run_postgres.py` | `make test-db` and CI |
-| FootnoteKit tests | `ios/FootnoteKit/Tests/`, Swift Testing, against a fixture bundle the real exporter writes | `scripts/check.sh` on macOS |
-| App unit tests | `ios/FootnoteTests/`, scheme `Footnote` | `xcodebuild`, iOS simulator and Mac; CI job on manual dispatch only |
+| FootnoteKit tests | `ios/FootnoteKit/Tests/`, Swift Testing, against a fixture bundle the real exporter writes | `scripts/check.sh` on macOS, and the App workflow |
+| App unit tests | `ios/FootnoteTests/`, scheme `Footnote` | `xcodebuild`, iOS simulator and Mac; the App workflow runs them on the Mac for a pull request that changes `ios/`, `contracts/` or the workflow (D116) |
 | UI tests | `ios/FootnoteUITests/`, scheme `FootnoteUITests` | `xcodebuild`, iOS simulator only |
 
 Counts and how they were taken are in [CASE_STUDY.md](CASE_STUDY.md#measured-results).

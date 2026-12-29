@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("About screen")
 struct AboutTests {
-    /// "Show the guide again" closes the sheet and asks for the guide once.
+    /// "Show the welcome again" closes the sheet and asks for the welcome once.
     @Test func showingTheGuideClosesTheSheetFirst() {
         let about = AboutModel(launch: nil)
         #expect(!about.isPresented)

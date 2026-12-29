@@ -1,7 +1,8 @@
 import Foundation
 
-/// 소식 / News: the event filings the company pages list, across every company, newest first
-/// and grouped by the day they were filed (D86). Shares the company page’s event selection, so a filing shows here
+/// The event filings the company pages list, across every company, newest first and grouped by
+/// the day they were filed (D86). Search and the split view's detail column read it; the 공시
+/// tab lists `FilingFeed`. Shares the company page’s event selection, so a filing shows here
 /// only when its company page lists it, and 새 공시 follows the same `Freshness` rule.
 public struct NewsFeed: Sendable {
     /// At most this many filings, so the feed stays a short read (DESIGN.md: each screen
