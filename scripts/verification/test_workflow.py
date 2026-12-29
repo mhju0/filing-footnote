@@ -104,6 +104,40 @@ class Workflow(unittest.TestCase):
             self.assertIn(name, tests())
             self.assertIn(expected, sources)
 
+    def test_status_bar_time_fixes_the_date_in_every_zone(self):
+        import os
+        import time
+        from unittest.mock import patch
+        from run import status_time
+
+        zones = {
+            "America/Los_Angeles": "-08:00",
+            "Asia/Seoul": "+09:00",
+            "UTC": "+00:00",
+        }
+        try:
+            for zone, offset in zones.items():
+                with patch.dict(os.environ, {"TZ": zone}):
+                    time.tzset()
+                    self.assertEqual(status_time(), "2000-01-09T09:41:00.000" + offset)
+        finally:
+            time.tzset()
+
+    def test_simulator_shows_the_fixed_time(self):
+        from unittest.mock import patch
+        import run
+
+        with (
+            patch.object(run, "output", return_value="UDID"),
+            patch.object(run.sp, "run") as calls,
+            run.simulator("pad"),
+        ):
+            pass
+        override = next(
+            call.args[0] for call in calls.call_args_list if "override" in call.args[0]
+        )
+        self.assertEqual(override[override.index("--time") + 1], run.status_time())
+
     def test_schedule(self):
         from nightly import config
 

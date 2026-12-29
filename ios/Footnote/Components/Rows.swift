@@ -84,7 +84,7 @@ struct SelectableRow<Label: View>: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier(identifier ?? value)
                 .id(value)
-                .tag(value)
+                .tag(RowTag(value: value))
             #else
             Button {
                 selection.wrappedValue = value
@@ -110,6 +110,15 @@ struct SelectableRow<Label: View>: View {
     }
 }
 
+#if os(macOS)
+/// What the Mac's lists select. A row with a plain text id, such as a company's name or a
+/// scroll target, counts as tagged with that text; with a type of its own, only a
+/// `SelectableRow` can be selected.
+private struct RowTag: Hashable {
+    let value: String
+}
+#endif
+
 /// A list whose tagged rows the Mac selects with the arrow keys; Return (or a double click)
 /// selects the focused row too. iPhone and iPad get a plain list: their rows are buttons.
 struct SelectionList<Content: View>: View {
@@ -119,11 +128,15 @@ struct SelectionList<Content: View>: View {
     var body: some View {
         #if os(macOS)
         if let selection {
-            List(selection: selection) { content }
-                .contextMenu(forSelectionType: String.self) { _ in
+            List(selection: Binding<RowTag?>(
+                get: { selection.wrappedValue.map(RowTag.init) },
+                // A click on empty space or on a link selects no row; the choice stays.
+                set: { if let row = $0 { selection.wrappedValue = row.value } }
+            )) { content }
+                .contextMenu(forSelectionType: RowTag.self) { _ in
                     EmptyView()
-                } primaryAction: { values in
-                    if let value = values.first { selection.wrappedValue = value }
+                } primaryAction: { rows in
+                    if let row = rows.first { selection.wrappedValue = row.value }
                 }
         } else {
             List { content }

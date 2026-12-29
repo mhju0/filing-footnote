@@ -116,7 +116,7 @@ struct FiledByBox: View {
         .accessibilityAddTraits(.isLink)
         .accessibilityIdentifier("filed-by")
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+        .listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
         .listRowSeparator(.hidden)
     }
 }

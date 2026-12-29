@@ -3016,3 +3016,25 @@ finding number is in brackets, and the alternative not taken follows the choice.
   public, because unused public API reads as supported.
 - The audit report is committed under `docs/audits/`. Not taken: leaving it untracked as
   first asked, because an untracked file makes every overnight run stop.
+
+## D143 — The Mac app brings its own Back button · 2026-12-28
+
+- On the Mac every page pushed in the split view hides the system's Back button and brings
+  one that dismisses the page. The window shows one Back button, and it closes the newest
+  page first. iPhone and iPad keep the system's button.
+- Reason: the middle and the right column share the window's toolbar. With a page pushed in
+  both, SwiftUI puts its Back button there twice, and AppKit stops the app ("NSToolbar
+  already contains an item with the identifier com.apple.SwiftUI.navigationStack.back").
+  Seen on macOS 27.2.1; other versions were not tried.
+- A page that renders nothing would keep the system's button. No link leads to one.
+- Not taken: hiding the system's button in one column only. With the right column's hidden,
+  two arrows stand side by side. With the middle column's always hidden, a page open only
+  there has no Back button; hidden only while the right column has a page, the app still
+  stops when a row opens one there.
+- Not taken: one button that shortens the path, because the row that opened the page stays
+  selected and does not open it again.
+- To see whether it is still needed, for example after an Xcode or minimum macOS change:
+  remove `windowBackButton`, start the app with a page in both columns (`-FootnoteOpen`, as
+  in the scheme's test action), then open pages on both sides by clicking rows. The app needs
+  its own button as long as it stops or shows two. `MacBackButtonTests` cannot tell: without
+  that button they always fail, because the system's buttons share one identifier.

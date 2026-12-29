@@ -18,7 +18,7 @@ final class AccessibilityLabelsUITests: XCTestCase {
         AuditFixture.prepareDevice(for: self)
         let bundle = try AuditFixture.glossaryBundle(for: self, includingRefusals: true)
         for screen in AccessibilityAuditUITests.selectedScreens() {
-            let app = screen.launch(language: language, bundle: bundle)
+            let app = screen.launch(language: language, bundle: try screen.bundle(bundle, for: self))
             defer { app.terminate() }
             guard screen.waitUntilReady(in: app) else {
                 XCTFail("\(screen.name) \(language): expected screen content did not appear")

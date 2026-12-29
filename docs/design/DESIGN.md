@@ -42,7 +42,8 @@ App icon: the bracketed F mark (`logos/`) in white on Pine, full bleed, no gradi
 Platforms: iPhone tab bar; iPad and Mac sidebar, content and detail columns
 ([ADR 0008](../adr/0008-native-multiplatform-app.md)). With nothing chosen, the detail
 column shows the newest event filing of the company or of 소식 / News, never a blank pane
-(D124).
+(D124). On the Mac each pushed page brings its own Back button; the window shows one, for the
+newest page (D143).
 
 ## Rules
 

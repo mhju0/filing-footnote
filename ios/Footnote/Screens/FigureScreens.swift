@@ -509,11 +509,13 @@ extension View {
     }
 
     /// A row of full-width buttons with no row background, and no separator under it
-    /// (2026-11-26 review, issue 14).
+    /// (2026-11-26 review, issue 14). 16 above and below keeps a full-width control clear of
+    /// the row's own rounded corners (iOS 26), which otherwise cut into the control's smaller
+    /// ones.
     func buttonRow() -> some View {
         self
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 16, trailing: 0))
             .listRowSeparator(.hidden)
     }
 

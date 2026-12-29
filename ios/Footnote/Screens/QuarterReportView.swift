@@ -169,7 +169,7 @@ struct QuarterFigureView: View {
                 context: Titles.name(of: page.company, language: language) + Copy.dot
                     + PageCopy.quarterLabel(row.current, language),
                 title: row.metric.name(language))
-            headline
+            Section { headline }
             if page.source.url != nil {
                 CopyFigureButton(citation: Copy.figureCitation(
                     row.current, company: page.company, filing: page.filing, language), fillsRow: true)

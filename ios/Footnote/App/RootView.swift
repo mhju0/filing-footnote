@@ -218,6 +218,9 @@ struct SplitShell: View {
     /// The screens pushed in the content column: a company page, the glossary.
     @State private var contentPath: [Route]
     @State private var filingID: String?
+    /// 공시 under a company page: the filing chosen there, and the one Back shows (ADR 0013).
+    /// They differ only while the list is without the chosen one.
+    @State private var covered: (chosen: String?, shown: String?)?
     /// The term chosen in the glossary list, shown in the detail column.
     @State private var glossaryKey: String?
     /// The screens pushed over the filing in the detail column: figure, compare, calculation.
@@ -280,6 +283,14 @@ struct SplitShell: View {
     private var openCompanyID: String? { Self.companyID(in: contentPath) }
     private var showsGlossary: Bool { Self.showsGlossary(contentPath) }
 
+    /// Pushes a page over the content column's list.
+    private var pushContent: NavigateAction {
+        NavigateAction {
+            if contentPath.isEmpty { covered = (filingID, filingID) }
+            contentPath.append($0)
+        }
+    }
+
     /// Pushes a screen over the filing in the detail column.
     private var pushDetail: NavigateAction {
         NavigateAction { detailPath.append($0) }
@@ -291,11 +302,13 @@ struct SplitShell: View {
     }
 
     /// A filing or term chosen in the content column. In portrait the columns over the
-    /// detail close, so the choice shows.
-    private func choosing(_ value: Binding<String?>) -> Binding<String?> {
+    /// detail close, so the choice shows. A choice on a pushed `page` counts only while the
+    /// page is open: a typed question can be answered after Back.
+    private func choosing(_ value: Binding<String?>, on page: Route? = nil) -> Binding<String?> {
         Binding {
             value.wrappedValue
         } set: {
+            if let page, !contentPath.contains(page) { return }
             value.wrappedValue = $0
             detailPath = []
             if isPortrait { columns = .detailOnly }
@@ -310,8 +323,10 @@ struct SplitShell: View {
                 content
                     .navigationDestination(for: Route.self) { route in
                         RouteDestination(store: store, labels: labels, route: route)
-                            .environment(\.filingSelection, choosing($filingID))
+                            .environment(\.filingSelection, choosing($filingID, on: route))
                             .environment(\.glossarySelection, choosing($glossaryKey))
+                            .environment(\.navigate, pushContent)
+                            .windowBackButton(shows: detailPath.isEmpty)
                     }
             }
             #if os(iOS)
@@ -323,8 +338,11 @@ struct SplitShell: View {
                 }
             }
             #endif
-            .environment(\.filingSelection, choosing($filingID))
+            // Under a company page the list keeps its own choice: adding the company there
+            // changes the list, and the detail must not follow it.
+            .environment(\.filingSelection, contentPath.isEmpty ? choosing($filingID) : .constant(covered?.chosen))
             .environment(\.glossarySelection, choosing($glossaryKey))
+            .environment(\.navigate, pushContent)
             // Wide enough for a company's large title on iPad ("Samsung Electronics").
             .navigationSplitViewColumnWidth(min: 360, ideal: 420)
         } detail: {
@@ -356,6 +374,7 @@ struct SplitShell: View {
                     RouteDestination(store: store, labels: labels, route: $0)
                         .environment(\.showsLanguageButton, false)
                         .environment(\.navigate, pushDetail)
+                        .windowBackButton()
                 }
             }
             .id(detailID)
@@ -368,6 +387,7 @@ struct SplitShell: View {
             let target = pendingPath ?? []
             pendingPath = nil
             contentPath = target
+            covered = nil
             if target.isEmpty {
                 filingID = Self.newestFiling(sidebar, path: [], store: store)
                 glossaryKey = nil
@@ -377,14 +397,16 @@ struct SplitShell: View {
             detailPath = []
         }
         // A company page or the glossary pushed or popped in the content column: the detail
-        // shows the company's newest filing, or the chosen term.
+        // shows the company's newest filing, or the chosen term. Back to 공시 shows the filing
+        // chosen there.
         .onChange(of: contentPath) { old, new in
             if let id = Self.companyID(in: new) {
                 if Self.companyID(in: old) != id || pendingFilingID != nil {
                     filingID = pendingFilingID ?? Self.newestFiling(sidebar, path: new, store: store)
                 }
             } else if Self.companyID(in: old) != nil {
-                filingID = Self.newestFiling(sidebar, path: new, store: store)
+                filingID = covered?.shown ?? Self.newestFiling(sidebar, path: new, store: store)
+                covered = nil
             }
             glossaryKey = Self.showsGlossary(new) ? pendingTermKey ?? glossaryKey : nil
             pendingFilingID = nil
@@ -454,7 +476,8 @@ struct SplitShell: View {
         case .mine:
             MyCompaniesView(store: store, openFind: { sidebar = .find })
         case .filings:
-            FilingsView(store: store, updateDetail: { filingID = $0 },
+            FilingsView(store: store,
+                     updateDetail: { if contentPath.isEmpty { filingID = $0 } else { covered?.shown = $0 } },
                      initialFilingID: LaunchRoute.current?.tab == .filings ? LaunchRoute.current?.filingID : nil)
         case .find:
             FindView(store: store, open: open)
@@ -476,5 +499,35 @@ struct SplitShell: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+    }
+}
+
+#if os(macOS)
+/// Dismisses its page. Shortening the path instead would leave the row that opened the page
+/// selected, and a second click on that row would do nothing.
+private struct WindowBackButton: View {
+    @Environment(\.language) private var language
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button(language("뒤로", "Back"), systemImage: "chevron.backward") { dismiss() }
+    }
+}
+#endif
+
+private extension View {
+    /// The Mac's columns share one toolbar, where a second system Back button stops the app, so
+    /// each page brings its own (D143). `shows` is false while a newer page has the button.
+    func windowBackButton(shows: @autoclosure () -> Bool = true) -> some View {
+        #if os(macOS)
+        navigationBarBackButtonHidden()
+            .toolbar {
+                if shows() {
+                    ToolbarItem(placement: .navigation) { WindowBackButton() }
+                }
+            }
+        #else
+        self
+        #endif
     }
 }

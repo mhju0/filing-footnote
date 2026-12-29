@@ -59,4 +59,14 @@ struct FilingFeedTests {
         #expect(all.shownCount == 95 && all.remaining == 0 && all.nextPage == 0)
         #expect(FilingFeed(filings: list, dataAsOf: asOf, group: nil, limit: 0).shownCount == 40)
     }
+
+    @Test func detailKeepsTheChosenFilingBelowTheRowsShown() {
+        let list = (1...45).map { filing("f\($0)", "a", "2026-11-18") }
+        let feed = FilingFeed(filings: list, dataAsOf: Support.date("2026-11-18"), group: nil)
+        #expect(feed.shownCount == 40)
+        #expect(feed.detail(chosen: "f45") == "f45")
+        #expect(feed.detail(chosen: "gone") == "f1")
+        #expect(feed.detail(chosen: nil) == "f1")
+        #expect(FilingFeed(filings: [], dataAsOf: feed.dataAsOf, group: nil).detail(chosen: "f45") == nil)
+    }
 }

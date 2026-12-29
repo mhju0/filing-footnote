@@ -38,6 +38,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         var showsWelcome = false
         var readyButton: String?
         var readyRow: String?
+        /// Extra SQL for this screen's own copy of the fixture.
+        var fixtureEdit: String?
+
+        /// The fixture copy the screen opens: the shared one, or its own.
+        @MainActor func bundle(_ shared: String, for test: XCTestCase) throws -> String {
+            guard let fixtureEdit else { return shared }
+            return try AuditFixture.glossaryBundle(for: test, includingRefusals: true, then: fixtureEdit)
+        }
 
         /// On the iPad a filing, an answer, a figure and the compare screens open in the detail
         /// column, right of the company page, and are scrolled there.
@@ -54,8 +62,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
 
         @MainActor func launch(language: String, size: String? = nil, bundle: String, dark: Bool = false) -> XCUIApplication {
+            // The typed-question field is off unless the screen's own arguments turn it on; the
+            // app reads the first value. Left to itself, the iPad shows the field only while the
+            // on-device model is ready, so the same page looked different from run to run.
             AuditFixture.launch(route, language: language, size: size, bundle: bundle,
-                                arguments: arguments, showsWelcome: showsWelcome, dark: dark)
+                                arguments: arguments + ["-FootnoteTypedQuestions", "off"],
+                                showsWelcome: showsWelcome, dark: dark)
         }
 
         @MainActor func waitUntilReady(in app: XCUIApplication) -> Bool {
@@ -97,8 +109,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         Screen(name: "figure", route: "figure=\(samsung)|revenue|2025", drag: 0.12),
         Screen(name: "picker", route: "picker=\(samsung)|revenue|2025"),
         Screen(name: "company-compare", route: "compare=\(samsung)|\(apple)|revenue|operating_margin|2025"),
-        Screen(name: "company-calculation", route: "companycalc=\(samsung)|\(apple)|revenue|operating_margin|2025",
-               swipes: 4),
+        // Only growth rates have a calculation, and Apple's needs its 2024 revenue, which the
+        // fixture leaves out so that `refusal-missing-period` has a gap to show.
+        Screen(name: "company-calculation", route: "companycalc=\(samsung)|\(apple)|revenue|growth_rate|2025",
+               swipes: 4, fixtureEdit: """
+               INSERT INTO figures VALUES ('\(apple)|revenue|2024-09-28|consolidated', '\(apple)',
+                 'sec:0000320193-25-000079', 'revenue', 2024, '2023-10-01', '2024-09-28',
+                 '391035000000', 'USD', 'USD', 'consolidated', 0,
+                 'RevenueFromContractWithCustomerExcludingAssessedTax');
+               """),
         Screen(name: "refusal-missing-period", route: "compare=\(samsung)|\(apple)|revenue|growth_rate|2025"),
         Screen(name: "refusal-ambiguous", route: "compare=\(samsung)|\(apple)|revenue|none|2025"),
         Screen(name: "refusal-currency", route: "compare=\(samsung)|\(apple)|revenue|absolute_amount|2025"),
@@ -277,7 +296,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             // timeout fails that screen and the other screens are still audited.
             for attempt in 1...2 {
                 do {
-                    try auditScreen(screen, config, language: language, size: size, bundle: bundle, attempt: attempt)
+                    try auditScreen(screen, config, language: language, size: size,
+                                    bundle: screen.bundle(bundle, for: self), attempt: attempt)
                     break
                 } catch let error as NSError where error.code == Self.auditTimedOut {
                     print("AUDIT-TIMEOUT|\(config): attempt \(attempt)")
@@ -390,6 +410,10 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
         AuditFixture.relaunchUntilAppearance(dark: dark, app) { screen.waitUntilReady(in: app) }
         AuditFixture.checkAppearance(dark: dark, config)
+        if screen.name == "company-calculation" {
+            XCTAssertTrue(app.descendants(matching: .any)["equation"].firstMatch.waitForExistence(timeout: 10),
+                          "\(config): no calculation on the page")
+        }
         let isAboutTop = screen.name == "about"
         let isAboutBottom = screen.name == "about-bottom"
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
@@ -1145,6 +1169,13 @@ final class AccessibilityAuditUITests: XCTestCase {
                element.label.unicodeScalars.allSatisfy({ (0x3131...0x314E).contains($0.value) || $0.properties.isAlphabetic }) {
                 return "index-header"
             }
+            // `−` and `÷` in a calculation. At Accessibility XL in the iPad's detail column each
+            // stands alone on a line, in a frame of 25 by 48 points. On the first screen every run
+            // so far failed `÷` in both languages and `−` in English, though both are Ink on
+            // Surface, 14.92:1 (company-calculation-en-AX-0 and -ko-AX-0, 2026-12-28). After a
+            // swipe `scrolled-text` takes them. The pixels decide: a pale sign still fails here.
+            if ["−", "÷"].contains(element.label), element.elementType == .staticText,
+               let ratio = drawnContrast(in: frame, window: window), ratio >= 4.5 { return "lone-sign" }
             // Short words the audit splits out of the company summary card's Muted lines
             // (D106) and fails on the iPad, with typed questions on or off: `금액` from
             // `정확한 금액 300조 8,709억 300만원` (default size, light and dark) and `출처 ·`
@@ -1304,7 +1335,9 @@ enum AuditFixture {
         "refusal_missing_period", "refusal_incompatible_currency", "refusal_incompatible_comparison",
     ]
 
-    static func glossaryBundle(for test: XCTestCase, includingRefusals: Bool = false) throws -> String {
+    static func glossaryBundle(
+        for test: XCTestCase, includingRefusals: Bool = false, then extra: String = ""
+    ) throws -> String {
         let refusals = includingRefusals ? try approvedRefusalsSQL() : ""
         return try edited(for: test, """
             UPDATE glossary SET term_key = 'metric_' || term_key;
@@ -1312,6 +1345,7 @@ enum AuditFixture {
               ('category_dividend', 'ko', '배당', '시험용 배당 설명이에요.', NULL),
               ('category_dividend', 'en', 'Dividend', 'A test entry about dividends.', NULL);
             \(refusals)
+            \(extra)
             """)
     }
 
