@@ -44,13 +44,20 @@ struct AppShell: View {
             // Measured above the split view, so its first frame already has the portrait style.
             GeometryReader { window in
                 if window.size.width > 0 && window.size.height > 0 {
-                    SplitShell(store: store, labels: labels, isPortrait: window.size.height > window.size.width)
+                    SplitShell(store: store, labels: labels,
+                               isPortrait: Self.isPortrait(size: window.size, safeArea: window.safeAreaInsets))
                 }
             }
         }
         #else
         SplitShell(store: store, labels: labels)
         #endif
+    }
+
+    /// SwiftUI's size leaves out the safe area, and an open keyboard is part of it: without the
+    /// insets a 13-inch iPad in portrait counted as wider than tall while someone typed.
+    static func isPortrait(size: CGSize, safeArea: EdgeInsets) -> Bool {
+        size.height + safeArea.top + safeArea.bottom > size.width + safeArea.leading + safeArea.trailing
     }
 }
 
