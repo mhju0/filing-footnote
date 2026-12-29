@@ -141,6 +141,8 @@ final class AskQuestionsUITests: XCTestCase {
     /// maps to, and one that fits none says so and leaves the questions. On iPad the
     /// answer opens in the detail column and its question is marked selected.
     @MainActor func testTypedQuestionOpensTheMatchingAnswer() throws {
+        // In portrait the answer covers the questions.
+        AuditFixture.prepareDevice(for: self)
         let app = try launch("company=\(Self.samsung)", language: "ko",
                              arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask"])
         let field = identified("typed-question", in: app)
