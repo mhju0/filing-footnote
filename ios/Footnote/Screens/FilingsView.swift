@@ -14,7 +14,8 @@ struct FilingsView: View {
     @State private var group: FilingGroup?
     @State private var limit = FilingFeed.pageSize
     let store: BundleStore
-    var updateDetail: ((String?) -> Void)?
+    /// Gives the right column the filing it shows now, and whether a company page there stays.
+    var updateDetail: ((_ filingID: String?, _ keepsCompanyPage: Bool) -> Void)?
     var initialFilingID: String?
 
     /// A readable line length on iPad and Mac.
@@ -96,10 +97,13 @@ struct FilingsView: View {
             .onChange(of: feed.group) { reset(proxy) }
             .onAppear {
                 if initialFilingID == nil || selection?.wrappedValue != initialFilingID {
-                    reconcileDetail(feed)
+                    reconcileDetail(feed, keepsCompanyPage: true)
                 }
             }
-            .onChange(of: feed.matches.map(\.id)) { reconcileDetail(feed) }
+            .onChange(of: Contents(filings: feed.matches.map(\.id), followed: followed)) { old, new in
+                guard old.filings != new.filings else { return }
+                reconcileDetail(feed, keepsCompanyPage: old.followed != new.followed)
+            }
         }
         .groupedScreen()
         .frame(maxWidth: Self.readableWidth)
@@ -115,9 +119,16 @@ struct FilingsView: View {
         proxy.scrollTo("news-top", anchor: .top)
     }
 
-    private func reconcileDetail(_ feed: FilingFeed) {
+    /// The filings the list holds, and the followed companies: they tell a change of the list
+    /// by adding or taking out a company from one by the reader's choice of scope or kind.
+    private struct Contents: Equatable {
+        let filings: [String]
+        let followed: Set<String>
+    }
+
+    private func reconcileDetail(_ feed: FilingFeed, keepsCompanyPage: Bool) {
         guard let selection else { return }
-        updateDetail?(feed.detail(chosen: selection.wrappedValue))
+        updateDetail?(feed.detail(chosen: selection.wrappedValue), keepsCompanyPage)
     }
 
     // MARK: Scope

@@ -9,6 +9,7 @@ final class AskQuestionsUITests: XCTestCase {
     private static let samsungQuarter = "dart:20261116000111"
     private static let samsungAnnual = "dart:20260310000123"
     private static let samsungOutlook = "dart:20261029800102"
+    private static let samsungDividend = "dart:20261029800101"
 
     @MainActor private func launch(_ route: String, language: String, arguments: [String] = []) throws
         -> XCUIApplication
@@ -171,6 +172,58 @@ final class AskQuestionsUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCTAssertTrue(identified("ask-revenue", in: app).isSelected)
         }
+    }
+
+    /// The model takes a moment. On the iPad its answer opens beside the page, also when the iPad
+    /// was turned meanwhile. Once the reader has opened something else, it opens nowhere.
+    @MainActor func testASlowAnswerOpensOnlyBesideItsPage() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        AuditFixture.prepareDevice(portrait: isPad, for: self)
+        let app = try launch("news", language: "en", arguments: ["-FootnoteTypedQuestions", "stub"])
+        let samsung = identified("news-company-\(Self.samsung)", in: app)
+        XCTAssertTrue(samsung.waitForExistence(timeout: 10))
+        samsung.tap()
+        let page = identified("company-page", in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        let answer = identified("answer-page", in: app)
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        if isPad {
+            ask("slow revenue", in: app)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(answer.waitForExistence(timeout: 15))
+            XCTAssertTrue(back.isHittable, "the answer closed the page it was asked on")
+
+            let dividend = identified(Self.samsungDividend, in: app)
+            let filing = identified("filing-page", in: app)
+            app.reveal(dividend, column: page, up: false)
+            dividend.tap()
+            XCTAssertTrue(filing.waitForExistence(timeout: 5))
+            // The same filing again: a choice, although every column still shows the same page.
+            let asked = ask(" slow outlook", in: app)
+            app.reveal(dividend, column: page, up: false)
+            dividend.tap()
+            XCTAssertLessThan(Date().timeIntervalSince(asked), 12, "the answer came before the tap")
+            XCTAssertFalse(answer.waitForExistence(timeout: 12), "an answer replaced the filing being read")
+            XCTAssertTrue(filing.exists)
+        }
+        let asked = ask(" slow outlook", in: app)
+        back.tap()
+        identified("news-company-\(Self.apple)", in: app).tap()
+        XCTAssertLessThan(Date().timeIntervalSince(asked), 12, "the answer came before the tap")
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertFalse(answer.waitForExistence(timeout: 12), "an answer about Samsung opened on Apple's page")
+    }
+
+    /// Asks a question and returns when: the stand-in answers a slow one twelve seconds later.
+    @discardableResult
+    @MainActor private func ask(_ text: String, in app: XCUIApplication) -> Date {
+        let field = identified("typed-question", in: app)
+        reveal(field, in: app, column: identified("company-page", in: app))
+        field.tap()
+        let asked = Date()
+        field.typeText(text + "\n")
+        XCTAssertEqual(identified("typed-submit", in: app).label, "Finding the question")
+        return asked
     }
 
     /// Without the stand-in, a simulator or device whose model is off shows no field.

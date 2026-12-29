@@ -76,6 +76,7 @@ struct AskSection: View {
 private struct TypedQuestionField: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openPages) private var openPages
     let router: any QuestionRouter
     let open: (QuestionIntent) -> Void
     @State private var text = QuestionRouting.launchQuestion ?? ""
@@ -173,15 +174,18 @@ private struct TypedQuestionField: View {
         isRouting = true
         showsNone = false
         let question = text
+        let pages = openPages()
         Task {
             let route = await TypedQuestion.route(question, with: router)
             isRouting = false
+            // The reader may have gone back or opened something else meanwhile.
+            let stayed = openPages() == pages
             switch route {
             case .intent(let intent):
-                open(intent)
+                if stayed { open(intent) }
             case .none:
                 showsNone = true
-                AccessibilityNotification.Announcement(AskCopy.typedNone(language)).post()
+                if stayed { AccessibilityNotification.Announcement(AskCopy.typedNone(language)).post() }
             }
         }
     }

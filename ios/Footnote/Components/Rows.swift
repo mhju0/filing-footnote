@@ -38,7 +38,8 @@ struct NavigateAction {
 }
 
 extension EnvironmentValues {
-    @Entry var navigate = NavigateAction { _ in }
+    /// A tap that reaches the default is a button that does nothing.
+    @Entry var navigate = NavigateAction { assertionFailure("no navigate action for \($0)") }
 }
 
 extension EnvironmentValues {

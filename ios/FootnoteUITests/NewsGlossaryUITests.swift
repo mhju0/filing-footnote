@@ -10,14 +10,15 @@ final class NewsGlossaryUITests: XCTestCase {
     private static let samsungQuarter = "dart:20261116000111"
 
     @MainActor private func launch(
-        _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil
+        _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil,
+        arguments: [String] = []
     ) throws -> XCUIApplication {
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["FOOTNOTE_READER_TEST_SUITE"] = readingSuite ?? "footnote-reader-tests-" + UUID().uuidString
         app.launchArguments = ["-FootnoteBundle", bundle ?? fixture, "-FootnoteOpen", route, "-language", language,
-                               "-FootnoteSkipGuideAndTips"]
+                               "-FootnoteSkipGuideAndTips"] + arguments
         app.launch()
         return app
     }
@@ -88,7 +89,8 @@ final class NewsGlossaryUITests: XCTestCase {
     }
 
     /// A company's name in 공시 opens its page. Back shows the list again, on the iPad beside the
-    /// filing that was open (ADR 0013), also after the company was added and taken out again.
+    /// figure that was open over its report (ADR 0013), also after the company was added and
+    /// taken out again.
     @MainActor func testCompanyNameInFilingsOpensItsPageAndBackReturns() throws {
         AuditFixture.prepareDevice(for: self)
         let app = try launch("news", language: "en")
@@ -96,10 +98,13 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         // Left alone, the detail shows an event filing, so a report there was chosen.
         let report = identified(Self.samsungQuarter, in: app)
-        let reportPage = identified("quarter-page", in: app)
+        let figure = identified("quarter-figure-page", in: app)
         if isPad {
             report.tap()
-            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+            let revenue = identified("quarter-revenue", in: app)
+            XCTAssertTrue(revenue.waitForExistence(timeout: 5))
+            revenue.tap()
+            XCTAssertTrue(figure.waitForExistence(timeout: 5))
         }
         name.tap()
         let follow = identified("company-follow", in: app)
@@ -114,9 +119,39 @@ final class NewsGlossaryUITests: XCTestCase {
         goBackToFilings(in: app)
         XCTAssertTrue(name.isHittable)
         if isPad {
-            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+            XCTAssertTrue(figure.waitForExistence(timeout: 5))
             XCTAssertTrue(report.isSelected)
+            app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.tap()
+            XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
         }
+    }
+
+    /// A company page opened from a filing stays when its company is taken out there, though
+    /// 공시 then no longer lists the filing. On the iPad a kind chosen beside it moves the right
+    /// column on.
+    @MainActor func testTakingOutACompanyOpenedFromAFilingKeepsItsPage() throws {
+        AuditFixture.prepareDevice(for: self)
+        let app = try launch("news=\(Self.samsungQuarter)", language: "en",
+                             arguments: ["-followedCompanyIDs", "(\"\(Self.samsung)\",\"sec:0000320193\")"])
+        let filedBy = identified("filed-by", in: app)
+        XCTAssertTrue(filedBy.waitForExistence(timeout: 10))
+        filedBy.tap()
+        let follow = identified("company-follow", in: app)
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        XCTAssertEqual(follow.value as? String, "Added")
+        follow.tap()
+        XCTAssertEqual(follow.value as? String, "Not added")
+        XCTAssertFalse(identified("company-page", in: app).waitForNonExistence(timeout: 2))
+        app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.tap()
+        XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        guard isPad else { return }
+
+        filedBy.tap()
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        identified("news-chip-reports", in: app).tap()
+        XCTAssertTrue(identified("company-page", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(filedBy.waitForExistence(timeout: 5))
+        XCTAssertTrue(filedBy.label.contains("Apple"), filedBy.label)
     }
 
     /// Adding the open company narrows 공시 under its page to that company. The iPad keeps what
@@ -181,6 +216,7 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(all.waitForExistence(timeout: 10))
         XCTAssertEqual(all.label, "All 19")
         XCTAssertGreaterThanOrEqual(all.frame.height, 44)
+        XCTAssertEqual(all.frame.minX, identified("news-scope", in: app).frame.minX, accuracy: 1)
         XCTAssertGreaterThanOrEqual(payouts.frame.height, 44)
         // A dividend, two buybacks and a shareholder-value filing, all Samsung's.
         XCTAssertEqual(payouts.label, "Payouts 4")
