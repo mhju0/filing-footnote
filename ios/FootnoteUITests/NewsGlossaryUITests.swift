@@ -7,6 +7,7 @@ import XCTest
 final class NewsGlossaryUITests: XCTestCase {
     private static let samsung = "dart:00126380"
     private static let dividend = "dart:20261029800101"
+    private static let samsungQuarter = "dart:20261116000111"
 
     @MainActor private func launch(
         _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil
@@ -84,6 +85,70 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(header.frame.height, 44)
         apple.tap()
         XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5))
+    }
+
+    /// A company's name in 공시 opens its page. Back shows the list again, on the iPad beside the
+    /// filing that was open (ADR 0013), also after the company was added and taken out again.
+    @MainActor func testCompanyNameInFilingsOpensItsPageAndBackReturns() throws {
+        AuditFixture.prepareDevice(for: self)
+        let app = try launch("news", language: "en")
+        let name = identified("news-company-sec:0000320193", in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        // Left alone, the detail shows an event filing, so a report there was chosen.
+        let report = identified(Self.samsungQuarter, in: app)
+        let reportPage = identified("quarter-page", in: app)
+        if isPad {
+            report.tap()
+            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+        }
+        name.tap()
+        let follow = identified("company-follow", in: app)
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        if isPad { XCTAssertTrue(identified("filing-page", in: app).waitForExistence(timeout: 5)) }
+        // While Apple is the only added company, the list is without the Samsung report.
+        follow.tap()
+        XCTAssertEqual(follow.value as? String, "Added")
+        follow.tap()
+        XCTAssertEqual(follow.value as? String, "Not added")
+
+        goBackToFilings(in: app)
+        XCTAssertTrue(name.isHittable)
+        if isPad {
+            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+            XCTAssertTrue(report.isSelected)
+        }
+    }
+
+    /// Adding the open company narrows 공시 under its page to that company. The iPad keeps what
+    /// is open beside the page, then shows the first filing of the narrowed list.
+    @MainActor func testAddingACompanyOpenedFromFilingsKeepsWhatIsOpen() throws {
+        AuditFixture.prepareDevice(for: self)
+        let app = try launch("news", language: "en")
+        let name = identified("news-company-\(Self.samsung)", in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        let apple = identified("sec:0000320193-26-000024", in: app)
+        XCTAssertTrue(apple.exists)
+        name.tap()
+        let follow = identified("company-follow", in: app)
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        let figure = identified("figure-page", in: app)
+        if isPad {
+            identified("summary-year", in: app).tap()
+            XCTAssertTrue(figure.waitForExistence(timeout: 5))
+        }
+        follow.tap()
+        XCTAssertEqual(follow.value as? String, "Added")
+        if isPad { XCTAssertFalse(figure.waitForNonExistence(timeout: 2)) }
+
+        goBackToFilings(in: app)
+        XCTAssertFalse(apple.exists, "the list shows only the added company")
+        if isPad { XCTAssertTrue(identified(Self.samsungQuarter, in: app).isSelected) }
+    }
+
+    @MainActor private func goBackToFilings(in app: XCUIApplication) {
+        app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.tap()
+        XCTAssertTrue(identified("company-page", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(identified("news-page", in: app).waitForExistence(timeout: 5))
     }
 
     /// 새 공시: the data date and the six days before it (the owner's rule).

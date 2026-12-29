@@ -96,10 +96,10 @@ struct FilingsView: View {
             .onChange(of: feed.group) { reset(proxy) }
             .onAppear {
                 if initialFilingID == nil || selection?.wrappedValue != initialFilingID {
-                    reconcileDetail(feed.matches.prefix(feed.shownCount).map(\.id))
+                    reconcileDetail(feed)
                 }
             }
-            .onChange(of: feed.matches.prefix(feed.shownCount).map(\.id)) { _, ids in reconcileDetail(ids) }
+            .onChange(of: feed.matches.map(\.id)) { reconcileDetail(feed) }
         }
         .groupedScreen()
         .frame(maxWidth: Self.readableWidth)
@@ -115,9 +115,9 @@ struct FilingsView: View {
         proxy.scrollTo("news-top", anchor: .top)
     }
 
-    private func reconcileDetail(_ visibleIDs: [String]) {
-        guard let selection, !visibleIDs.contains(selection.wrappedValue ?? "") else { return }
-        updateDetail?(visibleIDs.first)
+    private func reconcileDetail(_ feed: FilingFeed) {
+        guard let selection else { return }
+        updateDetail?(feed.detail(chosen: selection.wrappedValue))
     }
 
     // MARK: Scope

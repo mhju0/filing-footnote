@@ -32,6 +32,12 @@ public struct FilingFeed: Sendable {
     public var remaining: Int { matches.count - shownCount }
     public var isEmpty: Bool { matches.isEmpty }
 
+    /// The filing beside the list: the chosen one while the list has it, also below the rows
+    /// shown so far, and the first one otherwise.
+    public func detail(chosen id: String?) -> String? {
+        (matches.first { $0.id == id } ?? matches.first)?.id
+    }
+
     /// `filings` newest first. `limit` is the number of rows to show; it is at least one page.
     public init(filings: [Filing], dataAsOf: CivilDate, group: FilingGroup?, limit: Int = Self.pageSize) {
         self.dataAsOf = dataAsOf
