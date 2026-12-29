@@ -1169,6 +1169,13 @@ final class AccessibilityAuditUITests: XCTestCase {
                element.label.unicodeScalars.allSatisfy({ (0x3131...0x314E).contains($0.value) || $0.properties.isAlphabetic }) {
                 return "index-header"
             }
+            // `−` and `÷` in a calculation. At Accessibility XL in the iPad's detail column each
+            // stands alone on a line, in a frame of 25 by 48 points. On the first screen every run
+            // so far failed `÷` in both languages and `−` in English, though both are Ink on
+            // Surface, 14.92:1 (company-calculation-en-AX-0 and -ko-AX-0, 2026-12-28). After a
+            // swipe `scrolled-text` takes them. The pixels decide: a pale sign still fails here.
+            if ["−", "÷"].contains(element.label), element.elementType == .staticText,
+               let ratio = drawnContrast(in: frame, window: window), ratio >= 4.5 { return "lone-sign" }
             // Short words the audit splits out of the company summary card's Muted lines
             // (D106) and fails on the iPad, with typed questions on or off: `금액` from
             // `정확한 금액 300조 8,709억 300만원` (default size, light and dark) and `출처 ·`
