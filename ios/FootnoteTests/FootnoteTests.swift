@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import FootnoteKit
+import SwiftUI
 import Testing
 @testable import Footnote
 
@@ -489,6 +490,23 @@ struct LaunchRouteTests {
 
     @Test func unknownKindIsIgnored() {
         #expect(LaunchRoute(argument: "settings") == nil)
+    }
+}
+
+@MainActor
+@Suite("iPad window shape")
+struct WindowShapeTests {
+    /// With the keyboard open, on iOS 27.2: iPad Pro 13-inch and iPad (A16), each way up.
+    @Test(arguments: [
+        (CGSize(width: 1032, height: 1376), CGFloat(32), CGFloat(403)),
+        (CGSize(width: 820, height: 1180), CGFloat(32), CGFloat(337)),
+        (CGSize(width: 1376, height: 1032), CGFloat(32), CGFloat(403)),
+        (CGSize(width: 1180, height: 820), CGFloat(32), CGFloat(422)),
+    ])
+    func theKeyboardDoesNotTurnTheWindow(window: CGSize, top: CGFloat, keyboard: CGFloat) {
+        let size = CGSize(width: window.width, height: window.height - top - keyboard)
+        let safeArea = EdgeInsets(top: top, leading: 0, bottom: keyboard, trailing: 0)
+        #expect(AppShell.isPortrait(size: size, safeArea: safeArea) == (window.height > window.width))
     }
 }
 

@@ -107,8 +107,10 @@ final class AskQuestionsUITests: XCTestCase {
             .contains("The app has no outlook filing from this company."))
     }
 
-    /// A typed buy question still gets the no-advice answer, though its chip is gone.
+    /// A typed buy question still gets the no-advice answer, though its chip is gone. In portrait,
+    /// where the keyboard took the field away on the 13-inch iPad and the iPad (A16).
     @MainActor func testTypedBuyQuestionGetsTheNoAdviceAnswer() throws {
+        AuditFixture.prepareDevice(portrait: true, for: self)
         let app = try launch("company=\(Self.samsung)", language: "en",
                              arguments: ["-FootnoteTypedQuestions", "stub", "-FootnoteScroll", "ask"])
         let field = identified("typed-question", in: app)

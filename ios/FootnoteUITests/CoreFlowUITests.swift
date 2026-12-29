@@ -121,8 +121,10 @@ final class CoreFlowUITests: XCTestCase {
     }
 
     /// D124: a search that finds a term but no company shows the term, not the "no matching
-    /// companies" empty state above it.
+    /// companies" empty state above it. In portrait, where the keyboard took the field away on
+    /// the 13-inch iPad and the iPad (A16).
     @MainActor func testSearchWithoutCompanyMatchesShowsNoEmptyState() throws {
+        AuditFixture.prepareDevice(portrait: true, for: self)
         let app = AuditFixture.launch("find", language: "en", bundle: try AuditFixture.glossaryBundle(for: self))
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))

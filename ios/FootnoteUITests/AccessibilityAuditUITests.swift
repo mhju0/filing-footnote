@@ -1260,6 +1260,7 @@ enum AuditFixture {
         if dark { test.addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light } }
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = portrait ? .portrait : .landscapeLeft
+            if portrait { test.addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft } }
         }
     }
 
