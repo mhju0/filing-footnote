@@ -144,13 +144,14 @@ struct AboutView: View {
 
 /// The four steps as a vertical line of symbols, the step text beside each.
 private struct ProcessDiagram: View {
+    private static let spacing: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 36
     let steps: [AboutCopy.Step]
     @Environment(\.language) private var language
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: step.symbol)
                         .font(.body.weight(.semibold))
@@ -170,18 +171,20 @@ private struct ProcessDiagram: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
+                // Each step but the last draws the line down to the next symbol's centre; that
+                // symbol's filled circle covers its end.
+                .background(alignment: .topLeading) {
+                    if index < steps.count - 1 {
+                        GeometryReader { row in
+                            Rectangle()
+                                .fill(Theme.line)
+                                .frame(width: 2, height: row.size.height + Self.spacing)
+                                .offset(x: mark / 2 - 1, y: mark / 2)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
             }
-        }
-        // The line joins the first symbol's centre to the last one's; each symbol's filled
-        // circle covers it.
-        .background(alignment: .topLeading) {
-            GeometryReader { proxy in
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(width: 2, height: max(0, proxy.size.height - mark))
-                    .offset(x: mark / 2 - 1, y: mark / 2)
-            }
-            .accessibilityHidden(true)
         }
     }
 }

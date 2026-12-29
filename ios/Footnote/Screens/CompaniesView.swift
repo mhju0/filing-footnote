@@ -533,6 +533,7 @@ private struct OnSelection<Plain: ShapeStyle>: ShapeStyle {
 private struct HelpSection: View {
     @Environment(\.language) private var language
     @Environment(AboutModel.self) private var about: AboutModel?
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 20
     let store: BundleStore
 
     var body: some View {
@@ -567,7 +568,7 @@ private struct HelpSection: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .foregroundStyle(Theme.pine)
-                .frame(width: 28)
+                .frame(width: max(28, symbolWidth))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(words: title)
