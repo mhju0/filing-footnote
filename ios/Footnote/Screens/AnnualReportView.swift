@@ -50,6 +50,7 @@ struct AnnualReportView: View {
                         }
                         SectionNote(text: PageCopy.amountsShortened(language))
                     }
+                    .footerWithoutLine()
                 }
                 .id(PageScroll.numbers)
             }
@@ -62,7 +63,7 @@ struct AnnualReportView: View {
     @ViewBuilder private var summary: some View {
         if page.summaryInReview(language) {
             Section {
-                InReviewRow()
+                InReviewRow(hasNumbers: !page.rows.isEmpty)
             } header: {
                 SectionTitle(PageCopy.sentences(language))
             }

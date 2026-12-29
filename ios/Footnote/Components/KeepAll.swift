@@ -22,8 +22,12 @@ extension String {
     /// The string as VoiceOver should read it: each separator becomes a comma, so the dot
     /// is a pause, not the word "middle dot", and a no-break space is a plain space.
     var spokenSeparators: String {
-        replacingOccurrences(of: Titles.separator, with: ", ").replacingOccurrences(of: "\u{00A0}", with: " ")
+        replacingOccurrences(of: Titles.separator, with: ", ").withPlainSpaces
     }
+
+    /// Without no-break spaces. At the largest text sizes the words they hold together can be
+    /// wider than the line, and would then break inside a word.
+    var withPlainSpaces: String { replacingOccurrences(of: "\u{00A0}", with: " ") }
 }
 
 private extension Unicode.Scalar {

@@ -22,7 +22,22 @@ struct AskSection: View {
     @Environment(\.navigate) private var navigate
     @Environment(\.filingSelection) private var selection
     @Environment(\.questionRouter) private var router
+    @State private var headingWidth: CGFloat?
+    @State private var rowWidth: CGFloat?
     let companyID: String
+
+    /// Where the section's heading starts inside its card, for the notes in the row, which is
+    /// as wide as the card. A list has no API for it: it is 20 points on iOS 27.2 and mostly
+    /// 16 before. On the Mac both start at the same edge.
+    private var noteInset: CGFloat {
+        #if os(iOS)
+        guard let headingWidth, let rowWidth else { return 20 }
+        // Off the screen, the heading may keep its width from before a turn: hence the limits.
+        return min(max((rowWidth - headingWidth) / 2, 16), 20)
+        #else
+        return 0
+        #endif
+    }
 
     var body: some View {
         Section {
@@ -31,17 +46,20 @@ struct AskSection: View {
             // text sizes.
             VStack(alignment: .leading, spacing: 12) {
                 if let router {
-                    TypedQuestionField(router: router, open: open)
+                    TypedQuestionField(router: router, noteInset: noteInset, open: open)
                 }
                 questions
                 SectionNote(text: AskCopy.sectionNote(language))
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, noteInset)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             .buttonRow()
         } header: {
             SectionTitle(AskCopy.sectionTitle(language))
                 .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headingWidth = $0 }
         }
     }
 
@@ -78,6 +96,7 @@ private struct TypedQuestionField: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openPages) private var openPages
     let router: any QuestionRouter
+    let noteInset: CGFloat
     let open: (QuestionIntent) -> Void
     @State private var text = QuestionRouting.launchQuestion ?? ""
     @State private var isRouting = false
@@ -96,7 +115,7 @@ private struct TypedQuestionField: View {
                 field
                 submitButton
             }
-            // The field lines up with the question buttons; text lines up with the notes.
+            // The field lines up with the question buttons; text lines up with the heading.
             Group {
                 if showsNone {
                     Text(words: wrapped(AskCopy.typedNone(language)))
@@ -108,7 +127,7 @@ private struct TypedQuestionField: View {
                 SectionNote(text: wrapped(AskCopy.typedNote(language)))
                     .accessibilityIdentifier("typed-note")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, noteInset)
         }
         .task {
             // `-FootnoteAsk` (debug): submit the launch question once the page is open.
@@ -268,10 +287,8 @@ struct AnswerView: View {
                         SectionTitle(AskCopy.related(language))
                     }
                 }
-                Section {
-                    SectionNote(text: wrapped(AnswerSentence.howAnswered.text(language)))
-                        .headerRow()
-                        .listRowSeparator(.hidden)
+                Section {} footer: {
+                    SectionNote(text: wrapped(AnswerSentence.howAnswered.text(language))).footerWithoutLine()
                 }
                 PageEndMarker()
             }
@@ -395,7 +412,7 @@ private struct FiguresSection: View {
         } header: {
             SectionTitle(heading)
         } footer: {
-            SectionNote(text: wrapped(AskCopy.figuresNote(prior: figures.priorPeriod, language)))
+            SectionNote(text: wrapped(AskCopy.figuresNote(prior: figures.priorPeriod, language))).spacedFooter()
         }
     }
 

@@ -193,6 +193,7 @@ private struct DirectoryMatchSections: View {
                     SectionNote(text: language(
                         "\(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요. 회사 이름을 함께 넣으면 더 좁혀져요.",
                         "The latest \(matches.filings.count) of \(matches.filingCount). Add a company name to narrow it down."))
+                        .spacedFooter()
                 }
             }
         }

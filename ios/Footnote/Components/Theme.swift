@@ -29,6 +29,15 @@ enum Theme {
 
     /// The smallest tap target, in points.
     static let minTarget: CGFloat = 44
+
+    /// The corner of a card drawn by hand beside a list's own: iOS 26 rounds those to 26
+    /// points, earlier versions to 10. The Mac's lists have no cards.
+    static var cardCorner: CGFloat {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return 26 }
+        #endif
+        return 10
+    }
 }
 
 /// Brief, native motion where content changes (owner pick 2026-11-26, design direction 5 B):

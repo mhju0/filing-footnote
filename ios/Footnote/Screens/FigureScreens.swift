@@ -149,15 +149,16 @@ struct FigureView: View {
     }
 
     private var years: some View {
-        Section {
-            ForEach(page.years) { figure in
-                FactRow(
-                    label: PageCopy.fiscalYear(figure.fiscalYear, language),
-                    value: PageCopy.exact(figure, language),
-                    details: FiscalPeriod.isCalendarYear(figure) ? []
-                        : [Formatting.period(figure.periodStart, figure.periodEnd, language: language)],
-                    tag: figure.isRestated ? PageCopy.restatedTag(language) : nil)
-            }
+        let rows = page.years.map { figure in
+            FactRow(
+                label: PageCopy.fiscalYear(figure.fiscalYear, language),
+                value: PageCopy.exact(figure, language),
+                details: FiscalPeriod.isCalendarYear(figure) ? []
+                    : [Formatting.period(figure.periodStart, figure.periodEnd, language: language)],
+                tag: figure.isRestated ? PageCopy.restatedTag(language) : nil)
+        }
+        return Section {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in row.grouped(with: rows) }
         } header: {
             SectionTitle(PageCopy.earlierYears(language))
         } footer: {
@@ -167,6 +168,7 @@ struct FigureView: View {
                     SectionNote(text: PageCopy.source(source, language))
                 }
             }
+            .footerWithoutLine()
         }
     }
 
@@ -266,7 +268,7 @@ private struct GrowthCalculation: View {
             SectionTitle(PageCopy.inputs(language))
         } footer: {
             if let source = calculation.currentSource, calculation.priorSource == source {
-                SectionNote(text: PageCopy.bothFrom(source, language))
+                SectionNote(text: PageCopy.bothFrom(source, language)).spacedFooter()
             }
         }
         Section {

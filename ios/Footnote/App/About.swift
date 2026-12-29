@@ -61,7 +61,7 @@ enum AboutCopy {
         Step(
             symbol: "pencil.line",
             ko: ("모델이 초안을 써요",
-                 "언어 모델이 공시를 읽고 쉬운 말로 문장을 써요. 일부 공시는 정해진 문장에 공시 표의 값을 넣어 써요."),
+                 "언어 모델이 공시를 읽고 쉬운 말로 문장을 써요. 일부 공시는 정해진 문장에 공시\u{00A0}표의\u{00A0}값을 넣어 써요."),
             en: ("A model drafts",
                  "A language model reads the filing and drafts plain sentences. Some filings get a fixed sentence filled in from the filing's table.")),
         Step(

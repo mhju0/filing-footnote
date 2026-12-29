@@ -107,7 +107,7 @@ Details:
 - Event filing order: issuer, title, date and original-source actions (D133), then sentences and numbers. Results, dividend and buyback filings put the numbers above the sentences (D126). Form and receipt number expand in Filing details at the end.
 - Source sentence (D101, D129): the summary line itself opens its source sentence; a small
   Muted "출처 / Source" mark and a `chevron.down` that turns over sit at its trailing edge,
-  closed by default. With two or more sourced lines, the section header has one Pine
+  or under it at the accessibility sizes, closed by default. With two or more sourced lines, the section header has one Pine
   "출처 모두 보기 / Show all sources" control ("출처 모두 접기 / Hide all sources" once all
   are open). Open, a line shows the language and the filing's name
   ("한국어 원문 · 자기주식 취득 결정"), then the excerpt verbatim in the filing's

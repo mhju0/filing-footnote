@@ -43,7 +43,7 @@ struct FilingPageView: View {
                 Section {
                     FactRow(label: PageCopy.status(language), value: PageCopy.statusValue(status, language))
                 } footer: {
-                    SectionNote(text: PageCopy.statusNote(status, language))
+                    SectionNote(text: PageCopy.statusNote(status, language)).spacedFooter()
                 }
             }
             if page.outlookHasNoFigures {
@@ -64,18 +64,13 @@ struct FilingPageView: View {
         }
     }
 
-    /// The numbers the filing states, then the note on shortened amounts.
-    @ViewBuilder private var numbers: some View {
+    /// The numbers the filing states, with the note on shortened amounts under the last of them.
+    private var numbers: some View {
         ForEach(Array(page.blocks.enumerated()), id: \.offset) { index, block in
             FactBlockSection(
-                block: block, currency: page.company.currency, labels: labels, isFirst: index == 0)
+                block: block, currency: page.company.currency, labels: labels, isFirst: index == 0,
+                note: hasAmounts && index == page.blocks.count - 1 ? PageCopy.amountsShortened(language) : nil)
                 .id(index == 0 ? PageScroll.numbers : "block-\(index)")
-        }
-        if hasAmounts {
-            Section {
-                SectionNote(text: PageCopy.amountsShortened(language))
-                    .listRowBackground(Theme.surface)
-            }
         }
     }
 
@@ -100,7 +95,7 @@ struct FilingPageView: View {
         let sourced = page.sourcedSummaryLines(language)
         Section {
             if lines.isEmpty {
-                InReviewRow()
+                InReviewRow(hasNumbers: !page.blocks.isEmpty)
             } else {
                 SourcedSentenceRows(lines: sourced, filing: page.filing, expanded: $openSources)
             }
@@ -119,6 +114,7 @@ private struct FactBlockSection: View {
     let currency: String
     let labels: FactLabels
     let isFirst: Bool
+    let note: String?
 
     var body: some View {
         switch block {
@@ -128,7 +124,11 @@ private struct FactBlockSection: View {
             } header: {
                 header(PageCopy.comparisonHeading(block, language))
             } footer: {
-                SectionNote(text: PageCopy.comparisonNote(block, language))
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionNote(text: PageCopy.comparisonNote(block, language))
+                    if let note { SectionNote(text: note) }
+                }
+                .spacedFooter()
             }
         case .outlook(let block):
             Section {
@@ -136,14 +136,22 @@ private struct FactBlockSection: View {
             } header: {
                 header(PageCopy.outlookHeading(
                     year: block.year, salesTargets: block.items.allSatisfy(\.isSalesTarget), language))
+            } footer: {
+                noteFooter
             }
         case .rows(let rows):
             Section {
                 ForEach(rows, id: \.self) { row in factRow(row) }
             } header: {
                 if isFirst { SectionTitle(PageCopy.numbers(language)) }
+            } footer: {
+                noteFooter
             }
         }
+    }
+
+    @ViewBuilder private var noteFooter: some View {
+        if let note { SectionNote(text: note).spacedFooter() }
     }
 
     /// The section name above the first group, then the group's own heading.

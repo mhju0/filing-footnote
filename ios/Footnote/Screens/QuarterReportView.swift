@@ -45,7 +45,7 @@ struct QuarterReportView: View {
                 SectionTitle(PageCopy.quarterFigures(start: period.start, end: period.end, language))
                     .accessibilityIdentifier("quarter-figures-header")
             } footer: {
-                SectionNote(text: PageCopy.quarterNote(prior: page.priorPeriod, language))
+                SectionNote(text: PageCopy.quarterNote(prior: page.priorPeriod, language)).spacedFooter()
             }
             .id(PageScroll.numbers)
         }
@@ -185,6 +185,7 @@ struct QuarterFigureView: View {
                 } footer: {
                     if let basis = PageCopy.basisName(row.current.basis, language) {
                         SectionNote(text: basis + Copy.dot + PageCopy.unitName(row.current.unit, language))
+                            .spacedFooter()
                     }
                 }
             }
@@ -249,7 +250,9 @@ struct QuarterFigureView: View {
             case .result(let change):
                 if let prior = row.prior {
                     let rate = Formatting.percentChange(change.percentChange, language: language)
-                    PhraseLines(phrases: [rate, language("작년 같은 분기 대비", "vs. \(PageCopy.quarterLabel(prior, language))")])
+                    // Korean puts the comparison before the verb.
+                    PhraseLines(phrases: language == .ko ? ["작년 같은 분기보다", rate]
+                        : [rate, "vs. \(PageCopy.quarterLabel(prior, language))"])
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink)

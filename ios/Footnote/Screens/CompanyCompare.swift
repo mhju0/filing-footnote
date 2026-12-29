@@ -312,8 +312,14 @@ private struct RateRow: View {
 /// short reason, then at least one comparison that is possible instead.
 struct RefusalSections: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let explanation: RefusalExplanation
     let perform: (RefusalAction) -> Void
+
+    private var reason: String {
+        let reason = PageCopy.refusalReason(explanation, language)
+        return typeSize.isAccessibilitySize ? reason.withPlainSpaces : reason
+    }
 
     var body: some View {
         Section {
@@ -328,7 +334,7 @@ struct RefusalSections: View {
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(words: PageCopy.refusalReason(explanation, language))
+                Text(words: reason)
                     .font(.body)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)

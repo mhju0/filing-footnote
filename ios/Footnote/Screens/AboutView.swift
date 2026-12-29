@@ -31,7 +31,7 @@ struct AboutView: View {
                     } header: {
                         SectionTitle(AboutCopy.processHeading(language)).accessibilityAddTraits(.isHeader)
                     } footer: {
-                        SectionNote(text: AboutCopy.figuresNote(language))
+                        SectionNote(text: AboutCopy.figuresNote(language)).spacedFooter()
                     }
                     dataSection
                     Section {
@@ -119,7 +119,7 @@ struct AboutView: View {
         } header: {
             SectionTitle(AboutCopy.dataHeading(language)).accessibilityAddTraits(.isHeader)
         } footer: {
-            SectionNote(text: AboutCopy.buildNote(build, language))
+            SectionNote(text: AboutCopy.buildNote(build, language)).spacedFooter()
         }
     }
 
@@ -235,6 +235,7 @@ struct HowWrittenNote: View {
                 .accessibilityIdentifier("how-written-link")
             }
         }
+        .footerWithoutLine()
     }
 }
 
@@ -257,7 +258,7 @@ struct HeldTailText: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
-            Text(words: text)
+            Text(words: text.withPlainSpaces)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
