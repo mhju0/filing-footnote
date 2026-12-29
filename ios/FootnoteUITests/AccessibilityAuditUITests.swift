@@ -1249,6 +1249,24 @@ extension XCUIApplication {
             scroll(up: up, toward: element, column: column)
             tries += 1
         }
+        tries = 0
+        while isUnderTabBar(element) && tries < 3 {
+            // A swipe could carry the row on under the navigation bar.
+            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let end = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+            tries += 1
+        }
+    }
+
+    /// Whether the iPhone's floating tab bar covers the middle of `element`. XCTest counts a
+    /// row as hittable when only a strip of it shows above the bar, and its tap can then land
+    /// on a tab.
+    @MainActor private func isUnderTabBar(_ element: XCUIElement) -> Bool {
+        let bar = tabBars.firstMatch
+        // A sheet covers the bar, which stays in the element tree.
+        guard element.exists, bar.exists, bar.buttons.firstMatch.isHittable else { return false }
+        return element.frame.midY > bar.frame.minY
     }
 
     /// One swipe in the column that holds `element` (see `reveal`).
