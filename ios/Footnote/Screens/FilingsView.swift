@@ -13,6 +13,9 @@ struct FilingsView: View {
     @State private var chosenScope: FilingScope?
     @State private var group: FilingGroup?
     @State private var limit = FilingFeed.pageSize
+    /// The width of the list's rows, measured at the scope control: the list's side margin is
+    /// 20 points on a wide iPhone and 16 elsewhere.
+    @State private var rowWidth: CGFloat?
     let store: BundleStore
     /// Gives the right column the filing it shows now, and whether a company page there stays.
     var updateDetail: ((_ filingID: String?, _ keepsCompanyPage: Bool) -> Void)?
@@ -33,17 +36,29 @@ struct FilingsView: View {
         let feed = FilingFeed(filings: pool, dataAsOf: store.meta.dataAsOf, group: group, limit: limit)
         ScrollViewReader { proxy in
             SelectionList(selection: selection) {
-                scopePicker
-                if followedCount == 0 {
-                    SectionNote(text: language("아직 담은 회사가 없어서 모든 회사의 공시를 보여드려요.",
-                                               "You haven't added companies yet, so this shows every company."))
-                        .headerRow()
-                        .listRowSeparator(.hidden)
-                        .accessibilityIdentifier("news-no-follows")
+                Section {
+                    scopePicker
+                    if followedCount == 0 {
+                        SectionNote(text: language("아직 담은 회사가 없어서 모든 회사의 공시를 보여드려요.",
+                                                   "You haven't added companies yet, so this shows every company."))
+                            .headerRow()
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("news-no-follows")
+                    }
+                    #if os(macOS)
+                    if !feed.counts.groups.isEmpty { chips(feed.counts, selected: feed.group) }
+                    #endif
                 }
+                #if os(iOS)
+                .listSectionSpacing(feed.counts.groups.isEmpty ? .default : .custom(0))
+                #endif
+                #if os(iOS)
+                // A section of their own, so that the chips can scroll to the screen's edge.
                 if !feed.counts.groups.isEmpty {
-                    chips(feed.counts, selected: feed.group)
+                    Section { chips(feed.counts, selected: feed.group) }
+                        .edgeToEdge()
                 }
+                #endif
                 if feed.isEmpty {
                     Section {
                         ContentUnavailableView {
@@ -73,7 +88,7 @@ struct FilingsView: View {
                             }
                         }
                     } header: {
-                        SectionTitle(day.heading.text(language))
+                        DayTitle(text: day.heading.text(language))
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("news-day-\(day.id)")
                     }
@@ -134,17 +149,27 @@ struct FilingsView: View {
     // MARK: Scope
 
     private var scopePicker: some View {
-        Picker(language("어느 회사", "Which companies"), selection: Binding(
-            get: { scope }, set: { chosenScope = $0 })
-        ) {
+        let title = language("어느 회사", "Which companies")
+        let picker = Picker(title, selection: Binding(get: { scope }, set: { chosenScope = $0 })) {
             Text(words: language("담은 회사", "Added")).tag(FilingScope.followed)
-            Text(words: language("\(store.companies.count)곳 모두", "All \(store.companies.count)"))
+            Text(words: language("\(store.companies.count)곳 모두", "All \(store.companies.count) companies"))
                 .tag(FilingScope.all)
         }
         .pickerStyle(.segmented)
-        #if os(iOS)
-        .controlSize(.extraLarge)
-        #endif
+        return Group {
+            #if os(macOS)
+            // A width of its own: beside its label the control was wide or narrow by turns.
+            HStack {
+                Text(title).accessibilityHidden(true)
+                Spacer()
+                picker.labelsHidden().fixedSize()
+            }
+            #else
+            picker.controlSize(.extraLarge)
+                // `headerRow` sets it in by 4 points on either side.
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 + 8 }
+            #endif
+        }
         .frame(minHeight: Theme.minTarget)
         .headerRow()
         .listRowSeparator(.hidden)
@@ -153,6 +178,16 @@ struct FilingsView: View {
     }
 
     // MARK: Kind filter
+
+    /// The least side margin of the chips' row, which is as wide as the screen from iOS 26 on.
+    /// The chips draw over it. Without a margin a UI test can't scroll back to a chip that has
+    /// left the screen.
+    private var chipMargin: CGFloat {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return 16 }
+        #endif
+        return 0
+    }
 
     private func chips(_ counts: FilingGroupCounts, selected: FilingGroup?) -> some View {
         ScrollViewReader { scroller in
@@ -176,8 +211,11 @@ struct FilingsView: View {
             Motion.perform(reduceMotion: reduceMotion) { scroller.scrollTo(kind?.rawValue ?? "all", anchor: .center) }
         }
         }
+        // As wide as the list's other rows, so the first chip stands under the scope control.
+        .frame(maxWidth: rowWidth)
+        .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets())
+        .listRowInsets(EdgeInsets(top: 0, leading: chipMargin, bottom: 0, trailing: chipMargin))
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(language("공시 종류", "Kind of filing"))
@@ -211,6 +249,20 @@ struct FilingsView: View {
     }
 }
 
+/// A day's heading: `11월 16일 월요일 · 어제` on one line, or 어제 under the date where that is
+/// too long.
+private struct DayTitle: View {
+    let text: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            SectionTitle(text)
+            SectionTitle(text.replacingOccurrences(of: " · ", with: "\n"))
+        }
+        .accessibilityLabel(text)
+    }
+}
+
 /// The name that opens one company's group within a day, with how many filings follow it.
 private struct CompanyHeaderRow: View {
     @Environment(\.language) private var language
@@ -236,11 +288,32 @@ private struct CompanyHeaderRow: View {
         }
         .buttonStyle(.plain)
         .listRowBackground(Theme.surface)
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .compactRow()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(company.spokenName(language) + (count > 1 ? language(", \(count)건", ", \(count)") : ""))
         .accessibilityHint(language("회사 페이지를 열어요", "Opens the company page"))
         .accessibilityAddTraits(.isLink)
         .accessibilityIdentifier("news-company-\(company.id)")
+    }
+}
+
+private extension View {
+    #if os(iOS)
+    @ViewBuilder func edgeToEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            listSectionMargins(.horizontal, 0)
+        } else {
+            self
+        }
+    }
+    #endif
+
+    /// Less space above and below, with the sides of the filings under it.
+    @ViewBuilder func compactRow() -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            listRowInsets(.vertical, 6)
+        } else {
+            listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        }
     }
 }

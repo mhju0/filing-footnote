@@ -6,6 +6,7 @@ import SwiftUI
 struct PeerPicker: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let company: Company
     let pick: (Company) -> Void
@@ -40,6 +41,7 @@ struct PeerPicker: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.bottom, 12)
                 .background(Theme.background)
                 .accessibilityIdentifier("picker-cancel")
             }
@@ -66,15 +68,21 @@ struct PeerPicker: View {
     }
 
     private func row(_ peer: Company) -> some View {
-        Button { pick(peer) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // Stacked at the accessibility sizes, as in `CompanyRow`: beside the month the name had
+        // 106 points, and its origin tag broke in two.
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return Button { pick(peer) } label: {
+            layout {
                 CompanyName(company: peer)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if differs(peer), let month = peer.fiscalYearEndMonth {
                     Text(words: PageCopy.yearEnds(month, language))
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
-                        .fixedSize()
+                        .fixedSize(horizontal: !stacks, vertical: true)
                 }
             }
             .frame(minHeight: Theme.minTarget)

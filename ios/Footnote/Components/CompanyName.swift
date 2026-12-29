@@ -69,6 +69,9 @@ struct OriginTag: View {
         Text(words: company.origin(language))
             .font(.caption.weight(.semibold))
             .foregroundStyle(Theme.muted)
+            // `US · SEC` never breaks in two: where the row is too narrow, its text shrinks.
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.muted, lineWidth: 1))

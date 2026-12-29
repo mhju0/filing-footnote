@@ -69,6 +69,8 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(yesterday.isHittable)
         XCTAssertTrue(app.staticTexts["11월 2일 월요일"].exists)
         XCTAssertLessThan(yesterday.frame.minY, app.staticTexts["11월 2일 월요일"].frame.minY)
+        // The filings sit in cards. In a plain list the heading spans the page.
+        XCTAssertGreaterThan(yesterday.frame.minX, identified("news-page", in: app).frame.minX)
         // Nothing is followed yet: the list says it shows every company.
         XCTAssertTrue(identified("news-no-follows", in: app).exists)
         XCTAssertTrue(app.buttons["2곳 모두"].isSelected)
@@ -303,7 +305,7 @@ final class NewsGlossaryUITests: XCTestCase {
         let restored = try launch("news", language: "en", readingSuite: suite)
         XCTAssertTrue(identified("news-page", in: restored).waitForExistence(timeout: 10))
         XCTAssertFalse(apple.exists)
-        restored.buttons["All 2"].tap()
+        restored.buttons["All 2 companies"].tap()
         XCTAssertTrue(identified("sec:0000320193-26-000024", in: restored).waitForExistence(timeout: 5))
         XCTAssertEqual(identified("news-chip-all", in: restored).label, "All 19")
         restored.buttons["Added"].tap()
@@ -335,6 +337,7 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         entry.tap()
         XCTAssertTrue(identified("glossary-page", in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(identified("glossary-index", in: app).label, "Jump to letter")
         let margin = identified("glossary-metric_operating_margin", in: app)
         XCTAssertTrue(margin.exists)
         XCTAssertTrue(margin.label.hasPrefix("Operating margin"), margin.label)

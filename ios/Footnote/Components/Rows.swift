@@ -106,6 +106,7 @@ struct SelectableRow<Label: View>: View {
             // The selection tag goes last, so no wrapper can hide it from the list; the id
             // lets a list scroll to the row.
             label
+                .environment(\.isOnTint, isSelected)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .listRowBackground(isSelected ? Theme.tint : Theme.surface)
@@ -121,6 +122,7 @@ struct SelectableRow<Label: View>: View {
                     label.frame(maxWidth: .infinity, alignment: .leading)
                     Chevron()
                 }
+                .environment(\.isOnTint, isSelected)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

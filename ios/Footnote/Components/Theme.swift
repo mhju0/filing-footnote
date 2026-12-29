@@ -64,12 +64,18 @@ private struct NumberTransition: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// True inside a chosen row, which is filled with Tint: a tag there takes Surface.
+    @Entry var isOnTint = false
+}
+
 /// A small label in a filing row: its category, 정정됨 / Corrected, or 새 공시 / New. A
 /// category tag leads with its symbol (owner pick 2026-11-26, design direction 7 B), so the
 /// type never rests on colour alone; VoiceOver reads the text only.
 struct TagView: View {
     enum Kind { case category, corrected, new }
 
+    @Environment(\.isOnTint) private var isOnTint
     let text: String
     let kind: Kind
     var symbol: String?
@@ -106,8 +112,8 @@ struct TagView: View {
 
     private var background: Color {
         switch kind {
-        case .category: Theme.tint
-        case .corrected: Theme.line
+        case .category: isOnTint ? Theme.surface : Theme.tint
+        case .corrected: isOnTint ? Theme.surface : Theme.line
         case .new: Theme.saffron
         }
     }
@@ -278,6 +284,11 @@ extension View {
     /// The grouped-list look of DESIGN.md: Background behind, Surface rows.
     func groupedScreen() -> some View {
         self
+            #if os(iOS)
+            // The first list in the iPad's middle column is plain otherwise: square rows, and
+            // day headings that stay over them.
+            .listStyle(.insetGrouped)
+            #endif
             .scrollContentBackground(.hidden)
             .background(Theme.background)
     }
