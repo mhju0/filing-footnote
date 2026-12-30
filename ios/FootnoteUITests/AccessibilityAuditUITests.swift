@@ -419,10 +419,25 @@ final class AccessibilityAuditUITests: XCTestCase {
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
         let lastRefusal = "refusal_incompatible_comparison"
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
+        var auditedTexts: Set<String> = []
         let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
+
+        /// The texts in view on the About page. One that its edge cuts off is not the same as
+        /// one shown in full.
+        func aboutTextsInView() throws -> Set<String> {
+            let page = try app.descendants(matching: .any)["about-page"].firstMatch.snapshot()
+            var texts: Set<String> = [], nodes = page.children
+            while let node = nodes.popLast() {
+                nodes.append(contentsOf: node.children)
+                guard node.elementType == .staticText, node.frame.intersects(page.frame) else { continue }
+                texts.insert(page.frame.contains(node.frame) ? node.label : "cut off: " + node.label)
+            }
+            return texts
+        }
 
         func auditPass(_ pass: Int, pickerGrew: Bool = false) throws {
             waitForStillScreen(app)
+            if isAboutTop { auditedTexts.formUnion(try aboutTextsInView()) }
             unseenRefusals = unseenRefusals.filter { key in
                 let row = app.descendants(matching: .any)["about-\(key)"].firstMatch
                 // On the iPad sheet, `isHittable` on a row at the sheet's edge failed the test
@@ -455,7 +470,16 @@ final class AccessibilityAuditUITests: XCTestCase {
                 // Use a short drag for the welcome text, then check both picker rows.
                 dragUp(in: app.windows.firstMatch, by: 0.12)
             } else if isAboutTop {
-                dragUp(in: app.windows.firstMatch)
+                // The audit's text size and clipping checks move the list, at times far back up.
+                // On the iPhone, in Korean at the largest size, the same four positions came back
+                // in turn and the last reasons never showed (2026-12-29). Drag on until something
+                // comes into view that no pass has checked, or the page ends.
+                var before: Set<String>, now = try aboutTextsInView()
+                repeat {
+                    before = now
+                    dragUp(in: app.windows.firstMatch)
+                    now = try aboutTextsInView()
+                } while now != before && now.isSubset(of: auditedTexts)
             } else if let drag = screen.drag ?? (attempt > 1 ? 0.12 : nil) {
                 // A retry after a timeout scrolls in short drags, so it audits a different
                 // position: the iPad company page in dark timed out twice at the same swipe,
