@@ -48,7 +48,7 @@ public struct BundleStore: Sendable {
     public let quarterFigures: [QuarterFigure]
     /// By term key, then language.
     public let glossary: [GlossaryEntry]
-    /// The 소식 feed, built once when the bundle is opened.
+    /// The event filing feed, built once when the bundle is opened.
     private var builtNewsFeed: NewsFeed?
     private let byCompany: [String: [Filing]]
     private let companyNotices: [String: [Notice]]
@@ -228,7 +228,7 @@ public struct BundleStore: Sendable {
         builtNewsFeed = NewsFeed(store: self)
     }
 
-    /// 소식 / News for this bundle (D86).
+    /// The event filing feed for this bundle (D86).
     public var newsFeed: NewsFeed { builtNewsFeed ?? NewsFeed(store: self) }
 
     /// Throws for a development bundle, which may hold summaries the owner has not approved,

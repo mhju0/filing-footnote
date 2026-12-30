@@ -108,7 +108,7 @@ struct CompareCopyTests {
         #expect(PageCopy.refusalReason(currency, .ko) == "삼성전자는 원, 애플은 달러로 보고해요.")
         #expect(PageCopy.refusalReason(currency, .en) == "Samsung Electronics reports in won and Apple in dollars.")
         let missing = try #require(all.first { $0.refusal.reason == .missingPeriod && $0.context != .lastYear })
-        #expect(PageCopy.refusalReason(missing, .ko) == "애플의 2024 회계연도 매출 숫자가 공시에 없어요.")
+        #expect(PageCopy.refusalReason(missing, .ko) == "애플의 2024\u{00A0}회계연도 매출 숫자가 공시에\u{00A0}없어요.")
         #expect(PageCopy.refusalReason(missing, .en) == "The filings on file have no FY2024 revenue for Apple.")
         let baseline = try #require(all.first { $0.refusal.detail == .nonpositiveBaseline })
         #expect(PageCopy.refusalReason(baseline, .ko) == "삼성전자의 2024 회계연도 주당순이익은 \u{2212}2,131원이에요.")

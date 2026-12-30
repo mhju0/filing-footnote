@@ -25,7 +25,7 @@ struct AnnualReportView: View {
             if let year = page.fiscalYear, !page.rows.isEmpty {
                 Section {
                     ForEach(page.rows) { row in
-                        NavigationLink(value: Route.figure(page.company.id, row.metric.rawValue, year)) {
+                        PageLink(route: .figure(page.company.id, row.metric.rawValue, year)) {
                             AnnualFigureRowView(row: row, fiscalYear: year)
                         }
                         .listRowBackground(Theme.surface)
@@ -50,6 +50,7 @@ struct AnnualReportView: View {
                         }
                         SectionNote(text: PageCopy.amountsShortened(language))
                     }
+                    .footerWithoutLine()
                 }
                 .id(PageScroll.numbers)
             }
@@ -62,7 +63,7 @@ struct AnnualReportView: View {
     @ViewBuilder private var summary: some View {
         if page.summaryInReview(language) {
             Section {
-                InReviewRow()
+                InReviewRow(hasNumbers: !page.rows.isEmpty)
             } header: {
                 SectionTitle(PageCopy.sentences(language))
             }

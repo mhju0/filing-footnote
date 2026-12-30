@@ -286,7 +286,8 @@ struct CopyTests {
     @Test func pageCopyHasNoEmDash() {
         for language in Language.allCases {
             var strings = [
-                PageCopy.inReviewBody(language), PageCopy.corrected(language), PageCopy.outlookBanner(language),
+                PageCopy.inReviewBody(hasNumbers: true, language),
+                PageCopy.inReviewBody(hasNumbers: false, language), PageCopy.corrected(language), PageCopy.outlookBanner(language),
                 PageCopy.outlookWithoutFigures(language), PageCopy.howWritten(language),
                 PageCopy.restatedNote(language), PageCopy.baseNotPositive(language), PageCopy.noFigure(language),
                 PageCopy.growthFormula(language), PageCopy.marginFormula(language),

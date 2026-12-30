@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("About screen")
 struct AboutTests {
-    /// "Show the guide again" closes the sheet and asks for the guide once.
+    /// "Show the welcome again" closes the sheet and asks for the welcome once.
     @Test func showingTheGuideClosesTheSheetFirst() {
         let about = AboutModel(launch: nil)
         #expect(!about.isPresented)
@@ -46,6 +46,8 @@ struct AboutTests {
         #expect(AboutCopy.steps.count == 4)
         #expect(AboutCopy.steps.first?.title(.ko) == "모델이 초안을 써요")
         #expect(AboutCopy.steps.last?.title(.en) == "The owner approves")
+        // `공시 표의 / 값을` broke between two words that belong together.
+        #expect(AboutCopy.steps[0].body(.ko).contains("공시\u{00A0}표의\u{00A0}값을"))
     }
 
     /// The fixed copy has no digit and no em dash; the Korean is in 해요체.

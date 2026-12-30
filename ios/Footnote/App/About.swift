@@ -1,9 +1,9 @@
 import FootnoteKit
 import SwiftUI
 
-/// The About screen's presentation (D130, UX-05). It opens as a sheet from the last row of
-/// 용어 / Glossary, from the link under every summary and, on the Mac, from the app menu.
-/// "Show the guide again" closes it first, then opens the guide once the sheet is gone.
+/// The About screen's presentation (D130, UX-05). It opens as a sheet from the end of 찾기 and
+/// of the glossary, from the link under every summary and, on the Mac, from the app menu.
+/// "Show the welcome again" closes it first, then opens the welcome once the sheet is gone.
 @MainActor @Observable final class AboutModel {
     var isPresented: Bool
     @ObservationIgnored private var opensGuide = false
@@ -14,13 +14,13 @@ import SwiftUI
 
     func open() { isPresented = true }
 
-    /// Closes the screen and asks for the guide once it is closed.
+    /// Closes the screen and asks for the welcome once it is closed.
     func showGuide() {
         opensGuide = true
         isPresented = false
     }
 
-    /// Whether the guide should open now that the sheet is closed; asks once.
+    /// Whether the welcome should open now that the sheet is closed; asks once.
     func takeGuideRequest() -> Bool {
         defer { opensGuide = false }
         return opensGuide
@@ -32,7 +32,7 @@ import SwiftUI
 enum AboutCopy {
     static func title(_ language: Language) -> String { language("앱 정보", "About") }
     static func close(_ language: Language) -> String { language("닫기", "Done") }
-    /// The last row of 용어 / Glossary and the Mac app menu item.
+    /// The last row of the glossary and the Mac app menu item.
     static func openRow(_ language: Language) -> String { language("Footnote 앱 정보", "About Footnote") }
 
     static func tagline(_ language: Language) -> String {
@@ -61,7 +61,7 @@ enum AboutCopy {
         Step(
             symbol: "pencil.line",
             ko: ("모델이 초안을 써요",
-                 "언어 모델이 공시를 읽고 쉬운 말로 문장을 써요. 일부 공시는 정해진 문장에 공시 표의 값을 넣어 써요."),
+                 "언어 모델이 공시를 읽고 쉬운 말로 문장을 써요. 일부 공시는 정해진 문장에 공시\u{00A0}표의\u{00A0}값을 넣어 써요."),
             en: ("A model drafts",
                  "A language model reads the filing and drafts plain sentences. Some filings get a fixed sentence filled in from the filing's table.")),
         Step(

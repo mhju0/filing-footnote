@@ -70,6 +70,7 @@ struct PageHeader: View {
 /// Board 19, summary_in_review.
 struct InReviewRow: View {
     @Environment(\.language) private var language
+    let hasNumbers: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -77,7 +78,7 @@ struct InReviewRow: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(words: PageCopy.inReviewBody(language))
+            Text(words: PageCopy.inReviewBody(hasNumbers: hasNumbers, language))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -138,6 +139,8 @@ struct FactRow: View {
     var exact: [String] = []
     /// VoiceOver spells the value character by character (receipt and accession numbers).
     var spellsOutValue = false
+    /// The rows it stands with: the values go beside the labels in all of them or in none.
+    var group: [FactRow] = []
     @State private var showsExact = false
 
     var body: some View {
@@ -146,10 +149,10 @@ struct FactRow: View {
                 stacked
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        labelText
-                        Spacer(minLength: 12)
-                        valueColumn.fixedSize()
+                    ZStack(alignment: .topLeading) {
+                        // Laid out but not drawn, so the widest row decides for the group.
+                        ForEach(Array(group.enumerated()), id: \.offset) { _, row in row.beside.hidden() }
+                        beside
                     }
                     stacked
                 }
@@ -175,11 +178,25 @@ struct FactRow: View {
         .accessibilityLabel(accessibilityText)
     }
 
+    func grouped(with rows: [FactRow]) -> FactRow {
+        var row = self
+        row.group = rows
+        return row
+    }
+
     private var accessibilityText: Text {
         if let spoken { return Text(spoken) }
         let rest = (tag.map { [$0] } ?? []) + details
         let valueText = spellsOutValue ? Text(value).speechSpellsOutCharacters() : Text(value)
         return rest.reduce(Text(label + ", ") + valueText) { $0 + Text(", " + $1) }
+    }
+
+    private var beside: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            labelText
+            Spacer(minLength: 12)
+            valueColumn.fixedSize()
+        }
     }
 
     private var valueColumn: some View {
@@ -257,6 +274,25 @@ struct SectionNote: View {
 }
 
 extension View {
+    /// The space under a section's footer: on iPhone and iPad a list puts none between it and
+    /// the next heading.
+    func spacedFooter() -> some View {
+        #if os(iOS)
+        padding(.bottom, 16)
+        #else
+        footerWithoutLine()
+        #endif
+    }
+
+    /// A Mac list draws a line under a section's footer, as if it were one more row.
+    func footerWithoutLine() -> some View {
+        #if os(macOS)
+        listRowSeparator(.hidden, edges: .bottom)
+        #else
+        self
+        #endif
+    }
+
     /// A disclosure group drawn as one button the width of the row. On the Mac the chevron
     /// sits inside the row, in line with the rows around it rather than out in the margin
     /// (2026-11-26 review, issue 14). On iPhone and iPad it stays at the trailing edge where

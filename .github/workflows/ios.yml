@@ -39,7 +39,7 @@ jobs:
     name: App
     needs: scope
     if: ${{ !cancelled() }}
-    # The app uses Xcode 27 SDK API (FoundationModels). 27.2 is the Xcode the gate runs on.
+    # The app uses Xcode 27 SDK API (FoundationModels). CI pins 27.2; a local run records its own.
     runs-on: ${{ needs.scope.outputs.run == 'true' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:

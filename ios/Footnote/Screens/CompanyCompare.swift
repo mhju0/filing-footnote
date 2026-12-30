@@ -6,6 +6,7 @@ import SwiftUI
 struct PeerPicker: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: BundleStore
     let company: Company
     let pick: (Company) -> Void
@@ -40,8 +41,9 @@ struct PeerPicker: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .background(Theme.background)
                 .accessibilityIdentifier("picker-cancel")
+                .padding(.bottom, 12)
+                .background(Theme.background)
             }
             #else
             .toolbar {
@@ -66,15 +68,21 @@ struct PeerPicker: View {
     }
 
     private func row(_ peer: Company) -> some View {
-        Button { pick(peer) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // Stacked at the accessibility sizes, as in `CompanyRow`: beside the month the name had
+        // 106 points, and its origin tag broke in two.
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return Button { pick(peer) } label: {
+            layout {
                 CompanyName(company: peer)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if differs(peer), let month = peer.fiscalYearEndMonth {
                     Text(words: PageCopy.yearEnds(month, language))
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
-                        .fixedSize()
+                        .fixedSize(horizontal: !stacks, vertical: true)
                 }
             }
             .frame(minHeight: Theme.minTarget)
@@ -304,8 +312,14 @@ private struct RateRow: View {
 /// short reason, then at least one comparison that is possible instead.
 struct RefusalSections: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let explanation: RefusalExplanation
     let perform: (RefusalAction) -> Void
+
+    private var reason: String {
+        let reason = PageCopy.refusalReason(explanation, language)
+        return typeSize.isAccessibilitySize ? reason.withPlainSpaces : reason
+    }
 
     var body: some View {
         Section {
@@ -320,7 +334,7 @@ struct RefusalSections: View {
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(words: PageCopy.refusalReason(explanation, language))
+                Text(words: reason)
                     .font(.body)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)

@@ -8,6 +8,15 @@ extension EnvironmentValues {
     /// The typed-question router (D108). Nil hides the field and leaves the fixed questions as
     /// they are.
     @Entry var questionRouter: (any QuestionRouter)? = nil
+    @Entry var openPages = OpenPages { [] }
+}
+
+/// The pages open in every tab or column. A typed question is answered a moment later, and its
+/// answer opens only while they are the same.
+struct OpenPages {
+    let list: @MainActor () -> [AnyHashable]
+
+    @MainActor func callAsFunction() -> [AnyHashable] { list() }
 }
 
 /// Which router the app uses, decided once at launch (D108). Typed questions are for iPad
@@ -58,10 +67,11 @@ enum QuestionRouting {
 
 #if DEBUG
 /// A fixed stand-in for the model in UI tests and screenshots: a few words pick a question,
-/// anything else is none.
+/// anything else is none. `slow` waits twelve seconds first, so a test can leave the page.
 struct StubQuestionRouter: QuestionRouter {
     func route(_ text: String) async throws -> QuestionRoute {
         let text = text.lowercased()
+        if text.contains("slow") { try await Task.sleep(for: .seconds(12)) }
         if ["사도", "buy"].contains(where: text.contains) { return .intent(.shouldBuy) }
         if ["전망", "outlook"].contains(where: text.contains) { return .intent(.outlook) }
         if ["흑자", "적자", "profit"].contains(where: text.contains) { return .intent(.profitOrLoss) }

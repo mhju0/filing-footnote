@@ -2,8 +2,8 @@ import FootnoteKit
 import SwiftUI
 
 /// The split view's detail selection for the summary card: `summary:year` and
-/// `summary:quarter` beside filing ids, for the company the sidebar shows. The card's rows
-/// cannot use the reports' own filing ids: the periodic reports below list the same ones.
+/// `summary:quarter` beside filing ids, for the company the content column shows. The card's
+/// rows cannot use the reports' own filing ids: the recent filings below can list the same ones.
 enum SummarySelection: String {
     case year
     case quarter
@@ -241,6 +241,7 @@ private struct YearHero: View {
 /// earlier, and the report.
 private struct QuarterLines: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     let figures: AnswerFigures
 
     var body: some View {
@@ -256,12 +257,15 @@ private struct QuarterLines: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 6) {
+            // At the accessibility sizes each figure is three lines, close together.
+            VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 24 : 6) {
                 ForEach(figures.rows) { row in
                     SummaryFigureLine(row: row)
                 }
             }
+            // As far from the last figure as the figures are from each other.
             SummarySource(filing: figures.filing)
+                .padding(.top, typeSize.isAccessibilitySize ? 16 : 0)
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)

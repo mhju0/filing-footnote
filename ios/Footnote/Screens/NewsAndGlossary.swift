@@ -8,6 +8,9 @@ struct GlossaryView: View {
     @Environment(\.glossarySelection) private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AboutModel.self) private var about: AboutModel?
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #endif
     @State private var query = ""
     @State private var expanded: Set<String>
     let store: BundleStore
@@ -82,8 +85,7 @@ struct GlossaryView: View {
                     section
                     #endif
                 }
-                // The About screen opens from the end of the glossary, where the guide row was
-                // (owner pick q1 reopen A); the guide row is on that screen now (D130).
+                // The About screen opens from the end of the glossary too (D130).
                 if let about, !isSearching {
                     Section {
                         LinkRow(title: AboutCopy.openRow(language)) { about.open() }
@@ -105,10 +107,13 @@ struct GlossaryView: View {
                                 }
                             }
                         } label: {
-                            Label(language("초성으로 이동", "Jump to letter"), systemImage: "textformat.abc")
+                            // Not the symbol `textformat.abc`: a toolbar draws it in the bundle's
+                            // language, 가나다 over an English glossary.
+                            Text(verbatim: language("가나다", "ABC"))
                                 .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
                                 .contentShape(Rectangle())
                         }
+                        .accessibilityLabel(language("초성으로 이동", "Jump to letter"))
                         .accessibilityIdentifier("glossary-index")
                     }
                 }
@@ -124,6 +129,12 @@ struct GlossaryView: View {
         }
         .groupedScreen()
         .navigationTitle(language("용어", "Glossary"))
+        #if os(iOS)
+        // The inline title of 찾기 comes along to this page. On iPhone, between Back and two
+        // buttons, it was cut to `Glossa…` at the accessibility sizes. An iPad column has room
+        // for it, and a list that opens at the chosen term left a large title half under Back.
+        .toolbarTitleDisplayMode(typeSize.isAccessibilitySize && selection == nil ? .large : .automatic)
+        #endif
         .languageToolbar()
         .accessibilityIdentifier("glossary-page")
     }

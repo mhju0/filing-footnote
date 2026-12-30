@@ -1,7 +1,7 @@
 import SQLite3
 import XCTest
 
-/// Roadmap I10: the 소식 feed and the 용어 glossary on the FootnoteKit fixture. The fixture's
+/// Roadmap I10: the 공시 list and the 용어 glossary on the FootnoteKit fixture. The fixture's
 /// glossary rows predate the `metric_` keys (D81), so the glossary tests open an edited copy
 /// with the D81 keys; the text in it is test data, never shipped wording.
 final class NewsGlossaryUITests: XCTestCase {
@@ -10,14 +10,15 @@ final class NewsGlossaryUITests: XCTestCase {
     private static let samsungQuarter = "dart:20261116000111"
 
     @MainActor private func launch(
-        _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil
+        _ route: String, language: String = "ko", bundle: String? = nil, readingSuite: String? = nil,
+        arguments: [String] = []
     ) throws -> XCUIApplication {
         let fixture = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "footnote", ofType: "sqlite"))
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["FOOTNOTE_READER_TEST_SUITE"] = readingSuite ?? "footnote-reader-tests-" + UUID().uuidString
         app.launchArguments = ["-FootnoteBundle", bundle ?? fixture, "-FootnoteOpen", route, "-language", language,
-                               "-FootnoteSkipGuideAndTips"]
+                               "-FootnoteSkipGuideAndTips"] + arguments
         app.launch()
         return app
     }
@@ -68,6 +69,8 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(yesterday.isHittable)
         XCTAssertTrue(app.staticTexts["11월 2일 월요일"].exists)
         XCTAssertLessThan(yesterday.frame.minY, app.staticTexts["11월 2일 월요일"].frame.minY)
+        // The filings sit in cards. In a plain list the heading spans the page.
+        XCTAssertGreaterThan(yesterday.frame.minX, identified("news-page", in: app).frame.minX)
         // Nothing is followed yet: the list says it shows every company.
         XCTAssertTrue(identified("news-no-follows", in: app).exists)
         XCTAssertTrue(app.buttons["2곳 모두"].isSelected)
@@ -88,7 +91,8 @@ final class NewsGlossaryUITests: XCTestCase {
     }
 
     /// A company's name in 공시 opens its page. Back shows the list again, on the iPad beside the
-    /// filing that was open (ADR 0013), also after the company was added and taken out again.
+    /// figure that was open over its report (ADR 0013), also after the company was added and
+    /// taken out again.
     @MainActor func testCompanyNameInFilingsOpensItsPageAndBackReturns() throws {
         AuditFixture.prepareDevice(for: self)
         let app = try launch("news", language: "en")
@@ -96,10 +100,13 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         // Left alone, the detail shows an event filing, so a report there was chosen.
         let report = identified(Self.samsungQuarter, in: app)
-        let reportPage = identified("quarter-page", in: app)
+        let figure = identified("quarter-figure-page", in: app)
         if isPad {
             report.tap()
-            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+            let revenue = identified("quarter-revenue", in: app)
+            XCTAssertTrue(revenue.waitForExistence(timeout: 5))
+            revenue.tap()
+            XCTAssertTrue(figure.waitForExistence(timeout: 5))
         }
         name.tap()
         let follow = identified("company-follow", in: app)
@@ -114,9 +121,39 @@ final class NewsGlossaryUITests: XCTestCase {
         goBackToFilings(in: app)
         XCTAssertTrue(name.isHittable)
         if isPad {
-            XCTAssertTrue(reportPage.waitForExistence(timeout: 5))
+            XCTAssertTrue(figure.waitForExistence(timeout: 5))
             XCTAssertTrue(report.isSelected)
+            app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.tap()
+            XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
         }
+    }
+
+    /// A company page opened from a filing stays when its company is taken out there, though
+    /// 공시 then no longer lists the filing. On the iPad a kind chosen beside it moves the right
+    /// column on.
+    @MainActor func testTakingOutACompanyOpenedFromAFilingKeepsItsPage() throws {
+        AuditFixture.prepareDevice(for: self)
+        let app = try launch("news=\(Self.samsungQuarter)", language: "en",
+                             arguments: ["-followedCompanyIDs", "(\"\(Self.samsung)\",\"sec:0000320193\")"])
+        let filedBy = identified("filed-by", in: app)
+        XCTAssertTrue(filedBy.waitForExistence(timeout: 10))
+        filedBy.tap()
+        let follow = identified("company-follow", in: app)
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        XCTAssertEqual(follow.value as? String, "Added")
+        follow.tap()
+        XCTAssertEqual(follow.value as? String, "Not added")
+        XCTAssertFalse(identified("company-page", in: app).waitForNonExistence(timeout: 2))
+        app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.tap()
+        XCTAssertTrue(identified("quarter-page", in: app).waitForExistence(timeout: 5))
+        guard isPad else { return }
+
+        filedBy.tap()
+        XCTAssertTrue(follow.waitForExistence(timeout: 5))
+        identified("news-chip-reports", in: app).tap()
+        XCTAssertTrue(identified("company-page", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(filedBy.waitForExistence(timeout: 5))
+        XCTAssertTrue(filedBy.label.contains("Apple"), filedBy.label)
     }
 
     /// Adding the open company narrows 공시 under its page to that company. The iPad keeps what
@@ -169,8 +206,10 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertFalse(identified("news-chips", in: app).exists)
     }
 
-    /// Kind chips carry the scope's counts, narrow the list, and 전체 restores it.
+    /// Kind chips carry the scope's counts, narrow the list, and 전체 restores it. Turning the
+    /// iPad keeps the kind.
     @MainActor func testFilingsChipsFilterByKindAndRestoreAll() throws {
+        AuditFixture.prepareDevice(for: self)
         let app = try launch("news", language: "en")
         let all = identified("news-chip-all", in: app)
         let payouts = identified("news-chip-holders", in: app)
@@ -179,6 +218,7 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(all.waitForExistence(timeout: 10))
         XCTAssertEqual(all.label, "All 19")
         XCTAssertGreaterThanOrEqual(all.frame.height, 44)
+        XCTAssertEqual(all.frame.minX, identified("news-scope", in: app).frame.minX, accuracy: 1)
         XCTAssertGreaterThanOrEqual(payouts.frame.height, 44)
         // A dividend, two buybacks and a shareholder-value filing, all Samsung's.
         XCTAssertEqual(payouts.label, "Payouts 4")
@@ -189,6 +229,15 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(dividend.waitForExistence(timeout: 5))
         XCTAssertFalse(earnings.exists)
         XCTAssertTrue(payouts.isSelected)
+
+        if isPad {
+            addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .landscapeLeft }
+            XCUIDevice.shared.orientation = .portrait
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(payouts.waitForExistence(timeout: 5))
+            XCTAssertTrue(payouts.isSelected)
+            XCTAssertFalse(earnings.exists)
+        }
 
         all.tap()
         XCTAssertTrue(earnings.waitForExistence(timeout: 5))
@@ -256,7 +305,7 @@ final class NewsGlossaryUITests: XCTestCase {
         let restored = try launch("news", language: "en", readingSuite: suite)
         XCTAssertTrue(identified("news-page", in: restored).waitForExistence(timeout: 10))
         XCTAssertFalse(apple.exists)
-        restored.buttons["All 2"].tap()
+        restored.buttons["All 2 companies"].tap()
         XCTAssertTrue(identified("sec:0000320193-26-000024", in: restored).waitForExistence(timeout: 5))
         XCTAssertEqual(identified("news-chip-all", in: restored).label, "All 19")
         restored.buttons["Added"].tap()
@@ -288,6 +337,7 @@ final class NewsGlossaryUITests: XCTestCase {
         XCTAssertTrue(entry.waitForExistence(timeout: 10))
         entry.tap()
         XCTAssertTrue(identified("glossary-page", in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(identified("glossary-index", in: app).label, "Jump to letter")
         let margin = identified("glossary-metric_operating_margin", in: app)
         XCTAssertTrue(margin.exists)
         XCTAssertTrue(margin.label.hasPrefix("Operating margin"), margin.label)

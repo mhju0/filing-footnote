@@ -38,7 +38,8 @@ struct NavigateAction {
 }
 
 extension EnvironmentValues {
-    @Entry var navigate = NavigateAction { _ in }
+    /// A tap that reaches the default is a button that does nothing.
+    @Entry var navigate = NavigateAction { assertionFailure("no navigate action for \($0)") }
 }
 
 extension EnvironmentValues {
@@ -49,7 +50,34 @@ extension EnvironmentValues {
     @Entry var glossarySelection: Binding<String?>? = nil
 }
 
-/// A row that opens a filing: a `NavigationLink` on iPhone, a selection on iPad and Mac.
+/// A list row that opens a page: a link, and on the Mac a button, because a Mac list opens a
+/// link row as soon as the arrow keys reach it.
+struct PageLink<Label: View>: View {
+    @Environment(\.navigate) private var navigate
+    let route: Route
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        #if os(macOS)
+        Button { navigate(route) } label: {
+            HStack(spacing: 12) {
+                label.frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            // The whole height of the row opens the page, not only the label.
+            .contentShape(Rectangle().inset(by: -16))
+        }
+        .buttonStyle(.plain)
+        #else
+        // The iPad's list column leaves the chevron out unless told otherwise.
+        NavigationLink(value: route) { label }
+            .navigationLinkIndicatorVisibility(.visible)
+        #endif
+    }
+}
+
+/// A row that opens a filing: a selection in a column that has one (iPad and Mac), and a
+/// `PageLink` everywhere else.
 struct FilingRowLink<Label: View>: View {
     @Environment(\.filingSelection) private var selection
     let filingID: String
@@ -78,6 +106,7 @@ struct SelectableRow<Label: View>: View {
             // The selection tag goes last, so no wrapper can hide it from the list; the id
             // lets a list scroll to the row.
             label
+                .environment(\.isOnTint, isSelected)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .listRowBackground(isSelected ? Theme.tint : Theme.surface)
@@ -93,6 +122,7 @@ struct SelectableRow<Label: View>: View {
                     label.frame(maxWidth: .infinity, alignment: .leading)
                     Chevron()
                 }
+                .environment(\.isOnTint, isSelected)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -102,7 +132,7 @@ struct SelectableRow<Label: View>: View {
             .id(value)
             #endif
         } else {
-            NavigationLink(value: route) { label }
+            PageLink(route: route) { label }
                 .listRowBackground(Theme.surface)
                 .accessibilityIdentifier(identifier ?? value)
                 .id(value)

@@ -2,7 +2,7 @@ import FootnoteKit
 import SwiftUI
 
 /// The split view's detail selection for an answer: `ask:<intent>` beside filing ids, for
-/// the company the sidebar shows.
+/// the company the content column shows.
 enum AskSelection {
     private static let prefix = "ask:"
 
@@ -22,26 +22,42 @@ struct AskSection: View {
     @Environment(\.navigate) private var navigate
     @Environment(\.filingSelection) private var selection
     @Environment(\.questionRouter) private var router
+    @State private var headingWidth: CGFloat?
+    @State private var rowWidth: CGFloat?
     let companyID: String
+
+    /// Where the section's heading starts inside its card, for the notes in the row, which is
+    /// as wide as the card. A list has no API for it: it is 20 points on iOS 27.2 and mostly
+    /// 16 before. On the Mac both start at the same edge.
+    private var noteInset: CGFloat {
+        #if os(iOS)
+        guard let headingWidth, let rowWidth else { return 20 }
+        // Off the screen, the heading may keep its width from before a turn: hence the limits.
+        return min(max((rowWidth - headingWidth) / 2, 16), 20)
+        #else
+        return 0
+        #endif
+    }
 
     var body: some View {
         Section {
-            // The note is part of the row, not the section footer: a plain list (the iPad's
-            // content column) pins a footer to the bottom edge, over the questions at large
-            // text sizes.
+            // The note is part of the row, not the section footer, so it stays with the questions.
             VStack(alignment: .leading, spacing: 12) {
                 if let router {
-                    TypedQuestionField(router: router, open: open)
+                    TypedQuestionField(router: router, noteInset: noteInset, open: open)
                 }
                 questions
                 SectionNote(text: AskCopy.sectionNote(language))
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, noteInset)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             .buttonRow()
         } header: {
             SectionTitle(AskCopy.sectionTitle(language))
                 .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headingWidth = $0 }
         }
     }
 
@@ -76,7 +92,9 @@ struct AskSection: View {
 private struct TypedQuestionField: View {
     @Environment(\.language) private var language
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openPages) private var openPages
     let router: any QuestionRouter
+    let noteInset: CGFloat
     let open: (QuestionIntent) -> Void
     @State private var text = QuestionRouting.launchQuestion ?? ""
     @State private var isRouting = false
@@ -95,7 +113,7 @@ private struct TypedQuestionField: View {
                 field
                 submitButton
             }
-            // The field lines up with the question buttons; text lines up with the notes.
+            // The field lines up with the question buttons; text lines up with the heading.
             Group {
                 if showsNone {
                     Text(words: wrapped(AskCopy.typedNone(language)))
@@ -107,7 +125,7 @@ private struct TypedQuestionField: View {
                 SectionNote(text: wrapped(AskCopy.typedNote(language)))
                     .accessibilityIdentifier("typed-note")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, noteInset)
         }
         .task {
             // `-FootnoteAsk` (debug): submit the launch question once the page is open.
@@ -173,15 +191,18 @@ private struct TypedQuestionField: View {
         isRouting = true
         showsNone = false
         let question = text
+        let pages = openPages()
         Task {
             let route = await TypedQuestion.route(question, with: router)
             isRouting = false
+            // The reader may have gone back or opened something else meanwhile.
+            let stayed = openPages() == pages
             switch route {
             case .intent(let intent):
-                open(intent)
+                if stayed { open(intent) }
             case .none:
                 showsNone = true
-                AccessibilityNotification.Announcement(AskCopy.typedNone(language)).post()
+                if stayed { AccessibilityNotification.Announcement(AskCopy.typedNone(language)).post() }
             }
         }
     }
@@ -264,10 +285,8 @@ struct AnswerView: View {
                         SectionTitle(AskCopy.related(language))
                     }
                 }
-                Section {
-                    SectionNote(text: wrapped(AnswerSentence.howAnswered.text(language)))
-                        .headerRow()
-                        .listRowSeparator(.hidden)
+                Section {} footer: {
+                    SectionNote(text: wrapped(AnswerSentence.howAnswered.text(language))).footerWithoutLine()
                 }
                 PageEndMarker()
             }
@@ -349,7 +368,7 @@ struct AnswerView: View {
         case .filing(let sentence, let filing):
             Section {
                 SentenceRows(lines: [wrapped(sentence.text(language))])
-                NavigationLink(value: Route.filing(filing.id)) {
+                PageLink(route: .filing(filing.id)) {
                     FilingRow(filing: filing, dataAsOf: answer.dataAsOf)
                 }
                 .listRowBackground(Theme.surface)
@@ -391,7 +410,7 @@ private struct FiguresSection: View {
         } header: {
             SectionTitle(heading)
         } footer: {
-            SectionNote(text: wrapped(AskCopy.figuresNote(prior: figures.priorPeriod, language)))
+            SectionNote(text: wrapped(AskCopy.figuresNote(prior: figures.priorPeriod, language))).spacedFooter()
         }
     }
 
@@ -414,7 +433,7 @@ private struct SourceRow: View {
     let filing: Filing
 
     var body: some View {
-        NavigationLink(value: Route.filing(filing.id)) {
+        PageLink(route: .filing(filing.id)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(words: AskCopy.source(language) + Copy.dot + Titles.title(for: filing, language: language))
                     .font(.subheadline)

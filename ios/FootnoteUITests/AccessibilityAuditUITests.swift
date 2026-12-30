@@ -419,10 +419,25 @@ final class AccessibilityAuditUITests: XCTestCase {
         let refusals = isAboutTop || isAboutBottom ? try AuditFixture.approvedRefusals() : [:]
         let lastRefusal = "refusal_incompatible_comparison"
         var unseenRefusals = Set(refusals.keys.filter { ($0 == lastRefusal) == isAboutBottom })
+        var auditedTexts: Set<String> = []
         let usesLegacyFilters = screen.readyButton == nil && screen.readyRow == nil
+
+        /// The texts in view on the About page. One that its edge cuts off is not the same as
+        /// one shown in full.
+        func aboutTextsInView() throws -> Set<String> {
+            let page = try app.descendants(matching: .any)["about-page"].firstMatch.snapshot()
+            var texts: Set<String> = [], nodes = page.children
+            while let node = nodes.popLast() {
+                nodes.append(contentsOf: node.children)
+                guard node.elementType == .staticText, node.frame.intersects(page.frame) else { continue }
+                texts.insert(page.frame.contains(node.frame) ? node.label : "cut off: " + node.label)
+            }
+            return texts
+        }
 
         func auditPass(_ pass: Int, pickerGrew: Bool = false) throws {
             waitForStillScreen(app)
+            if isAboutTop { auditedTexts.formUnion(try aboutTextsInView()) }
             unseenRefusals = unseenRefusals.filter { key in
                 let row = app.descendants(matching: .any)["about-\(key)"].firstMatch
                 // On the iPad sheet, `isHittable` on a row at the sheet's edge failed the test
@@ -455,7 +470,16 @@ final class AccessibilityAuditUITests: XCTestCase {
                 // Use a short drag for the welcome text, then check both picker rows.
                 dragUp(in: app.windows.firstMatch, by: 0.12)
             } else if isAboutTop {
-                dragUp(in: app.windows.firstMatch)
+                // The audit's text size and clipping checks move the list, at times far back up.
+                // On the iPhone, in Korean at the largest size, the same four positions came back
+                // in turn and the last reasons never showed (2026-12-29). Drag on until something
+                // comes into view that no pass has checked, or the page ends.
+                var before: Set<String>, now = try aboutTextsInView()
+                repeat {
+                    before = now
+                    dragUp(in: app.windows.firstMatch)
+                    now = try aboutTextsInView()
+                } while now != before && now.isSubset(of: auditedTexts)
             } else if let drag = screen.drag ?? (attempt > 1 ? 0.12 : nil) {
                 // A retry after a timeout scrolls in short drags, so it audits a different
                 // position: the iPad company page in dark timed out twice at the same swipe,
@@ -513,7 +537,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
-    private static let koreanQuarterSource = ["79조 987억원", "2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기"]
+    // Last year's amount above it is under the top bar at the end of the page. The first screen
+    // shows and audits it, and `checkQuarterSourceGrowth` measures its growth.
+    private static let koreanQuarterSource = ["2026년 11월 16일", "공시일", "원문", "DART에서 분기 보고서 원문 보기"]
     private static let koreanQuarterFooter = koreanQuarterSource
         + ["공시 출처 공유", "공시 정보", "정확한 금액과 계산식", "용어 뜻", "연간 수치 보기"]
 
@@ -593,10 +619,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             if node.elementType == .staticText, node.children.isEmpty, !node.label.isEmpty,
                !node.frame.isEmpty, node.frame.intersects(page.frame) {
                 guard node.frame.minX >= page.frame.minX, node.frame.maxX <= page.frame.maxX else { return false }
-                if !page.frame.contains(node.frame),
-                   try !textIsVisible(node.label, language: "en", in: app, frame: node.frame.intersection(page.frame)) {
-                    return false
-                }
+                // The sheet's edge can cut through a text (`Data`, about-en-dark-0, 2026-12-29).
+                // The next pass shows it in full.
+                guard page.frame.contains(node.frame) else { continue }
                 labels.insert(node.label)
             }
         }
@@ -773,7 +798,7 @@ final class AccessibilityAuditUITests: XCTestCase {
                         if clipping || growth {
                             let labels = korean
                                 ? Self.koreanQuarterFooter
-                                : ["₩79.10 trillion", "Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
+                                : ["Nov 16, 2026", "Filed", "The original", "Open the quarterly report on DART", "Share filing citation", "Filing details",
                                    "Exact figures and calculation", "What it means", "See annual figures"]
                             let page = app.descendants(matching: .any)["quarter-figure-page"].firstMatch
                             if growth, quarterVisible {
@@ -836,26 +861,35 @@ final class AccessibilityAuditUITests: XCTestCase {
             print("AUDIT-MANUAL|viewport-issue|attempt=\(attempt)|" + where_)
             return true
         }
-        // On iOS 27.2 a swipe can leave the quarter comparison under the iPhone status bar.
-        // In quarter-figure-en-dark-1 the number at y 16–37 is blurred behind the clock
-        // and Wi-Fi indicator. Before the swipe its own glyphs are #E9EEF0 on #192024 (14.10:1).
-        // The Korean amount usually ends above the window (y -1) and is filtered as off-screen.
-        // In the full run of 2026-12-18 the swipe ended 14 points short and left it at y 12–33
-        // in quarter-figure-ko-dark-1, blurred behind the clock.
-        let statusBarAmounts = ["quarter-figure en dark": ["₩86.06"], "quarter-figure ko dark": ["86조", "617억원"]]
-        if pass == 1, UIDevice.current.userInterfaceIdiom == .phone,
+        // On iOS 27.2 a swipe can leave a row of this page under the iPhone status bar, blurred
+        // behind the clock and Wi-Fi indicator. Which row it is depends on the page's length and
+        // on where the swipe ends: the amount at y 16–37 in quarter-figure-en-dark-1 and 12–33 in
+        // quarter-figure-ko-dark-1 (2026-12-18), last year's quarter at y 37–57 in
+        // quarter-figure-ko-1 (2026-12-29). At the default size every row also stands clear of
+        // the bars on one of the screens, in light and dark, and is audited there: the amount's
+        // own glyphs are #E9EEF0 on #192024 (14.10:1).
+        if pass > 0, config.hasPrefix("quarter-figure "), UIDevice.current.userInterfaceIdiom == .phone,
            issue.auditType == .contrast, let element, element.elementType == .staticText,
-           statusBarAmounts[config]?.contains(element.label) == true,
            bars.contains(where: { $0.minY > 0 && $0.maxY < window.midY && element.frame.maxY <= $0.minY }) {
             if logsEvidence { print("FILTERED|status-bar-quarter|" + where_) }
             return true
         }
+        // The iPad sidebar's rows are glass over the list, and two of the filters below take
+        // whatever is in them. The chosen row is a solid fill: white on dark mode's Pine measured
+        // 2.14:1 and passed (mine-en-dark-0, 2026-12-28). A row is measured inside its round
+        // corners; behind a sheet it is dimmed and not checked.
+        let paleSidebarRow = issue.auditType == .contrast
+            && !["welcome ", "about ", "about-bottom ", "notices ", "picker "].contains { config.hasPrefix($0) }
+            && element.map { row in
+                sidebar?.contains(row.frame) == true && Self.sidebarRows.contains(row.label)
+                    && (Self.drawnContrast(in: row.frame.insetBy(dx: 24, dy: 12), window: window) ?? 0) < 4.5
+            } == true
         // The audit fails text in the band just above the floating tab bar, where the system's
         // scroll edge effect starts, even Ink on white (`₩86.06 trillion` sampled #21353B on
         // #FFFFFF, 13:1, audit shots company-en-0 and quarter-figure-en-0, 2026-12-08). Such a
         // finding passes only when the drawn pixels inside the element's own frame measure
         // 4.5:1 or more (`만드는 과정 보기` after a swipe: Pine #15675F on #F6F7F9, 6.24:1).
-        if issue.auditType == .contrast, let element,
+        if issue.auditType == .contrast, !paleSidebarRow, let element,
            [.staticText, .button].contains(element.elementType),
            bars.contains(where: { bar in
                bar.minY > window.midY && element.frame.maxY <= bar.minY && bar.minY - element.frame.maxY < 48
@@ -877,13 +911,25 @@ final class AccessibilityAuditUITests: XCTestCase {
             if self.logsEvidence { print("FILTERED|behind-sheet|" + where_) }
             return true
         }
+        // iPad only: the filter buttons run on under the next column, and the audit measures the
+        // whole frame of the one that the edge cuts, with the next column's text in it (`정기
+        // 보고서`, x 674 to 857 in a column that ends at 700: 13.80:1, news-ko-AX-0, iOS 27.2,
+        // 2026-12-29). In its own column it is Pine on the button's fill, 4.95:1 light and
+        // 5.32:1 dark. Accept it only when the part in its own column reaches 4.5:1.
+        if issue.auditType == .contrast, window.width > 700, config.hasPrefix("news "),
+           let element, element.elementType == .staticText {
+            let column = XCUIApplication().descendants(matching: .any)["news-page"].firstMatch.frame
+            if element.frame.minX < column.maxX, element.frame.maxX > column.maxX,
+               let ratio = Self.drawnContrast(in: element.frame.intersection(column), window: window), ratio >= 4.5 {
+                if self.logsEvidence { print("FILTERED|column-edge \(String(format: "%.2f", ratio)):1|" + where_) }
+                return true
+            }
+        }
         // iPad only, at the default text size: the audit fails these labels on some runs and
-        // passes them on others, and passes the same labels on the iPhone. A frame can extend
-        // beyond the label where the column ends. On iPadOS 27.2, Payouts and 배당·자사주 use Pine
-        // on the bordered button fill: 4.95:1 light and 5.32:1 dark. Including the adjacent
-        // column gave 6.48:1 and 8.74:1. For 005930 on Surface the ratios are 5.96:1 light
-        // and 6.62:1 dark. The section headings use Muted on Background (5.51:1 and 7.51:1).
-        // Accept these labels only when pixels within their own column reach 4.5:1.
+        // passes them on others, and passes the same labels on the iPhone. On iPadOS 27.2 the
+        // ratios for 005930 on Surface are 5.96:1 light and 6.62:1 dark. The section headings
+        // use Muted on Background (5.51:1 and 7.51:1). Accept these labels only when their own
+        // pixels reach 4.5:1.
         let filingHeading = element?.label == "공시 내용" && pass == 0
             && ["company ko", "filing-dividend ko", "filing-outlook ko", "filing-results ko", "filing-corrected ko",
                 "news ko", "company-typed ko", "company-typed-none ko"].contains(config)
@@ -942,7 +988,8 @@ final class AccessibilityAuditUITests: XCTestCase {
             if self.logsEvidence { print("FILTERED|quarter-figure-scrolled|" + where_) }
             return true
         }
-        if let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
+        if !paleSidebarRow,
+           let reason = Self.falsePositive(issue, element: element, bars: bars, sidebar: sidebar, window: window,
                                              investorEvent: investorEvent, afterSwipe: usesLegacyFilters && pass > 0,
                                              allowsUnlocatedIssue: usesLegacyFilters, usesTypedQuestionTopEdgeFilter: usesTypedQuestionTopEdgeFilter) {
             // Issues without an element are always printed, so a log shows them.
@@ -1022,19 +1069,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor private static func labelSample(_ element: any XCUIElementSnapshot) -> CGRect {
-        let frame = element.frame
-        // The payouts chip crosses the iPad column edge. Sample its leading glyphs on
-        // the chip, away from the adjacent column (news-en-dark-0, iOS 27.2).
-        if ["Payouts", "배당·자사주"].contains(element.label) {
-            return CGRect(x: frame.minX, y: frame.minY + frame.height / 4,
-                          width: min(20, frame.width), height: frame.height / 2)
-        }
         // Full-width section headings can include the next row's surface at the edge.
-        return frame.insetBy(dx: 0, dy: frame.height / 4)
+        element.frame.insetBy(dx: 0, dy: element.frame.height / 4)
     }
 
+    /// The iPad sidebar's rows, in both languages.
+    private static let sidebarRows: Set<String> = ["내 회사", "공시", "찾기", "My companies", "Filings", "Find"]
+
     /// Labels the iPad audit misjudges (see `handle`).
-    static let iPadMisjudgedText: Set<String> = ["005930", "Payouts", "배당·자사주", "Korea", "최근 실적", "연도별"]
+    static let iPadMisjudgedText: Set<String> = ["005930", "Korea", "최근 실적", "연도별"]
 
     /// `XCUIAccessibilityAuditError` "Audit failed to complete in time".
     private static let auditTimedOut = -56
@@ -1095,15 +1138,15 @@ final class AccessibilityAuditUITests: XCTestCase {
             // screenshots of company-compare, English, Accessibility XL).
             if element.identifier == "measure-picker" { return "compare-by-row" }
             // The iPad sidebar's system labels (`Filings`, `Find`) at the accessibility
-            // sizes: each shows in full on one line in every iPad audit screenshot.
-            if let sidebar, sidebar.contains(frame),
-               ["내 회사", "공시", "찾기", "My companies", "Filings", "Find"].contains(element.label) { return "sidebar-label" }
+            // sizes: each shows in full in every iPad audit screenshot, `My companies` on two
+            // lines.
+            if let sidebar, sidebar.contains(frame), sidebarRows.contains(element.label) { return "sidebar-label" }
             // After a swipe, text near the end of a list (`금액은 줄여서 보여 줘요.`, `2 notices`,
             // `See every filing on DART`) is reported clipped at a frame that does not match
             // where it is drawn; the pass's screenshot shows it in full. Only the first pass of
             // each screen checks text clipping, at every text size.
             if afterSwipe, element.elementType == .staticText { return "scrolled-text" }
-            // The Companies tab's system search field (`.searchable`, D98): its placeholder
+            // The system search field in 찾기 (`.searchable`, D98): its placeholder
             // `Company name or ticker` shows in full at Accessibility XL (D106 audit screenshot
             // companies-en-AX-0, the field grown to 97 points). Placement and truncation of a
             // system search bar's placeholder are the system's.
@@ -1230,6 +1273,24 @@ extension XCUIApplication {
             scroll(up: up, toward: element, column: column)
             tries += 1
         }
+        tries = 0
+        while isUnderTabBar(element) && tries < 3 {
+            // A swipe could carry the row on under the navigation bar.
+            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let end = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+            tries += 1
+        }
+    }
+
+    /// Whether the iPhone's floating tab bar covers the middle of `element`. XCTest counts a
+    /// row as hittable when only a strip of it shows above the bar, and its tap can then land
+    /// on a tab.
+    @MainActor private func isUnderTabBar(_ element: XCUIElement) -> Bool {
+        let bar = tabBars.firstMatch
+        // A sheet covers the bar, which stays in the element tree.
+        guard element.exists, bar.exists, bar.buttons.firstMatch.isHittable else { return false }
+        return element.frame.midY > bar.frame.minY
     }
 
     /// One swipe in the column that holds `element` (see `reveal`).

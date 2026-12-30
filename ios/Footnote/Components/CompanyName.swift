@@ -69,6 +69,9 @@ struct OriginTag: View {
         Text(words: company.origin(language))
             .font(.caption.weight(.semibold))
             .foregroundStyle(Theme.muted)
+            // `US · SEC` never breaks in two: where the row is too narrow, its text shrinks.
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.muted, lineWidth: 1))
@@ -100,12 +103,12 @@ struct FiledByBox: View {
                 Chevron()
             }
             .padding(.vertical, 10)
-            .padding(.trailing, 12)
-            .padding(.leading, 16)
+            .padding(.trailing, 16)
+            .padding(.leading, 20)
             .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
             .background(Theme.surface)
             .overlay(alignment: .leading) { Rectangle().fill(Theme.pine).frame(width: 4) }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -116,7 +119,8 @@ struct FiledByBox: View {
         .accessibilityAddTraits(.isLink)
         .accessibilityIdentifier("filed-by")
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
+        // 16 above keeps the box clear of the row's own corners, as in `buttonRow`.
+        .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 10, trailing: 0))
         .listRowSeparator(.hidden)
     }
 }

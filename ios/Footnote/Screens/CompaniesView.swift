@@ -17,7 +17,7 @@ struct FindView: View {
     var body: some View {
         List {
             CompanyDirectory(store: store, query: $query, market: $market, open: open) { company in
-                NavigationLink(value: Route.company(company.id)) {
+                PageLink(route: .company(company.id)) {
                     CompanyRow(company: company)
                 }
                 .listRowBackground(Theme.surface)
@@ -79,7 +79,7 @@ private struct CompanyDirectory<Row: View>: View {
     let store: BundleStore
     @Binding var query: String
     @Binding var market: Regulator
-    /// Set in the sidebar; see `DirectoryMatchSections`.
+    /// Set in the split view; see `DirectoryMatchSections`.
     var open: ((Route) -> Void)?
     @ViewBuilder let row: (Company) -> Row
 
@@ -166,7 +166,7 @@ private struct CompanySearch {
 
 /// Below the companies a search finds: recent filings whose type or title matches, and
 /// glossary terms (2026-11-26 review, issue 15). On iPhone a row pushes its screen; in the
-/// sidebar `open` shows it in the split view's columns.
+/// split view `open` shows it in the columns.
 private struct DirectoryMatchSections: View {
     @Environment(\.language) private var language
     let store: BundleStore
@@ -193,6 +193,7 @@ private struct DirectoryMatchSections: View {
                     SectionNote(text: language(
                         "\(matches.filingCount)건 중 최근 \(matches.filings.count)건이에요. 회사 이름을 함께 넣으면 더 좁혀져요.",
                         "The latest \(matches.filings.count) of \(matches.filingCount). Add a company name to narrow it down."))
+                        .spacedFooter()
                 }
             }
         }
@@ -472,11 +473,11 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $selection) {
-            Label(language("내 회사", "My companies"), systemImage: "star")
+            SidebarRow(title: language("내 회사", "My companies"), symbol: "star")
                 .tag(Item.mine)
-            Label(language("공시", "Filings"), systemImage: "doc.text")
+            SidebarRow(title: language("공시", "Filings"), symbol: "doc.text")
                 .tag(Item.filings)
-            Label(language("찾기", "Find"), systemImage: "magnifyingglass")
+            SidebarRow(title: language("찾기", "Find"), symbol: "magnifyingglass")
                 .tag(Item.find)
         }
         .navigationTitle(Text(verbatim: "Footnote"))
@@ -486,17 +487,59 @@ struct SidebarView: View {
     }
 }
 
+private struct SidebarRow: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        #if os(iOS)
+        if #available(iOS 27.0, *) {
+            Label {
+                Text(title).foregroundStyle(OnSelection(plain: .primary))
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(OnSelection(plain: .tint))
+            }
+        } else {
+            systemRow
+        }
+        #else
+        systemRow
+        #endif
+    }
+
+    /// The text colour goes with the system's own fill: grey with Pine text on iPadOS 26, the
+    /// accent colour from the settings on the Mac.
+    private var systemRow: some View {
+        Label(title, systemImage: symbol)
+    }
+}
+
+#if os(iOS)
+/// iPadOS 27 fills the chosen row with Pine, and the system's white on it measured 2.14:1 in
+/// dark mode, so it is OnPine there. Without focus the fill is grey and the `plain` style stays.
+/// A style and not `@Environment` in the row: read there, the prominence is the list's own and
+/// not the chosen row's.
+private struct OnSelection<Plain: ShapeStyle>: ShapeStyle {
+    let plain: Plain
+
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.backgroundProminence == .increased ? AnyShapeStyle(Theme.onPine) : AnyShapeStyle(plain)
+    }
+}
+#endif
+
 /// The end of 찾기: the glossary and About, which no longer have tabs of their own. The
 /// glossary row shows only when the bundle holds glossary rows in the current language (R-24).
 private struct HelpSection: View {
     @Environment(\.language) private var language
     @Environment(AboutModel.self) private var about: AboutModel?
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 20
     let store: BundleStore
 
     var body: some View {
         Section {
             if !store.glossary(language: language).isEmpty {
-                NavigationLink(value: Route.glossary(nil)) {
+                PageLink(route: .glossary(nil)) {
                     row("book", language("용어 사전", "Words explained"),
                         language("매출, 영업이익 같은 말을 쉽게 풀었어요", "Revenue, operating income and more, in plain words"))
                 }
@@ -510,7 +553,6 @@ private struct HelpSection: View {
                             language("언어, 만드는 방법, 기준일", "Language, how it's made, how current"))
                         Chevron()
                     }
-                    .frame(minHeight: Theme.minTarget)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -526,7 +568,7 @@ private struct HelpSection: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .foregroundStyle(Theme.pine)
-                .frame(width: 28)
+                .frame(width: max(28, symbolWidth))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(words: title)
@@ -539,6 +581,7 @@ private struct HelpSection: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(minHeight: Theme.minTarget)
         .accessibilityElement(children: .combine)
     }
 }

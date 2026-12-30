@@ -1,8 +1,10 @@
 # Local verification
 
-Run from the repository root with the project Python 3.11 environment,
-Xcode 27.2, the iOS 27.2 runtime, XcodeGen 2.49.0 and the shared heavy wrapper. The full gate requires this version
-on PATH or in `.local/tooling/xcodegen-2.49.0/bin`.
+Run from the repository root with the project Python 3.11 environment, Xcode 27,
+the iOS 27.2 runtime, XcodeGen 2.49.0 and the shared heavy wrapper. The full gate
+requires this XcodeGen version on PATH or in `.local/tooling/xcodegen-2.49.0/bin`.
+No script pins Xcode: each report records the version it ran on, and CI's App
+workflow uses 27.2.
 The device jobs use a temporary iPhone 17 Pro followed by an iPad Pro 11-inch
 (M5). They build the simulator test binaries once and use the same build for
 both devices. The app uses its Debug data fallback and the audits use their
@@ -30,7 +32,9 @@ A regression run is the exception: it keeps its fixed scope and prints the
 changed paths that only `make verify-full` covers.
 Backend-only and documentation-only changes use the host gate. For database
 or export changes run the relevant database checks separately against the
-isolated Compose test database. Existing Mac app CI remains required.
+isolated Compose test database. The App workflow builds the Mac app
+and runs its unit tests on pull requests that change `ios/`, `contracts/` or the workflow.
+It is not a required check (D116).
 
 ## Evidence and recovery
 

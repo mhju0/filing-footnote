@@ -14,10 +14,10 @@ The app runs offline from a bundled read-only database. It gives no investment a
 
 **Status:** a personal project, not on the App Store. An App Store release is being explored ([D136](docs/DECISIONS.md#d136--explore-an-app-store-release--2026-12-07-proposed)), not planned. Version 1.0.0 is installed only on the owner's own devices. Its bundled December 5, 2026 edition covers 18 companies.
 
-Follow a company to read its event filings in News. Search accepts a company and a subject such as
+Follow a company to read its filings in the Filings tab. Search accepts a company and a subject such as
 `삼성전자 배당`, a ticker and form such as `AAPL 10-K`, or a receipt number. Each filing's source
 section can share a citation with its date, regulator identifier and official link.
-An About screen, opened from the end of the glossary, from the note under every summary and from the Mac app menu, explains how a summary is made, where the data comes from and which refusal reasons the app can give ([D130]).
+An About screen, opened from the end of Find and of the glossary, from the note under every summary and from the Mac app menu, explains how a summary is made, where the data comes from and which refusal reasons the app can give ([D130]).
 
 ## Screenshots
 
@@ -75,7 +75,7 @@ Everything above the app runs on the owner's Mac before a build. The app itself 
 - **Owner approval** (`app.build.review`, `app.build.approve`). The review page shows each line with its faithfulness verdict and source sentence, flagged summaries first. Only rows the owner approves move to the tracked `backend/data/summaries/approved.jsonl`. Agents and the model reviewer never approve.
 - **Bundle** (`app.build.export`, `app.build.verify`). A STRICT SQLite file, schema 5, with figures stored as canonical decimal strings ([ADR 0006](docs/adr/0006-bundled-sqlite-with-exact-decimals.md)) and a `summary_sources` table holding each line's source sentences (D101). A release export refuses unapproved or stale summaries, unapproved glossary wording, figures that differ from the pinned source, and lines that fail the faithfulness gate. A release build of the app refuses a&nbsp;development&nbsp;bundle.
 - **App** (`ios/`). One SwiftUI target for iPhone, iPad and native Mac, not Catalyst ([ADR 0008](docs/adr/0008-native-multiplatform-app.md)). The FootnoteKit Swift package reads the bundle and holds the models, formatting and comparison calculator, so it is tested with `swift test` without a simulator. The comparison rules are a shared contract: Python and Swift both pass the same 112 cases in `contracts/comparison-cases.json`. Cross-company comparisons use growth rates and margins only, and the gate fails if app code converts a currency ([D84]).
-- **Ask about this company** ([D99]). Six fixed questions on the company page, answered by FootnoteKit from the bundle with fixed sentences and exact figures. On iPad and Mac, Apple's on-device model sorts a typed question into one of the six questions, or into none; it generates no text the user sees ([D108]).
+- **Ask about this company** ([D99]). Five fixed questions on the company page, answered by FootnoteKit from the bundle with fixed sentences and exact figures. On iPad and Mac, Apple's on-device model sorts a typed question into one of the app's fixed questions, or into none; it generates no text the user sees ([D108]).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the modules and the bundle contract.
 
@@ -103,9 +103,9 @@ It has not falsely blocked a faithful line, and it misses many unfaithful ones. 
 
 ## Accessibility
 
-- **VoiceOver and Apple's audit.** `AccessibilityAuditUITests` runs `performAccessibilityAudit` on 30 screens in Korean and English, at the default text size, at Accessibility XL and in dark mode: six configurations, each checking contrast, element detection, hit regions, element descriptions, Dynamic Type, clipped text and traits. Long screens are audited again after each swipe. Source sentences are tagged with the filing's language so VoiceOver reads them in that voice, and ▲ and ▼ are read as "increased" and "decreased".
-- **Dynamic Type.** All 30 audited screens are also checked at Accessibility XL. Figures never break inside a number, and a word wider than the line shrinks instead of breaking ([D87], [D98]).
-- **Korean line breaks.** SwiftUI has no `word-break: keep-all`, so app text goes through `Text(words:)` in `KeepAll.swift`, which puts a word joiner between the letters of each Korean word. Korean therefore wraps only between words ([D80]). In the first-run guide, one-letter words are also bound to the next word, so no line ends on one.
+- **VoiceOver and Apple's audit.** `AccessibilityAuditUITests` runs `performAccessibilityAudit` on 33 screens in Korean and English, at the default text size, at Accessibility XL and in dark mode: six configurations, each checking contrast, element detection, hit regions, element descriptions, Dynamic Type, clipped text and traits. Long screens are audited again after each swipe. Source sentences are tagged with the filing's language so VoiceOver reads them in that voice, and ▲ and ▼ are read as "increased" and "decreased".
+- **Dynamic Type.** All 33 audited screens are also checked at Accessibility XL. Figures never break inside a number, and a word wider than the line shrinks instead of breaking ([D87], [D98]).
+- **Korean line breaks.** SwiftUI has no `word-break: keep-all`, so app text goes through `Text(words:)` in `KeepAll.swift`, which puts a word joiner between the letters of each Korean word. Korean therefore wraps only between words ([D80]).
 - **Reduce Motion.** The few animations (rolling digits, expanding rows) are off when Reduce Motion is on ([D106]).
 
 ## Run it
@@ -182,9 +182,9 @@ The decision log is long. These entries carry most of the design:
 - [D82]: consecutive 52/53-week fiscal years (Apple, NVIDIA, Costco) compare year over year when the ends sit within a week of the prior end's anniversary.
 - [D84]: comparisons between companies use growth rates and margins only; an amount comparison across currencies is refused, and the gate fails on conversion code in the app.
 - [D97]: a deterministic aligner checks every summary line against its source text, and a release blocks an `unsupported` line unless the owner accepts it.
-- [D99]: six fixed questions on the company page, answered by code from the bundle with fixed sentences; "Should I buy this?" answers that the app gives no advice.
+- [D99]: fixed questions on the company page, answered by code from the bundle with fixed sentences; "Should I buy this?" answers that the app gives no advice.
 - [D101]: the source sentences behind each summary line ship in the bundle, and the app shows them under the line.
-- [D108]: on iPad and Mac, Apple's on-device model maps a typed question to one of the six questions or to none, and never writes an answer.
+- [D108]: on iPad and Mac, Apple's on-device model maps a typed question to one of the fixed questions or to none, and never writes an answer.
 - [D111]: the neutrality guard lets a digit through only in a label the filing itself uses; amounts, counts, percentages and durations still fail. [D112] closes three gaps D111 left.
 - [D109], [D113] and [D114]: the owner left out the filings and annual-report sections whose summaries the guard withheld on every retry, from tracked lists; with them out, the release export builds and passes `verify --release`.
 

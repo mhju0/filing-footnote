@@ -28,9 +28,10 @@ They run on the host Mac, with no simulator. `scripts/check.sh` runs them on mac
 Test resources:
 
 - `Tests/FootnoteKitTests/Contracts/` holds copies of `comparison-cases.json`,
-  `financial-vocabulary.json` and `filing-categories.json` from `contracts/`. After editing
-  one of those, run `ios/FootnoteKit/scripts/sync-contracts.sh`. A test compares each copy
-  with its original and fails when they differ.
+  `financial-vocabulary.json`, `filing-categories.json`, `company-questions.json` and
+  `decimal-text.json` from `contracts/`. After editing one of those, run
+  `ios/FootnoteKit/scripts/sync-contracts.sh`. A backend test compares each copy with its
+  original and fails when they differ.
 - `Tests/FootnoteKitTests/Fixtures/footnote.sqlite` is a development bundle written through
   the real exporter from the backend's offline test seed. It is never shipped. Rewrite it
   after a schema change with `cd backend && ../.venv/bin/python -m tests.footnotekit_fixture`;

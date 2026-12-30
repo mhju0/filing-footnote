@@ -29,6 +29,15 @@ enum Theme {
 
     /// The smallest tap target, in points.
     static let minTarget: CGFloat = 44
+
+    /// The corner of a card drawn by hand beside a list's own: iOS 26 rounds those to 26
+    /// points, earlier versions to 10. The Mac's lists have no cards.
+    static var cardCorner: CGFloat {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return 26 }
+        #endif
+        return 10
+    }
 }
 
 /// Brief, native motion where content changes (owner pick 2026-11-26, design direction 5 B):
@@ -64,12 +73,18 @@ private struct NumberTransition: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// True inside a chosen row, which is filled with Tint: a tag there takes Surface.
+    @Entry var isOnTint = false
+}
+
 /// A small label in a filing row: its category, 정정됨 / Corrected, or 새 공시 / New. A
 /// category tag leads with its symbol (owner pick 2026-11-26, design direction 7 B), so the
 /// type never rests on colour alone; VoiceOver reads the text only.
 struct TagView: View {
     enum Kind { case category, corrected, new }
 
+    @Environment(\.isOnTint) private var isOnTint
     let text: String
     let kind: Kind
     var symbol: String?
@@ -106,8 +121,8 @@ struct TagView: View {
 
     private var background: Color {
         switch kind {
-        case .category: Theme.tint
-        case .corrected: Theme.line
+        case .category: isOnTint ? Theme.surface : Theme.tint
+        case .corrected: isOnTint ? Theme.surface : Theme.line
         case .new: Theme.saffron
         }
     }
@@ -201,8 +216,8 @@ struct FlowLayout: Layout {
     }
 }
 
-/// The trailing chevron of a row that opens a sheet or a selection (a `NavigationLink`
-/// draws its own on iPhone).
+/// The trailing chevron of a row that is a button, whether it opens a sheet, a selection or a
+/// page. On iPhone and iPad a `PageLink` has the system's.
 struct Chevron: View {
     var body: some View {
         Image(systemName: "chevron.right")
@@ -244,8 +259,9 @@ struct LanguageButton: View {
 }
 
 extension EnvironmentValues {
-    /// False in the split view's sidebar and detail columns, so the window shows one
-    /// language button (in the content column), not three.
+    /// Whether a screen puts the language button in its own toolbar. False in the iPad's detail
+    /// column, so the window shows one button, and in every column on the Mac, where the
+    /// window's toolbar holds it (`SplitShell`).
     @Entry var showsLanguageButton = true
 }
 
@@ -278,6 +294,11 @@ extension View {
     /// The grouped-list look of DESIGN.md: Background behind, Surface rows.
     func groupedScreen() -> some View {
         self
+            #if os(iOS)
+            // The first list in the iPad's middle column is plain otherwise: square rows, and
+            // day headings that stay over them.
+            .listStyle(.insetGrouped)
+            #endif
             .scrollContentBackground(.hidden)
             .background(Theme.background)
     }

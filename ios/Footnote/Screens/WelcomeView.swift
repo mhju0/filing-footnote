@@ -10,6 +10,7 @@ struct WelcomeView: View {
     @Environment(FollowedCompanies.self) private var following
     let store: BundleStore
     let finish: () -> Void
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 20
 
     private var picked: Int { store.companies.filter { following.ids.contains($0.id) }.count }
 
@@ -32,13 +33,7 @@ struct WelcomeView: View {
                 .padding(.vertical, 12)
                 .background(.bar)
         }
-        .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
-            LanguageButton()
-                .accessibilityIdentifier("welcome-language")
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .background(Theme.background)
-        }
+        .modifier(LanguageBar())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("welcome")
     }
@@ -60,7 +55,7 @@ struct WelcomeView: View {
                         Image(systemName: promise.symbol)
                             .font(.body)
                             .foregroundStyle(Theme.pine)
-                            .frame(width: 28)
+                            .frame(width: max(28, symbolWidth))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(words: promise.title(language))
@@ -120,6 +115,25 @@ struct WelcomeView: View {
             }
         } header: {
             SectionTitle(title).accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// The language button over the welcome. From version 26 the bar fades the text that passes
+/// under it, where an opaque strip cut through the letters.
+private struct LanguageBar: ViewModifier {
+    func body(content: Content) -> some View {
+        let button = LanguageButton()
+            .accessibilityIdentifier("welcome-language")
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.safeAreaBar(edge: .top, alignment: .trailing, spacing: 0) { button }
+        } else {
+            content.safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
+                button.background(Theme.background)
+            }
         }
     }
 }

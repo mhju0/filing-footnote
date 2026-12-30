@@ -116,9 +116,9 @@ the app with the development bundle and runs `WalkthroughUITests`, which is skip
 
 ## Changing a shared contract
 
-- After editing `contracts/comparison-cases.json`, `financial-vocabulary.json` or
-  `filing-categories.json`, run `ios/FootnoteKit/scripts/sync-contracts.sh`; tests fail while
-  the copies differ.
+- After editing `comparison-cases.json`, `financial-vocabulary.json`, `filing-categories.json`,
+  `company-questions.json` or `decimal-text.json` in `contracts/`, run
+  `ios/FootnoteKit/scripts/sync-contracts.sh`; tests fail while the copies differ.
 - After changing the bundle schema, rewrite the FootnoteKit fixture with
   `cd backend && ../.venv/bin/python -m tests.footnotekit_fixture`.
 - A change to the summary prompt, a template or the lexicon changes the summary cache key, so

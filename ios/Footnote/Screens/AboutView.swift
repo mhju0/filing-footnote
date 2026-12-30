@@ -2,7 +2,7 @@ import FootnoteKit
 import SwiftUI
 
 /// 앱 정보 / About (D130, UX-05, UX-14, UX-19): how a summary is made, the data and its
-/// build, what the app does not do, the refusal reasons, and the guide again.
+/// build, what the app does not do, the refusal reasons, and the welcome again.
 struct AboutView: View {
     @Environment(\.language) private var language
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct AboutView: View {
                     } header: {
                         SectionTitle(AboutCopy.processHeading(language)).accessibilityAddTraits(.isHeader)
                     } footer: {
-                        SectionNote(text: AboutCopy.figuresNote(language))
+                        SectionNote(text: AboutCopy.figuresNote(language)).spacedFooter()
                     }
                     dataSection
                     Section {
@@ -119,7 +119,7 @@ struct AboutView: View {
         } header: {
             SectionTitle(AboutCopy.dataHeading(language)).accessibilityAddTraits(.isHeader)
         } footer: {
-            SectionNote(text: AboutCopy.buildNote(build, language))
+            SectionNote(text: AboutCopy.buildNote(build, language)).spacedFooter()
         }
     }
 
@@ -144,13 +144,14 @@ struct AboutView: View {
 
 /// The four steps as a vertical line of symbols, the step text beside each.
 private struct ProcessDiagram: View {
+    private static let spacing: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 36
     let steps: [AboutCopy.Step]
     @Environment(\.language) private var language
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: step.symbol)
                         .font(.body.weight(.semibold))
@@ -170,24 +171,26 @@ private struct ProcessDiagram: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
+                // Each step but the last draws the line down to the next symbol's centre; that
+                // symbol's filled circle covers its end.
+                .background(alignment: .topLeading) {
+                    if index < steps.count - 1 {
+                        GeometryReader { row in
+                            Rectangle()
+                                .fill(Theme.line)
+                                .frame(width: 2, height: row.size.height + Self.spacing)
+                                .offset(x: mark / 2 - 1, y: mark / 2)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
             }
-        }
-        // The line joins the first symbol's centre to the last one's; each symbol's filled
-        // circle covers it.
-        .background(alignment: .topLeading) {
-            GeometryReader { proxy in
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(width: 2, height: max(0, proxy.size.height - mark))
-                    .offset(x: mark / 2 - 1, y: mark / 2)
-            }
-            .accessibilityHidden(true)
         }
     }
 }
 
-/// Opens the About sheet from `AboutModel`; "show the guide again" there closes the sheet,
-/// then opens the guide.
+/// Opens the About sheet from `AboutModel`; "show the welcome again" there closes the sheet,
+/// then opens the welcome.
 struct AboutPresentation: ViewModifier {
     @Bindable var about: AboutModel
     let guide: GuideModel
@@ -235,6 +238,7 @@ struct HowWrittenNote: View {
                 .accessibilityIdentifier("how-written-link")
             }
         }
+        .footerWithoutLine()
     }
 }
 
@@ -257,7 +261,7 @@ struct HeldTailText: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
-            Text(words: text)
+            Text(words: text.withPlainSpaces)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)

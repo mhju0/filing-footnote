@@ -7,7 +7,7 @@ extension EnvironmentValues {
 }
 
 extension Language {
-    /// `language("기업", "Companies")`: the Korean or English copy.
+    /// `language("공시", "Filings")`: the Korean or English copy.
     func callAsFunction(_ ko: String, _ en: String) -> String { self == .ko ? ko : en }
 
     var locale: Locale { Locale(identifier: self == .ko ? "ko_KR" : "en_US") }

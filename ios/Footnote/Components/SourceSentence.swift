@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The summary lines, each with its source sentence behind a disclosure (D101), closed by
 /// default. The sentence itself opens it, with a small "출처 / Source" mark and a chevron at
-/// its trailing edge (D129, UX-11). A line without a source row shows only the line, and
+/// its trailing edge (D129, UX-11), or under it at the accessibility sizes. A line without a
+/// source row shows only the line, and
 /// lines without any source look as `SentenceRows` does. `expanded` holds the open lines'
 /// indices, so the section header's "show all" control can open every one.
 struct SourcedSentenceRows: View {
@@ -84,20 +85,24 @@ struct SourcedSentencesHeader: View {
 
 private struct SourcedSentenceRow: View {
     @Environment(\.language) private var language
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let line: SummaryLine
     let filing: Filing
     @Binding var isExpanded: Bool
 
     var body: some View {
+        // Beside the mark, a sentence at the accessibility sizes had half the card.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 20))
         VStack(alignment: .leading, spacing: 8) {
             if let source = line.source {
                 Button {
                     Motion.perform(reduceMotion: reduceMotion) { isExpanded.toggle() }
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        sentence
-                        Spacer(minLength: 4)
+                    layout {
+                        sentence.frame(maxWidth: .infinity, alignment: .leading)
                         mark
                     }
                     .frame(minHeight: Theme.minTarget)

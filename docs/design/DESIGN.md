@@ -41,8 +41,10 @@ on Pine 8.74; Ink on Saffron 6.89. Every pair meets WCAG AA for body text.
 App icon: the bracketed F mark (`logos/`) in white on Pine, full bleed, no gradient.
 Platforms: iPhone tab bar; iPad and Mac sidebar, content and detail columns
 ([ADR 0008](../adr/0008-native-multiplatform-app.md)). With nothing chosen, the detail
-column shows the newest event filing of the company or of 소식 / News, never a blank pane
-(D124). On the Mac each pushed page brings its own Back button; the window shows one, for the
+column shows the company's newest event filing on a company page, and in 공시 / Filings the
+newest event filing, or the list's first filing when the list does not hold it (D124). In
+내 회사 / My companies and 찾기 / Find it asks the reader to choose a filing, and in the glossary
+a term. On the Mac each pushed page brings its own Back button; the window shows one, for the
 newest page (D143).
 
 ## Rules
@@ -55,16 +57,20 @@ newest page (D143).
   shows no glyph ("0.00% 변동 없어요"). VoiceOver reads words, not the glyph: "증가" /
   "increased", "감소" / "decreased". A calculation's own result keeps its arithmetic sign.
   Korean markets read red as up, so up and down do not use red or green.
-- Category tags carry an SF Symbol before the word, in the same Pine on Tint (D106).
+- Category tags carry an SF Symbol before the word, in the same Pine on Tint (D106). On a
+  chosen row, which is Tint itself, a tag stands on Surface.
+- A card the app draws next to a list's own cards, such as "Filed by", has their corners: 26
+  points from iOS 26, 10 before. A note under a section starts where the section's heading
+  starts; on the Mac no line is drawn under it.
 - Motion is brief and native (D106): digits roll in place when a figure's text changes, and
   expanding rows take a quarter-second snappy spring with no bounce. With Reduce Motion
-  on, nothing moves. A selection haptic marks only the market control and the sort menu.
+  on, nothing moves. A selection haptic marks only the 한국 / 미국 control and the follow toggle.
 - Not used: cream backgrounds, italic accents, monospace labels. Capsule buttons are allowed for
   the follow toggle and filter chips (D137).
 - Dynamic Type, VoiceOver labels on every figure and control, light and dark. Secondary
   captions (the intro line, a row's second line, source and context lines, the data footer)
-  stop growing at the first accessibility size; titles, headline figures and changes keep
-  growing (D124).
+  stop growing at the first accessibility size; titles, origin tags, headline figures and
+  changes keep growing (D124).
 
 ## Tabs
 
@@ -82,10 +88,12 @@ data is removed, never shown empty. Picks are from the design canvas: G1 boards 
 
 | Screen | Shows | One tap away | Never shown |
 |---|---|---|---|
-| Companies list | One line on what the app does, with the data date; the system search field (company or ticker, both markets; below the companies, up to 5 recent filings whose type or title matches and up to 5 glossary terms, D106); Korea / US browsing; sort as a toolbar menu, the symbol alone beside the language button on iPhone under a large title and with the current order on the Mac (D124); company name, then its newest filing date and type (D98) | News | Newest event filings by date, with a filing-type filter; under a title, the first line of its approved summary when there is one (D106) | Filing page | Market commentary |
+| Find (찾기, D137) | The system search field (company or ticker, both markets; below the companies, up to 5 recent filings whose type or title matches and up to 5 glossary terms, D106); Korea / US browsing by name: company name, origin and ticker, with 「내 회사」 on the followed ones; the glossary and About at the end; the data date | Company page, a filing or term from the search, glossary, About | Market commentary |
+| Filings (공시, D137) | Followed or all companies; filing-kind chips with counts; day sections grouped by company, 40 rows and then more; under a title, the first line of its approved summary when there is one (D106) | Filing page, company page | Market commentary |
 | Glossary | Term search and letter or initial jump; definitions expand on iPhone; 앱 정보 / About as the last row (D130) | Definition on iPad and Mac | |
-| About (D130) | A sheet: the app name and what it covers; how a summary is made in four steps (model draft, rule checks, source match, owner approval) and that figures come from the regulators' data; the data date and sources, the build (release, preview or development) and the version; no advice and offline except the original; the reasons a comparison is refused; show the guide again | | Model names, prompt versions, scores |
-| Company page | The summary card first (D106): the newest annual revenue rounded, the exact amount below, its change against the year before and its source; then the newest quarter's revenue, operating income and net income against the same quarter a year earlier, with one fixed sentence and its source. Six questions to ask (D99) directly under it as wrapping rounded-rectangle buttons, Pine on Surface with a Line border; on iPad and Mac where the on-device model runs, a question field above them (Surface, Line border, Pine while focused) with a Pine ask button, a line when no question fits, and a muted note (D108); up to 2 periodic reports with one figure each; up to 10 filings grouped by month (tag, date, title, and the approved summary's first line only where two titles repeat); notices row; insider row; data date | Annual figure, quarter report, notices sheet, insider screen, all filings on DART, an answer | Price, news, analyst views, scores, a summary line on a title that does not repeat |
+| About (D130) | A sheet: the app name and what it covers; how a summary is made in four steps (model draft, rule checks, source match, owner approval) and that figures come from the regulators' data; the data date and sources, the build (release, preview or development) and the version; no advice and offline except the original; the reasons a comparison is refused; show the welcome again | | Model names, prompt versions, scores |
+| Company page | The summary card first (D106): the newest annual revenue rounded, the exact amount below, its change against the year before and its source; then the newest quarter's revenue, operating income and net income against the same quarter a year earlier, with one fixed sentence and its source. Then the five newest filings, each with the first line of its approved summary when there is one, and the link to the full list (D137), and five questions to ask (D99, D137) as wrapping rounded-rectangle buttons, Pine on Surface with a Line border; on iPad and Mac where the on-device model runs, a question field above them (Surface, Line border, Pine while focused) with a Pine ask button, a line when no question fits, and a muted note (D108); insider row (later); data date | Annual figure, quarter report, a filing, the full list, an answer | Price, news, analyst views, scores |
+| All filings of a company (D137, D138) | Up to 2 periodic reports with one figure each; up to 10 filings grouped by month (tag, date, title, and the approved summary's first line only where two titles repeat); notices row; earlier filings; the link to DART or SEC and a note on what the list covers | A filing, notices sheet, all filings on DART or SEC | |
 | Answer | Company and question; fixed sentences in a card; the company's business lines; the latest quarter's and year's figures against a year earlier, each block with its source filing; related questions after a deflection; how answers are made | Source filing, outlook filing, exact amounts on tap | Advice, estimates, judgement words, a figure for a future period |
 | Filing page | Tag and status, title, date; outlook banner (outlook only); up to 3 sentences, each opening its source sentence on tap (D101, D129); how they were written; up to 6 numbers; up to 2 related filings; original | Glossary, other versions, each sentence's verbatim source | Model confidence, judgement words, a gap against a forecast, support scores or verdict words |
 | Quarter report | One fixed sentence on revenue (the answers' own), then 3 figures, each against the same quarter last year; related preliminary filing; IR materials link | Quarter figure detail leads with its rounded amount, the exact amount below and the comparison period; its fiscal label names the calendar months ("Q3 FY2026 · Mar 29–Jun 27"); exact amounts, dates and calculation are expandable | Quarter-on-quarter change, charts |
@@ -97,17 +105,18 @@ data is removed, never shown empty. Picks are from the design canvas: G1 boards 
 
 Details:
 
-- Company page: periodic reports are pinned above the filings; the subtitle is the data
-  date ("11월 18일까지 낸 공시 / Filings up to Nov 18"); the list ends with a note on what
-  it covers and a link to every filing on DART or SEC.
+- Company page: the latest five filings, then 「N건 모두 보기」 to the full list (D137). There
+  the periodic reports come first, and the list ends with a note on what it covers and a
+  link to every filing on DART or SEC. The page's subtitle is the ticker and the data date
+  ("005930 · 2026년 11월 18일까지 낸 공시 / 005930 · Filings up to Nov 18, 2026").
 - 새 공시 / New: only on event filings made within 7 days of the data date. Annual,
-  half-year and quarterly reports never carry it, and the Companies list shows no tag (D98).
+  half-year and quarterly reports never carry it, and neither do the companies in 찾기 / Find (D98).
 - Notices row: "안내 공시 N건 / N notices", counting notices filed in the same span as
   the listed filings; hidden when there are none.
 - Event filing order: issuer, title, date and original-source actions (D133), then sentences and numbers. Results, dividend and buyback filings put the numbers above the sentences (D126). Form and receipt number expand in Filing details at the end.
 - Source sentence (D101, D129): the summary line itself opens its source sentence; a small
   Muted "출처 / Source" mark and a `chevron.down` that turns over sit at its trailing edge,
-  closed by default. With two or more sourced lines, the section header has one Pine
+  or under it at the accessibility sizes, closed by default. With two or more sourced lines, the section header has one Pine
   "출처 모두 보기 / Show all sources" control ("출처 모두 접기 / Hide all sources" once all
   are open). Open, a line shows the language and the filing's name
   ("한국어 원문 · 자기주식 취득 결정"), then the excerpt verbatim in the filing's
@@ -143,8 +152,9 @@ Details:
   - Mac copy says 선택하면 / Select where touch screens say 누르면 / Tap. Section notes wrap.
   - Mac disclosure rows keep their chevron inside the row inset. Rows of full-width buttons
     have no separator.
-  - Empty search and empty News use the system empty state with a magnifying glass and the
-    app's own bilingual copy.
+  - An empty search in 찾기 / Find and an empty 공시 / Filings use the system empty state with a
+    magnifying glass and the app's own bilingual copy. An empty glossary search is one plain
+    sentence.
 - 2026-11-26 design picks, wave 2 (D106):
   - Summary card (direction 1 B): one card at the top of the company page. Its figures,
     sentences and formatter are the answers' own (`CompanyAnswerer`), so the card, the
@@ -152,8 +162,9 @@ Details:
     is said in the answers' fixed words, never shown as zero. The year row opens the
     annual revenue figure; the quarter row opens the quarter report.
   - A second, smaller line under a filing title is only ever an approved summary's first
-    line: on every News row and search result that has one, and on the company page only
-    where titles repeat. No approved summary, no second line.
+    line: on every row in 공시 / Filings, every search result and a company page's five newest
+    filings (D137) that has one, and in a company's full list only where titles repeat. No
+    approved summary, no second line.
   - Headline amounts (direction 9 B) are rounded in 억/조 or billions with the exact
     amount on a smaller line below: the figure screen, the quarter figure and the card.
   - Category symbols (direction 7 B), one table for the owner's one-time approval:
@@ -171,6 +182,8 @@ Details:
     | 분기 보고서 / Quarterly report | `calendar` | | |
 
 ## First-run guide and tips (D104)
+
+Removed by D137: one welcome page with a company picker took their place. Kept as a record.
 
 Owner picks of 2026-11-26 (first-run guide and tips study: q1 A, style D, reopen A,
 tips E, timing B). The copy is the owner's and is not reworded.
@@ -207,13 +220,13 @@ tips E, timing B). The copy is the owner's and is not reworded.
 
 ## Returning to a filing (D132)
 
-- The company page places Latest filing and Follow below its dated company header. They wrap
-  at large text sizes. If the newest disclosure is a notice, the shortcut opens that notice and its original. Followed directory rows
-  carry a bookmark and a spoken status.
-- In News, All companies and Following share the same dated event feed. The existing type
-  menu applies within the current scope. The empty Following view opens the company picker.
-  A checkmark in the picker takes effect immediately. Done returns to the previous context.
-- The full cutoff date is visible on Companies and News. Quarter headings in the summary and
+- The company page places the follow toggle below its dated company header; the newest
+  filings are in its latest five (#128 removed the Latest filing shortcut, D138). Followed
+  directory rows show 「내 회사」 and say it (D137).
+- 공시 / Filings shows the followed companies or every company as one dated feed (D137). The
+  filing-kind chips apply within the current scope. With no company followed it lists every
+  company and says so.
+- The full cutoff date is visible on 찾기 and About. Quarter headings in the summary and
   answers include the period's year. Search accepts companies, topics, report forms and receipts.
 - Original filing includes Share filing citation alongside the existing web link. The shared
   text identifies the document in the current language and preserves its official URL.
@@ -221,7 +234,7 @@ tips E, timing B). The copy is the owner's and is not reworded.
 ## Browse and verify (D133)
 
 An active company search starts with matches. The edition information stays in the footer.
-Browse filings on the company page scrolls the same list to its reports, followed by events.
+「N건 모두 보기」 on the company page opens the full list: its reports, then its events (D137).
 An event filing keeps its date, issuer and official source actions together. Form and receipt
 details follow the filing content. Annual figures place the period and unit beside the value.
 Copy figure on annual and quarter detail copies the amount and its source in one action.

@@ -17,10 +17,15 @@ enum PageCopy {
         language("요약을 확인하고 있어요", "Summary in review")
     }
 
-    static func inReviewBody(_ language: Language) -> String {
-        language(
-            "확인을 마친 요약만 보여 줘요. 공시의 숫자와 원문은 지금 볼 수 있어요.",
-            "Only checked summaries are shown. The filing’s numbers and the original are available now.")
+    /// A page without numbers promises only the original.
+    static func inReviewBody(hasNumbers: Bool, _ language: Language) -> String {
+        hasNumbers
+            ? language(
+                "확인을 마친 요약만 보여 줘요. 공시의 숫자와 원문은 지금 볼 수 있어요.",
+                "Only checked summaries are shown. The filing’s numbers and the original are available now.")
+            : language(
+                "확인을 마친 요약만 보여 줘요. 원문은 지금 볼 수 있어요.",
+                "Only checked summaries are shown. The original is available now.")
     }
 
     static func corrected(_ language: Language) -> String {
@@ -640,7 +645,7 @@ enum PageCopy {
             language("매출, 영업이익, 순이익, 지배주주\u{00A0}순이익, EPS, 희석\u{00A0}EPS, 영업이익률을 다뤄요.",
                      "The app covers revenue, operating income, net income, net income attributable to owners, EPS, diluted\u{00A0}EPS and operating margin.")
         case .missingPeriod:
-            language("공시에서 그 해의 숫자를 찾지 못했어요. 이어지는 두 해가 있어야 비교해요.",
+            language("공시에서 그 해의 숫자를 찾지 못했어요. 이어지는 두\u{00A0}해가 있어야 비교해요.",
                      "The filings do not include that year. A comparison needs two consecutive years.")
         case .incompatibleCurrency:
             language("원과 달러를 환율로 바꾸지 않아요. 바꾸면 환율이 결과를 정하게 돼요.",
@@ -699,10 +704,12 @@ enum PageCopy {
             let name = company.map { Titles.name(of: $0, language: language) } ?? ""
             let what = (missing?.metric ?? explanation.metric)?.name(language) ?? language("숫자", "figure")
             guard let year = missing?.fiscalYear else {
-                return language("\(name)의 \(what) 숫자가 공시에 없어요.",
+                return language("\(name)의 \(what) 숫자가 공시에\u{00A0}없어요.",
                                 "The filings on file have no \(what.lowercasedFirst) for \(name).")
             }
-            return language("\(name)의 \(fiscalYear(year, .ko)) \(what) 숫자가 공시에 없어요.",
+            // The year and the last two words stay whole at a line's end.
+            let whole = fiscalYear(year, .ko).replacingOccurrences(of: " ", with: "\u{00A0}")
+            return language("\(name)의 \(whole) \(what) 숫자가 공시에\u{00A0}없어요.",
                             "The filings on file have no \(fiscalYear(year, .en)) \(what.lowercasedFirst) for \(name).")
         case .incompatibleCurrency:
             guard explanation.companies.count == 2 else {

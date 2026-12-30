@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import Footnote
 
-/// Each case here once emptied the right column.
+/// Each case here once emptied the right column or opened a page by itself.
 @MainActor
 @Suite("Mac lists")
 struct MacListTests {
@@ -41,11 +41,41 @@ struct MacListTests {
         #expect(choice.value == "Apple filing")
     }
 
-    private func window(showing choice: Choice) -> NSWindow {
+    /// A company's newest filings end with a link to the full list.
+    @Test(.timeLimit(.minutes(1)))
+    func arrowKeysStopBeforeALink() async throws {
+        let choice = Choice()
+        let window = window(showing: choice)
+        defer { window.close() }
+        let table = try table(in: window)
+        window.makeFirstResponder(table)
+
+        for _ in 0..<3 { try await press(NSDownArrowFunctionKey, code: 125, in: table) }
+        #expect(choice.opened.isEmpty)
+        #expect(choice.value == "Samsung filing")
+    }
+
+    /// A company page in the right column lists its filings without a choice, and a report links
+    /// its figures.
+    @Test(.timeLimit(.minutes(1)))
+    func arrowKeysOpenNoLinkInAListWithoutAChoice() async throws {
+        let choice = Choice()
+        let window = window(showing: LinkList(choice: choice))
+        defer { window.close() }
+        let table = try table(in: window)
+        window.makeFirstResponder(table)
+
+        for _ in 0..<2 { try await press(NSDownArrowFunctionKey, code: 125, in: table) }
+        #expect(choice.opened.isEmpty)
+    }
+
+    private func window(showing choice: Choice) -> NSWindow { window(showing: SampleList(choice: choice)) }
+
+    private func window(showing list: some View) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 500),
                               styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SampleList(choice: choice))
+        window.contentView = NSHostingView(rootView: list)
         window.contentView?.layoutSubtreeIfNeeded()
         return window
     }
@@ -71,22 +101,45 @@ struct MacListTests {
 
 @MainActor @Observable private final class Choice {
     var value: String? = "Apple filing"
+    var opened: [Route] = []
 }
 
 private struct SampleList: View {
     @Bindable var choice: Choice
 
     var body: some View {
-        SelectionList(selection: $choice.value) {
-            Text("Top").id("top")
-            ForEach(["Apple", "Samsung"], id: \.self) { company in
-                Text(company)
-                SelectableRow(value: "\(company) filing", selection: $choice.value, route: .company(company)) {
-                    Text("Filing")
+        NavigationStack(path: $choice.opened) {
+            SelectionList(selection: $choice.value) {
+                Text("Top").id("top")
+                ForEach(["Apple", "Samsung"], id: \.self) { company in
+                    Text(company)
+                    SelectableRow(value: "\(company) filing", selection: $choice.value, route: .company(company)) {
+                        Text("Filing")
+                    }
+                }
+                PageLink(route: .companyFilings("Samsung")) { Text("All 12") }
+                Text("End").id("end")
+            }
+            .navigationDestination(for: Route.self) { _ in Text("Full list") }
+        }
+        .environment(\.navigate, NavigateAction { choice.opened.append($0) })
+    }
+}
+
+private struct LinkList: View {
+    @Bindable var choice: Choice
+
+    var body: some View {
+        NavigationStack(path: $choice.opened) {
+            SelectionList(selection: nil) {
+                ForEach(["a", "b"], id: \.self) { id in
+                    SelectableRow(value: id, selection: nil, route: .filing(id)) { Text(id) }
+                    PageLink(route: .quarterFigure(id, .revenue)) { Text("Revenue") }
                 }
             }
-            Text("End").id("end")
+            .navigationDestination(for: Route.self) { _ in Text("Filing") }
         }
+        .environment(\.navigate, NavigateAction { choice.opened.append($0) })
     }
 }
 #endif

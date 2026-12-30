@@ -3038,3 +3038,37 @@ finding number is in brackets, and the alternative not taken follows the choice.
   in the scheme's test action), then open pages on both sides by clicking rows. The app needs
   its own button as long as it stops or shows two. `MacBackButtonTests` cannot tell: without
   that button they always fail, because the system's buttons share one identifier.
+
+## D144 — Turning the iPad keeps what was typed and chosen · 2026-12-29
+
+- Turning the iPad keeps the search text, the filing kind chosen in 공시, the place in its
+  list and a half-typed question. Before, a turn built every column again. What portrait and
+  landscape show stays as D125 decided.
+- One split view style now serves both. It draws the body of the system's prominent-detail
+  style in portrait and the body of its balanced style in landscape. Both bodies are the same
+  view with another setting, so SwiftUI keeps the columns. Seen on iPadOS 26.1, 26.5, 27.0,
+  27.2 and 27.3; where a version draws two different views, a turn builds the columns
+  again, as before.
+- Landscape names the balanced style instead of the automatic one, whose body is another
+  view. Pictures of both on the 11-inch iPad Pro and the iPad mini are the same.
+- Not taken: setting `preferredSplitBehavior` on the split view controller, because SwiftUI
+  sets it back on every update.
+- Not taken: keeping the search text, the kind and the question in an object above the
+  columns, because every new choice would have to be added there.
+- `testFilingsChipsFilterByKindAndRestoreAll` turns the iPad and checks the chosen kind.
+
+## D145 — On the Mac, rows that open a page are buttons · 2026-12-29
+
+- A row that pushes a page is a link on iPhone and iPad and a button on the Mac (`PageLink`):
+  the companies and the glossary in 찾기, 「N건 모두 보기」 on a company page, the figures in a
+  report, the filings behind an answer, and a filing on a page in the right column.
+- Reason: a Mac list opens a link row as soon as the arrow keys reach it. Walking down a
+  company's newest filings opened the full list, and walking through 찾기 opened every company
+  on the way. Seen on macOS 27.2.1; other versions were not tried.
+- What it costs: the arrow keys no longer reach these rows. A button takes the keyboard only
+  while Keyboard navigation is on in System Settings, which was not tried. A click in the 16
+  points beside the row does nothing, as beside every other button row.
+- D143 did not take one Back button that shortens the path, because the row that opened the
+  page stays selected. A button row is never selected, so that reason is gone for these rows.
+  The Back button stays as it is.
+- `MacListTests` walks such lists and fails when a row opens by itself.
