@@ -41,9 +41,9 @@ struct PeerPicker: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("picker-cancel")
                 .padding(.bottom, 12)
                 .background(Theme.background)
-                .accessibilityIdentifier("picker-cancel")
             }
             #else
             .toolbar {
